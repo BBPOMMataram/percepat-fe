@@ -1,6 +1,7 @@
 "use client";
 
 import LogoutBtn from "@/components/main/LogoutBtn";
+import NotificationBell from "@/components/simandalika/hero/NotificationBell";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import Image from "next/image";
 import Link from "next/link";
@@ -104,7 +105,8 @@ export default function NavBarSiapMelayani() {
                     <span>Loading...</span>
                 ) : user ? (
                     <>
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-3">
+                            <NotificationBell compact />
                             <div className="dropdown dropdown-end">
                                 <div tabIndex={0} role="button" className="btn btn-ghost btn-circle avatar">
                                     <div className="w-10">

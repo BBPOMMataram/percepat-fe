@@ -8,6 +8,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { AppDispatch, RootState } from "@/redux/store";
 import { getUser, logout } from "@/features/authSlice";
 import { showAlert } from "@/features/alertSlice";
+import NotificationBell from "@/components/simandalika/hero/NotificationBell";
 
 export default function PercepatNavbar() {
     const dispatch = useDispatch<AppDispatch>();
@@ -209,6 +210,8 @@ export default function PercepatNavbar() {
                                     <span className="material-symbols-outlined text-base">add</span>
                                     <span>Buat Permintaan</span>
                                 </Link>
+
+                                <NotificationBell compact />
 
                                 <div className="dropdown dropdown-end">
                                     <div
