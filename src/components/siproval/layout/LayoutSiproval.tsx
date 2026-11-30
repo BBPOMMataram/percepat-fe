@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useRouter, usePathname } from "next/navigation";
 import { RootState, AppDispatch } from "@/redux/store";
 import { getUser } from "@/features/authSlice";
+import { isPicByRole, useSiprovalAccess } from "./useSiprovalAccess";
 
 export default function LayoutSiproval({
   children,
@@ -16,6 +17,8 @@ export default function LayoutSiproval({
 
   const router = useRouter();
   const pathname = usePathname();
+  // Peran PIC & TU dihitung server dari data bbpo_auth (tanpa daftar nama/email/ID di frontend)
+  const { access, loading: accessLoading } = useSiprovalAccess(user?.id);
 
   // Panggil getUser untuk mengecek sesi aktif saat Siproval diakses
   useEffect(() => {
@@ -41,56 +44,10 @@ export default function LayoutSiproval({
     }
 
     if (loading === false && user) {
-      const allowedPicEmails = [
-        "fatimah.wulandari@pom.go.id",
-        "fatimah.wulandari03@gmail.com",
-        "hilmi.khairan@pom.go.id",
-        "nanang.setyadi@pom.go.id",
-      ];
-      const allowedPicNames = [
-        "fatimah tri wulandari",
-        "fatimah t. wulandari",
-        "hilmi khairan",
-        "nanang setyadi santoso",
-      ];
-      const allowedTuIds = [
-        "019ab8b3-2885-7125-857c-ee07c4febdc0", // Fatimah Tri Wulandari
-        "019ab8b3-493b-71d8-abd5-01c8ebcaf50e", // Fatimah T. Wulandari
-        "019ab8b3-2fca-71ee-ba81-e33f70548c10", // Hilmi Khairan
-        "019ab8b3-1fb0-73ef-af89-ad09ef30f76f", // Nanang Setyadi Santoso
-        "019ab8b3-3a1c-73e0-ad51-4e07c7a343cc", // Syamsul Hady
-      ];
-      const allowedTuEmails = [
-        "fatimah.wulandari@pom.go.id",
-        "fatimah.wulandari03@gmail.com",
-        "hilmi.khairan@pom.go.id",
-        "nanang.setyadi@pom.go.id",
-        "syamsul.hady@pom.go.id",
-        "syamsul.hadi@pom.go.id",
-      ];
-      const allowedTuNames = [
-        "fatimah tri wulandari",
-        "fatimah t. wulandari",
-        "hilmi khairan",
-        "nanang setyadi santoso",
-        "syamsul hady",
-        "syamsul hadi",
-      ];
-
-      const userId = String(user.id || "")
-        .toLowerCase()
-        .trim();
-      const userEmail = (user.email || "").toLowerCase().trim();
-      const userNameClean = (user.name || "").toLowerCase().trim();
-
-      const isExplicitTuUser =
-        allowedTuIds.includes(userId) ||
-        allowedTuEmails.includes(userEmail) ||
-        allowedTuNames.includes(userNameClean) ||
-        userNameClean.includes("syamsul hady") ||
-        userNameClean.includes("syamsul hadi") ||
-        userEmail.includes("syamsul.hady") ||
-        userEmail.includes("syamsul.hadi");
+      // Tunggu jawaban peran dari server agar pengguna TU/PIC tidak sempat dialihkan
+      if (accessLoading) {
+        return;
+      }
 
       const groupJabatanId = user.employee?.group_jabatan_id;
       const isKabalai = groupJabatanId === 1;
@@ -105,19 +62,9 @@ export default function LayoutSiproval({
           (user.employee?.fungsi?.name || "").toLowerCase().trim() ===
             "tata usaha");
 
-      const hasTuAccess = !isKabalai && (isExplicitTuUser || hasFungsiTu);
+      const hasTuAccess = !isKabalai && (access ? access.is_tu : hasFungsiTu);
 
-      const isSuperadmin =
-        user.role?.level === "superadmin" ||
-        allowedPicEmails.includes(userEmail) ||
-        allowedPicNames.includes(userNameClean) ||
-        (user.role?.level === "admin" &&
-          Array.isArray(user.sites) &&
-          user.sites.some(
-            (s: { id?: number; name?: string }) =>
-              Number(s?.id) === 3 ||
-              s?.name?.toLowerCase().includes("siproval"),
-          ));
+      const isSuperadmin = access ? access.is_pic : isPicByRole(user);
 
       // Di landing portal /siproval dan What's New tetap diizinkan
       if (isPublicPage) {
@@ -125,7 +72,7 @@ export default function LayoutSiproval({
       }
 
       // Rute fitur TU (Dashboard TU, Realisasi RO, Budget Mapping, Laporan Evaluasi)
-      // Hanya dapat diakses oleh user dengan fungsi Tata Usaha yang diizinkan (Fatimah, Hilmi, Nanang)
+      // Hanya dapat diakses oleh user yang oleh server dinyatakan memiliki akses Tata Usaha
       const isTuPath =
         pathname.startsWith("/siproval/tu") ||
         pathname.startsWith("/siproval/budget-mapping");
@@ -182,7 +129,7 @@ export default function LayoutSiproval({
         }
       }
     }
-  }, [user, loading, router, pathname]);
+  }, [user, loading, router, pathname, access, accessLoading]);
 
   // Tampilkan loading spinner selama proses pengecekan atau jika user kosong
   if (loading || !user) {

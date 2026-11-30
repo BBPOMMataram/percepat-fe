@@ -9,7 +9,12 @@ import type {
   ColumnSchema,
 } from "../types/tableTypes";
 import { getMonthNumberFromText } from "../utils/tableFormatting";
-import { PAGE_SIZE_ALL, PAGE_SIZE_OPTIONS } from "../constants/tableConstants";
+import {
+  PAGE_SIZE_ALL,
+  PAGE_SIZE_OPTIONS,
+  TABLE_VIEW_MODES,
+} from "../constants/tableConstants";
+import type { TableViewMode } from "../utils/fillMode";
 
 export interface TableControlBarProps {
   activeTab: ActiveTabDetail | null;
@@ -37,6 +42,13 @@ export interface TableControlBarProps {
   effectiveColumnsSchema: ColumnSchema[];
   /** Mode baca-saja (mis. Kabalai): sembunyikan keterangan "Bisa diisi". */
   isReadOnly?: boolean;
+  /** Tampilan aktif: Mode Isi (kolom isian + pendukung) atau Tabel Lengkap. */
+  viewMode?: TableViewMode;
+  /** false = pengguna tidak punya kolom isian di tab ini: hanya Tabel Lengkap. */
+  canUseFillMode?: boolean;
+  /** Tampilkan catatan bahwa tab ini tidak memiliki kolom isian untuk pengguna. */
+  showNoFillColumnsNote?: boolean;
+  onViewModeChange?: (mode: TableViewMode) => void;
   onSelectMonthFilter: (m: string) => void;
   onAddRow: () => void;
   onDeleteLastRow: () => void;
@@ -75,6 +87,10 @@ export const TableControlBar: React.FC<TableControlBarProps> = ({
   displayedColumnsSchema,
   effectiveColumnsSchema,
   isReadOnly = false,
+  viewMode = TABLE_VIEW_MODES.FULL,
+  canUseFillMode = false,
+  showNoFillColumnsNote = false,
+  onViewModeChange,
   onSelectMonthFilter,
   onAddRow,
   onDeleteLastRow,
@@ -162,8 +178,47 @@ export const TableControlBar: React.FC<TableControlBarProps> = ({
         </div>
       )}
 
-      {/* Toolbar: bulan, cari, halaman, tambah baris */}
+      {/* Toolbar: tampilan, bulan, cari, halaman, tambah baris */}
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3 text-xs">
+        {canUseFillMode && onViewModeChange && (
+          <div className="flex items-center gap-2">
+            <div
+              role="group"
+              aria-label="Tampilan tabel"
+              className="inline-flex overflow-hidden rounded-lg border border-slate-300 divide-x divide-slate-300"
+            >
+              <button
+                type="button"
+                onClick={() => onViewModeChange(TABLE_VIEW_MODES.FILL)}
+                className={segBtn(viewMode === TABLE_VIEW_MODES.FILL)}
+                aria-pressed={viewMode === TABLE_VIEW_MODES.FILL}
+                title="Hanya kolom yang bisa Anda isi dan kolom pendukung, untuk bulan yang bisa diisi"
+              >
+                Mode Isi
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange(TABLE_VIEW_MODES.FULL)}
+                className={segBtn(viewMode === TABLE_VIEW_MODES.FULL)}
+                aria-pressed={viewMode === TABLE_VIEW_MODES.FULL}
+                title="Semua kolom dan semua bulan, sama seperti Excel"
+              >
+                Tabel Lengkap
+              </button>
+            </div>
+            {viewMode === TABLE_VIEW_MODES.FILL && (
+              <span className="text-slate-500">
+                {displayedColumnsSchema.length} dari{" "}
+                {effectiveColumnsSchema.length} kolom
+              </span>
+            )}
+          </div>
+        )}
+        {showNoFillColumnsNote && (
+          <span className="text-slate-500">
+            Tidak ada kolom isian untuk Anda di tab ini.
+          </span>
+        )}
         {availableMonths.length > 1 && (
           <label className="flex items-center gap-2 text-slate-500">
             Bulan
