@@ -6,6 +6,44 @@ export async function middleware(req: NextRequest) {
   const token = req.cookies.get("access_token")?.value;
   const { pathname, search } = req.nextUrl;
 
+  // Kompatibilitas QR lama (stiker gudang yang sudah tercetak menuju /admin/percepat/stok-opname?code=...)
+  // Redirect otomatis ke halaman detail publik /percepat-new/{kategori}/{id} agar tidak perlu cetak ulang QR
+  if (pathname === "/admin/percepat/stok-opname") {
+    const rawCode = req.nextUrl.searchParams.get("code")?.trim() || "";
+    if (rawCode) {
+      const legacyMatch = rawCode.match(
+        /^(atk|suku[-_]?cadang|sc|perlengkapan(?:[-_]?kebersihan)?|pk|reagen|baku[-_]?pembanding|bp)[-:_ ]?(\d+)$/i
+      );
+      if (legacyMatch) {
+        const prefix = legacyMatch[1].toLowerCase();
+        const itemId = legacyMatch[2];
+        let targetCategory: string | null = null;
+        if (prefix === "atk") {
+          targetCategory = "atk";
+        } else if (
+          prefix === "suku-cadang" ||
+          prefix === "suku_cadang" ||
+          prefix === "sukucadang" ||
+          prefix === "sc"
+        ) {
+          targetCategory = "suku-cadang";
+        } else if (prefix.startsWith("perlengkapan") || prefix === "pk") {
+          targetCategory = "perlengkapan";
+        } else if (prefix === "reagen") {
+          targetCategory = "reagen";
+        } else if (prefix.startsWith("baku") || prefix === "bp") {
+          targetCategory = "baku-pembanding";
+        }
+
+        if (targetCategory) {
+          return NextResponse.redirect(
+            new URL(`/percepat-new/${targetCategory}/${itemId}`, req.url)
+          );
+        }
+      }
+    }
+  }
+
   // ini untuk logika tambahan jika diperlukan nanti
   const protectedPaths = [
     "/admin",
