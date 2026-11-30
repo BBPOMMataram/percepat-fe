@@ -76,6 +76,9 @@ export default function RiwayatPemeliharaanMain() {
   >("loading");
   const [availableAssets, setAvailableAssets] = useState<AssetMetadata[]>([]);
   const [masterBarangs, setMasterBarangs] = useState<MasterBarangItem[]>([]);
+  const [totalMasterBarangs, setTotalMasterBarangs] = useState<number | null>(
+    null
+  );
   const [loadingMasterBarangs, setLoadingMasterBarangs] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [verifyingLogId, setVerifyingLogId] = useState<number | null>(null);
@@ -454,22 +457,97 @@ export default function RiwayatPemeliharaanMain() {
     fetchAssetsList();
   }, [fetchAssetsList]);
 
-  // Muat daftar Master Barang dari tabel barangs di simpel-bmn
-  const fetchMasterBarangs = useCallback(async () => {
-    setLoadingMasterBarangs(true);
-    try {
-      const res = await axios.get(
-        `${SIMPEL_BMN_URL}/api/maintenance/master-barangs`
-      );
-      if (res.data?.success && Array.isArray(res.data.barangs)) {
-        setMasterBarangs(res.data.barangs);
+  // Muat daftar Master Barang dari tabel barangs di simpel-bmn (mendukung pencarian server-side)
+  const fetchMasterBarangs = useCallback(
+    async (search = "") => {
+      const cleanSearch = search.trim();
+      setLoadingMasterBarangs(true);
+      try {
+        try {
+          const res = await axios.get(
+            `${SIMPEL_BMN_URL}/api/maintenance/master-barangs`,
+            {
+              params: cleanSearch ? { search: cleanSearch } : undefined,
+            }
+          );
+          if (res.data?.success && Array.isArray(res.data.barangs)) {
+            setMasterBarangs(res.data.barangs);
+            if (typeof res.data.total_available === "number") {
+              setTotalMasterBarangs(res.data.total_available);
+            }
+            return;
+          }
+        } catch (err) {
+          console.warn("Gagal memuat master barangs dari simpel-bmn:", err);
+        }
+
+        // Fallback ke endpoint /api/get-barang-all jika endpoint master-barangs gagal/belum ter-update
+        try {
+          const [byNameRes, byMerkRes] = await Promise.all([
+            axios.get(`${SIMPEL_BMN_URL}/api/get-barang-all`, {
+              params: { per_page: 100, kode_or_name: cleanSearch },
+            }),
+            cleanSearch
+              ? axios.get(`${SIMPEL_BMN_URL}/api/get-barang-all`, {
+                  params: { per_page: 100, merk: cleanSearch },
+                })
+              : Promise.resolve({ data: { data: [] } }),
+          ]);
+
+          const rawRows = [
+            ...(Array.isArray(byNameRes.data?.data) ? byNameRes.data.data : []),
+            ...(Array.isArray(byMerkRes.data?.data) ? byMerkRes.data.data : []),
+          ];
+          if (typeof byNameRes.data?.total === "number" && !cleanSearch) {
+            setTotalMasterBarangs(byNameRes.data.total);
+          }
+
+          const seenIds = new Set<number>();
+          const mapped: MasterBarangItem[] = [];
+          for (const b of rawRows) {
+            if (!b?.id || seenIds.has(Number(b.id))) continue;
+            seenIds.add(Number(b.id));
+            const hasNup =
+              b.nup !== null && b.nup !== undefined && String(b.nup).trim() !== "";
+            const assetCode = `${b.kode || ""}${
+              hasNup ? ` / NUP ${b.nup}` : ""
+            }`.trim();
+            const merkVal = b.merk && b.merk !== "-" ? String(b.merk).trim() : "";
+            const tipeVal = b.tipe && b.tipe !== "-" ? String(b.tipe).trim() : "";
+            const merkTipe = `${merkVal}${
+              tipeVal && tipeVal.toLowerCase() !== merkVal.toLowerCase()
+                ? ` ${tipeVal}`
+                : ""
+            }`.trim();
+            mapped.push({
+              id: Number(b.id),
+              kode: b.kode || "",
+              nup: b.nup ?? "",
+              nama: b.nama || "",
+              merk: b.merk || "",
+              tipe: b.tipe || "",
+              kondisi: b.kondisi || "",
+              lokasi: b.lokasi || "",
+              asset_code: assetCode,
+              display_name: `${b.nama || ""}${
+                merkTipe ? ` — ${merkTipe}` : ""
+              }`.trim(),
+              category:
+                b.lokasi && b.lokasi !== "-"
+                  ? b.lokasi
+                  : b.kondisi || "BMN BBPOM",
+            });
+          }
+          setMasterBarangs(mapped);
+        } catch (fallbackErr) {
+          console.warn("Fallback get-barang-all juga gagal:", fallbackErr);
+        }
+      } finally {
+        setLoadingMasterBarangs(false);
       }
-    } catch (err) {
-      console.warn("Gagal memuat master barangs dari simpel-bmn:", err);
-    } finally {
-      setLoadingMasterBarangs(false);
-    }
-  }, [SIMPEL_BMN_URL]);
+    },
+    [SIMPEL_BMN_URL]
+  );
 
   // Muat data aset, log, dan petugas resmi langsung dari backend simpel-bmn
   const loadAssetData = useCallback(
@@ -620,10 +698,15 @@ export default function RiwayatPemeliharaanMain() {
 
   // Muat Master Barang jika PIC membuka modal kelola
   useEffect(() => {
-    if (userAuthority.isPic && isManagePicModalOpen) {
+    if ((userAuthority.isPic || currentUser?.isPic) && isManagePicModalOpen) {
       fetchMasterBarangs();
     }
-  }, [userAuthority.isPic, isManagePicModalOpen, fetchMasterBarangs]);
+  }, [
+    userAuthority.isPic,
+    currentUser?.isPic,
+    isManagePicModalOpen,
+    fetchMasterBarangs,
+  ]);
 
   // Timer counter untuk sesi aktif (update durasi berjalan)
   useEffect(() => {
@@ -1264,10 +1347,12 @@ export default function RiwayatPemeliharaanMain() {
           availableAssets={availableAssets}
           activeAssetToken={assetInfo.qr_token}
           masterBarangs={masterBarangs}
+          totalMasterBarangs={totalMasterBarangs}
           loadingMasterBarangs={loadingMasterBarangs}
           officers={officers}
           authEmployees={authEmployees}
           loadingEmployees={loadingEmployees}
+          onSearchMasterBarangs={fetchMasterBarangs}
           onSelectActiveAsset={handleSelectAssetToken}
           onCreateAssetFromMaster={handleCreateAssetFromMaster}
           onDeleteAsset={handleDeleteAsset}

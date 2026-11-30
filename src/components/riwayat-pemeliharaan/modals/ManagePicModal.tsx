@@ -15,10 +15,12 @@ interface ManagePicModalProps {
   availableAssets: AssetMetadata[];
   activeAssetToken: string;
   masterBarangs: MasterBarangItem[];
+  totalMasterBarangs?: number | null;
   loadingMasterBarangs: boolean;
   officers: MaintenanceOfficer[];
   authEmployees: any[];
   loadingEmployees: boolean;
+  onSearchMasterBarangs?: (query: string) => void;
   onSelectActiveAsset: (qrToken: string) => void;
   onCreateAssetFromMaster: (barang: MasterBarangItem) => Promise<boolean>;
   onDeleteAsset: (id: number, name: string) => Promise<void>;
@@ -39,10 +41,12 @@ export default function ManagePicModal({
   availableAssets,
   activeAssetToken,
   masterBarangs,
+  totalMasterBarangs = null,
   loadingMasterBarangs,
   officers,
   authEmployees,
   loadingEmployees,
+  onSearchMasterBarangs,
   onSelectActiveAsset,
   onCreateAssetFromMaster,
   onDeleteAsset,
@@ -78,6 +82,24 @@ export default function ManagePicModal({
     }
   }, [availableAssets, selectedAssetIdForOfficer]);
 
+  // Pencarian server-side ke tabel barangs SIMPEL BMN (dengan debounce 300ms)
+  useEffect(() => {
+    if (!isOpen || activeTab !== "assets" || !onSearchMasterBarangs) return;
+    if (selectedMasterBarang) return;
+
+    const timer = setTimeout(() => {
+      onSearchMasterBarangs(searchBarangQuery);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [
+    isOpen,
+    activeTab,
+    searchBarangQuery,
+    selectedMasterBarang,
+    onSearchMasterBarangs,
+  ]);
+
   // Filter Master Barang: sembunyikan barang yang sudah ditambahkan ke daftar aset pemeliharaan
   const filteredMasterBarangs = useMemo(() => {
     const existingBarangIds = new Set(
@@ -89,25 +111,38 @@ export default function ManagePicModal({
       availableAssets.map((a) => (a.asset_code || "").toLowerCase().trim())
     );
 
+    const rawQuery = selectedMasterBarang ? "" : searchBarangQuery.toLowerCase().trim();
+    const tokens = rawQuery
+      ? rawQuery
+          .split(/\s+/)
+          .filter((t) => t.length > 0 && !(t === "nup" && rawQuery.split(/\s+/).length > 1))
+      : [];
+
     return masterBarangs.filter((item) => {
       if (existingBarangIds.has(item.id)) return false;
       if (existingCodes.has((item.asset_code || "").toLowerCase().trim())) {
         return false;
       }
 
-      if (!searchBarangQuery.trim()) return true;
-      const q = searchBarangQuery.toLowerCase().trim();
-      return (
-        (item.display_name || "").toLowerCase().includes(q) ||
-        (item.nama || "").toLowerCase().includes(q) ||
-        (item.kode || "").toLowerCase().includes(q) ||
-        (item.merk || "").toLowerCase().includes(q) ||
-        (item.tipe || "").toLowerCase().includes(q) ||
-        (item.lokasi || "").toLowerCase().includes(q) ||
-        (item.asset_code || "").toLowerCase().includes(q)
-      );
+      if (tokens.length === 0) return true;
+      const searchableText = [
+        item.display_name,
+        item.nama,
+        item.kode,
+        item.nup !== undefined && item.nup !== null ? `nup ${item.nup}` : "",
+        item.merk,
+        item.tipe,
+        item.lokasi,
+        item.kondisi,
+        item.asset_code,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return tokens.every((tok) => searchableText.includes(tok));
     });
-  }, [masterBarangs, availableAssets, searchBarangQuery]);
+  }, [masterBarangs, availableAssets, searchBarangQuery, selectedMasterBarang]);
 
   // Filter daftar pegawai: hanya tampilkan nama, sembunyikan yang sudah terdaftar di aset terpilih
   const filteredAuthEmployees = useMemo(() => {
@@ -247,8 +282,12 @@ export default function ManagePicModal({
                   </div>
                   <span className="text-[10px] text-slate-500">
                     {loadingMasterBarangs
-                      ? "Memuat data master..."
-                      : `${filteredMasterBarangs.length} barang tersedia`}
+                      ? "Mencari data master..."
+                      : searchBarangQuery.trim() && !selectedMasterBarang
+                        ? `${filteredMasterBarangs.length} barang cocok`
+                        : totalMasterBarangs !== null
+                          ? `${totalMasterBarangs.toLocaleString("id-ID")} barang tersedia`
+                          : `${filteredMasterBarangs.length} barang tersedia`}
                   </span>
                 </div>
 
@@ -343,6 +382,12 @@ export default function ManagePicModal({
                                     <span className="font-mono font-semibold text-[#005baa] bg-blue-50 px-1.5 py-0.2 rounded">
                                       {item.asset_code}
                                     </span>
+                                    {item.merk && item.merk !== "-" && (
+                                      <>
+                                        <span>&bull;</span>
+                                        <span>Merk: {item.merk}</span>
+                                      </>
+                                    )}
                                     {item.lokasi && item.lokasi !== "-" && (
                                       <>
                                         <span>&bull;</span>
