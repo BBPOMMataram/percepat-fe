@@ -740,26 +740,106 @@ export default function RiwayatPemeliharaanMain() {
     await loadAssetData(qrToken);
   };
 
-  // Handler PIC: Tambah Aset Pemeliharaan dari Dropdown Master Barang
+  // Handler PIC: Tambah Aset Pemeliharaan dari Dropdown Master Barang (Tunggal / Multi-Select)
   const handleCreateAssetFromMaster = async (
-    barang: MasterBarangItem
+    input: MasterBarangItem | MasterBarangItem[]
   ): Promise<boolean> => {
+    const list = Array.isArray(input) ? input : [input];
+    if (list.length === 0) return false;
+
     try {
-      const res = await axios.post(`${SIMPEL_BMN_URL}/api/maintenance/assets`, {
-        barang_id: barang.id,
-        asset_code: barang.asset_code,
-        name: barang.display_name,
-        category: barang.category,
-      });
-      if (res.data?.success && res.data.asset) {
-        const createdAsset = res.data.asset as AssetMetadata;
-        await fetchAssetsList();
-        await fetchMasterBarangs();
-        await loadAssetData(createdAsset.qr_token);
-        showToast(
-          `✓ Aset "${createdAsset.name}" berhasil ditambahkan dari Master Barang!`
-        );
-        return true;
+      if (list.length === 1) {
+        const barang = list[0];
+        const res = await axios.post(`${SIMPEL_BMN_URL}/api/maintenance/assets`, {
+          barang_id: barang.id,
+          asset_code: barang.asset_code,
+          name: barang.display_name,
+          category: barang.category,
+        });
+        if (res.data?.success && res.data.asset) {
+          const createdAsset = res.data.asset as AssetMetadata;
+          await fetchAssetsList();
+          await fetchMasterBarangs();
+          await loadAssetData(createdAsset.qr_token);
+          showToast(
+            `✓ Aset "${createdAsset.name}" berhasil ditambahkan dari Master Barang!`
+          );
+          return true;
+        }
+        return false;
+      }
+
+      // Mode Multi-Select (Bulk)
+      try {
+        const res = await axios.post(`${SIMPEL_BMN_URL}/api/maintenance/assets`, {
+          items: list.map((barang) => ({
+            barang_id: barang.id,
+            asset_code: barang.asset_code,
+            name: barang.display_name,
+            category: barang.category,
+          })),
+        });
+        if (res.data?.success) {
+          const createdAssets: AssetMetadata[] = Array.isArray(res.data.assets)
+            ? res.data.assets
+            : res.data.asset
+              ? [res.data.asset]
+              : [];
+          await fetchAssetsList();
+          await fetchMasterBarangs();
+          if (createdAssets[0]?.qr_token) {
+            await loadAssetData(createdAssets[0].qr_token);
+          }
+          showToast(
+            `✓ ${
+              res.data.created_count || createdAssets.length || list.length
+            } aset berhasil ditambahkan sekaligus dari Master Barang!`
+          );
+          return true;
+        }
+      } catch (bulkErr: any) {
+        // Fallback sekuensial per-item jika backend lama belum mendukung payload items[]
+        const hasValidationFallback =
+          bulkErr?.response?.status === 422 &&
+          bulkErr?.response?.data?.errors?.asset_code;
+        if (!hasValidationFallback) {
+          throw bulkErr;
+        }
+
+        let lastToken = "";
+        let addedCount = 0;
+        for (const barang of list) {
+          try {
+            const singleRes = await axios.post(
+              `${SIMPEL_BMN_URL}/api/maintenance/assets`,
+              {
+                barang_id: barang.id,
+                asset_code: barang.asset_code,
+                name: barang.display_name,
+                category: barang.category,
+              }
+            );
+            if (singleRes.data?.success && singleRes.data.asset) {
+              addedCount++;
+              if (!lastToken) {
+                lastToken = singleRes.data.asset.qr_token;
+              }
+            }
+          } catch {
+            // Lewati item yang gagal / duplikat dan lanjutkan sisanya
+          }
+        }
+        if (addedCount > 0) {
+          await fetchAssetsList();
+          await fetchMasterBarangs();
+          if (lastToken) {
+            await loadAssetData(lastToken);
+          }
+          showToast(
+            `✓ ${addedCount} aset berhasil ditambahkan sekaligus dari Master Barang!`
+          );
+          return true;
+        }
       }
     } catch (err: any) {
       const errMsg =

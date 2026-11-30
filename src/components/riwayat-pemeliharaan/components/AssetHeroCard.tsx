@@ -115,7 +115,7 @@ export default function AssetHeroCard({
             >
               {availableAssets.map((a) => (
                 <option key={a.id} value={a.qr_token} className="text-slate-900">
-                  [{a.asset_code}] {a.name}
+                  {a.name}
                 </option>
               ))}
             </select>

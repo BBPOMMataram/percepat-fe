@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Icon } from "@iconify/react";
 import type {
   AssetMetadata,
@@ -22,7 +22,9 @@ interface ManagePicModalProps {
   loadingEmployees: boolean;
   onSearchMasterBarangs?: (query: string) => void;
   onSelectActiveAsset: (qrToken: string) => void;
-  onCreateAssetFromMaster: (barang: MasterBarangItem) => Promise<boolean>;
+  onCreateAssetFromMaster: (
+    barang: MasterBarangItem | MasterBarangItem[]
+  ) => Promise<boolean>;
   onDeleteAsset: (id: number, name: string) => Promise<void>;
   onAddOfficer: (payload: {
     maintenance_asset_id: number;
@@ -61,12 +63,14 @@ export default function ManagePicModal({
     }
   }, [isOpen, initialTab, availableAssets.length]);
 
-  // State Pilih Master Barang (Tab 1: Kelola Aset BMN)
+  // State Pilih Master Barang (Tab 1: Kelola Aset BMN — Mendukung Multi-Select)
   const [searchBarangQuery, setSearchBarangQuery] = useState("");
-  const [selectedMasterBarang, setSelectedMasterBarang] =
-    useState<MasterBarangItem | null>(null);
+  const [selectedMasterBarangs, setSelectedMasterBarangs] = useState<
+    MasterBarangItem[]
+  >([]);
   const [isBarangDropdownOpen, setIsBarangDropdownOpen] = useState(false);
   const [savingAsset, setSavingAsset] = useState(false);
+  const barangDropdownRef = useRef<HTMLDivElement | null>(null);
 
   // State Form Tambah Petugas (Tab 2: Kelola Petugas)
   const [selectedAssetIdForOfficer, setSelectedAssetIdForOfficer] =
@@ -82,23 +86,31 @@ export default function ManagePicModal({
     }
   }, [availableAssets, selectedAssetIdForOfficer]);
 
+  // Tutup dropdown Master Barang jika klik di luar area pencarian
+  useEffect(() => {
+    if (!isBarangDropdownOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        barangDropdownRef.current &&
+        !barangDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsBarangDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isBarangDropdownOpen]);
+
   // Pencarian server-side ke tabel barangs SIMPEL BMN (dengan debounce 300ms)
   useEffect(() => {
     if (!isOpen || activeTab !== "assets" || !onSearchMasterBarangs) return;
-    if (selectedMasterBarang) return;
 
     const timer = setTimeout(() => {
       onSearchMasterBarangs(searchBarangQuery);
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [
-    isOpen,
-    activeTab,
-    searchBarangQuery,
-    selectedMasterBarang,
-    onSearchMasterBarangs,
-  ]);
+  }, [isOpen, activeTab, searchBarangQuery, onSearchMasterBarangs]);
 
   // Filter Master Barang: sembunyikan barang yang sudah ditambahkan ke daftar aset pemeliharaan
   const filteredMasterBarangs = useMemo(() => {
@@ -111,11 +123,13 @@ export default function ManagePicModal({
       availableAssets.map((a) => (a.asset_code || "").toLowerCase().trim())
     );
 
-    const rawQuery = selectedMasterBarang ? "" : searchBarangQuery.toLowerCase().trim();
+    const rawQuery = searchBarangQuery.toLowerCase().trim();
     const tokens = rawQuery
       ? rawQuery
           .split(/\s+/)
-          .filter((t) => t.length > 0 && !(t === "nup" && rawQuery.split(/\s+/).length > 1))
+          .filter(
+            (t) => t.length > 0 && !(t === "nup" && rawQuery.split(/\s+/).length > 1)
+          )
       : [];
 
     return masterBarangs.filter((item) => {
@@ -142,7 +156,46 @@ export default function ManagePicModal({
 
       return tokens.every((tok) => searchableText.includes(tok));
     });
-  }, [masterBarangs, availableAssets, searchBarangQuery, selectedMasterBarang]);
+  }, [masterBarangs, availableAssets, searchBarangQuery]);
+
+  const selectedMasterIds = useMemo(
+    () => new Set(selectedMasterBarangs.map((b) => b.id)),
+    [selectedMasterBarangs]
+  );
+
+  const isAllFilteredSelected = useMemo(
+    () =>
+      filteredMasterBarangs.length > 0 &&
+      filteredMasterBarangs.every((item) => selectedMasterIds.has(item.id)),
+    [filteredMasterBarangs, selectedMasterIds]
+  );
+
+  const toggleSelectMasterBarang = (item: MasterBarangItem) => {
+    setSelectedMasterBarangs((prev) => {
+      const exists = prev.some((b) => b.id === item.id);
+      if (exists) {
+        return prev.filter((b) => b.id !== item.id);
+      }
+      return [...prev, item];
+    });
+  };
+
+  const handleToggleSelectAllFiltered = () => {
+    if (filteredMasterBarangs.length === 0) return;
+    if (isAllFilteredSelected) {
+      const filteredIds = new Set(filteredMasterBarangs.map((b) => b.id));
+      setSelectedMasterBarangs((prev) =>
+        prev.filter((b) => !filteredIds.has(b.id))
+      );
+    } else {
+      setSelectedMasterBarangs((prev) => {
+        const map = new Map<number, MasterBarangItem>();
+        prev.forEach((b) => map.set(b.id, b));
+        filteredMasterBarangs.forEach((b) => map.set(b.id, b));
+        return Array.from(map.values());
+      });
+    }
+  };
 
   // Filter daftar pegawai: hanya tampilkan nama, sembunyikan yang sudah terdaftar di aset terpilih
   const filteredAuthEmployees = useMemo(() => {
@@ -171,13 +224,13 @@ export default function ManagePicModal({
 
   const handleSubmitMasterAsset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMasterBarang) return;
+    if (selectedMasterBarangs.length === 0) return;
 
     setSavingAsset(true);
     try {
-      const ok = await onCreateAssetFromMaster(selectedMasterBarang);
+      const ok = await onCreateAssetFromMaster(selectedMasterBarangs);
       if (ok) {
-        setSelectedMasterBarang(null);
+        setSelectedMasterBarangs([]);
         setSearchBarangQuery("");
         setIsBarangDropdownOpen(false);
       }
@@ -283,7 +336,7 @@ export default function ManagePicModal({
                   <span className="text-[10px] text-slate-500">
                     {loadingMasterBarangs
                       ? "Mencari data master..."
-                      : searchBarangQuery.trim() && !selectedMasterBarang
+                      : searchBarangQuery.trim()
                         ? `${filteredMasterBarangs.length} barang cocok`
                         : totalMasterBarangs !== null
                           ? `${totalMasterBarangs.toLocaleString("id-ID")} barang tersedia`
@@ -294,22 +347,22 @@ export default function ManagePicModal({
                 <form onSubmit={handleSubmitMasterAsset} className="space-y-3">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Cari & Pilih Aset dari Master Barang <span className="text-rose-500">*</span>
+                      Cari & Centang Aset dari Master Barang (Bisa Pilih Banyak){" "}
+                      <span className="text-rose-500">*</span>
                     </label>
 
-                    <div className="relative">
+                    <div className="relative" ref={barangDropdownRef}>
                       <div className="relative">
                         <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
                           <Icon icon="solar:magnifer-linear" width={15} />
                         </span>
                         <input
                           type="text"
-                          placeholder="Ketik nama barang, merk, tipe, lokasi, atau kode BMN..."
+                          placeholder="Ketik nama barang, merk (misal: mini bus / toyota), tipe, lokasi, atau kode BMN..."
                           value={searchBarangQuery}
                           onFocus={() => setIsBarangDropdownOpen(true)}
                           onChange={(e) => {
                             setSearchBarangQuery(e.target.value);
-                            setSelectedMasterBarang(null);
                             setIsBarangDropdownOpen(true);
                           }}
                           className="w-full rounded-xl border border-blue-200 bg-white pl-9 pr-16 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:outline-none transition shadow-2xs"
@@ -320,7 +373,6 @@ export default function ManagePicModal({
                               type="button"
                               onClick={() => {
                                 setSearchBarangQuery("");
-                                setSelectedMasterBarang(null);
                                 setIsBarangDropdownOpen(true);
                               }}
                               className="p-1 text-slate-400 hover:text-slate-600"
@@ -349,103 +401,186 @@ export default function ManagePicModal({
                         </div>
                       </div>
 
-                      {/* Dropdown Daftar Master Barang */}
+                      {/* Dropdown Daftar Master Barang (Multi-Select) */}
                       {isBarangDropdownOpen && (
-                        <div className="absolute left-0 right-0 top-full mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl z-50 divide-y divide-slate-100 animate-in fade-in zoom-in-95 duration-100">
-                          {loadingMasterBarangs ? (
-                            <div className="p-4 text-center text-slate-400 text-xs">
-                              Memuat daftar master barang dari database SIMPEL BMN...
-                            </div>
-                          ) : filteredMasterBarangs.length === 0 ? (
-                            <div className="p-4 text-center text-slate-400 text-xs">
-                              Tidak ada barang yang cocok atau barang sudah ditambahkan ke daftar aset.
-                            </div>
-                          ) : (
-                            filteredMasterBarangs.map((item) => (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedMasterBarang(item);
-                                  setSearchBarangQuery(
-                                    `[${item.asset_code}] ${item.display_name}`
-                                  );
-                                  setIsBarangDropdownOpen(false);
-                                }}
-                                className="w-full text-left px-3.5 py-2.5 hover:bg-blue-50/80 transition flex items-center justify-between gap-2 text-xs group"
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-bold text-slate-900 group-hover:text-[#005baa] truncate">
-                                    {item.display_name}
-                                  </div>
-                                  <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5 flex-wrap">
-                                    <span className="font-mono font-semibold text-[#005baa] bg-blue-50 px-1.5 py-0.2 rounded">
-                                      {item.asset_code}
+                        <div className="absolute left-0 right-0 top-full mt-1.5 max-h-72 flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl z-50 animate-in fade-in zoom-in-95 duration-100">
+                          {!loadingMasterBarangs &&
+                            filteredMasterBarangs.length > 0 && (
+                              <div className="shrink-0 flex items-center justify-between gap-2 bg-slate-50 border-b border-slate-200/80 px-3.5 py-2 text-[11px]">
+                                <button
+                                  type="button"
+                                  onClick={handleToggleSelectAllFiltered}
+                                  className="inline-flex items-center gap-1.5 font-semibold text-[#005baa] hover:underline"
+                                >
+                                  <Icon
+                                    icon={
+                                      isAllFilteredSelected
+                                        ? "solar:check-square-bold"
+                                        : "solar:stop-linear"
+                                    }
+                                    width={15}
+                                  />
+                                  <span>
+                                    {isAllFilteredSelected
+                                      ? `Batal Pilih Semua Hasil (${filteredMasterBarangs.length})`
+                                      : `Pilih Semua Hasil (${filteredMasterBarangs.length})`}
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setIsBarangDropdownOpen(false)}
+                                  className="rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-100 transition"
+                                >
+                                  Selesai Pilih
+                                </button>
+                              </div>
+                            )}
+
+                          <div className="overflow-y-auto divide-y divide-slate-100">
+                            {loadingMasterBarangs ? (
+                              <div className="p-4 text-center text-slate-400 text-xs">
+                                Memuat daftar master barang dari database SIMPEL BMN...
+                              </div>
+                            ) : filteredMasterBarangs.length === 0 ? (
+                              <div className="p-4 text-center text-slate-400 text-xs">
+                                Tidak ada barang yang cocok atau barang sudah ditambahkan ke daftar aset.
+                              </div>
+                            ) : (
+                              filteredMasterBarangs.map((item) => {
+                                const isSelected = selectedMasterIds.has(item.id);
+                                return (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => toggleSelectMasterBarang(item)}
+                                    className={`w-full text-left px-3.5 py-2.5 transition flex items-center justify-between gap-2.5 text-xs group ${
+                                      isSelected
+                                        ? "bg-blue-50/90 hover:bg-blue-100/70"
+                                        : "hover:bg-blue-50/50"
+                                    }`}
+                                  >
+                                    <div className="flex items-start gap-2.5 min-w-0">
+                                      <span
+                                        className={`mt-0.5 shrink-0 ${
+                                          isSelected
+                                            ? "text-[#005baa]"
+                                            : "text-slate-300 group-hover:text-slate-400"
+                                        }`}
+                                      >
+                                        <Icon
+                                          icon={
+                                            isSelected
+                                              ? "solar:check-square-bold"
+                                              : "solar:stop-linear"
+                                          }
+                                          width={16}
+                                        />
+                                      </span>
+                                      <div className="min-w-0">
+                                        <div
+                                          className={`font-bold truncate ${
+                                            isSelected
+                                              ? "text-[#005baa]"
+                                              : "text-slate-900 group-hover:text-[#005baa]"
+                                          }`}
+                                        >
+                                          {item.display_name}
+                                        </div>
+                                        <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5 flex-wrap">
+                                          <span className="font-mono font-semibold text-[#005baa] bg-blue-50 px-1.5 py-0.2 rounded">
+                                            {item.asset_code}
+                                          </span>
+                                          {item.merk && item.merk !== "-" && (
+                                            <>
+                                              <span>&bull;</span>
+                                              <span>Merk: {item.merk}</span>
+                                            </>
+                                          )}
+                                          {item.lokasi && item.lokasi !== "-" && (
+                                            <>
+                                              <span>&bull;</span>
+                                              <span>Lokasi: {item.lokasi}</span>
+                                            </>
+                                          )}
+                                          {item.kondisi && (
+                                            <>
+                                              <span>&bull;</span>
+                                              <span>Kondisi: {item.kondisi}</span>
+                                            </>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <span
+                                      className={`text-[10px] font-bold shrink-0 transition ${
+                                        isSelected
+                                          ? "text-emerald-600 opacity-100"
+                                          : "text-[#005baa] opacity-0 group-hover:opacity-100"
+                                      }`}
+                                    >
+                                      {isSelected ? "✓ Terpilih" : "+ Pilih"}
                                     </span>
-                                    {item.merk && item.merk !== "-" && (
-                                      <>
-                                        <span>&bull;</span>
-                                        <span>Merk: {item.merk}</span>
-                                      </>
-                                    )}
-                                    {item.lokasi && item.lokasi !== "-" && (
-                                      <>
-                                        <span>&bull;</span>
-                                        <span>Lokasi: {item.lokasi}</span>
-                                      </>
-                                    )}
-                                    {item.kondisi && (
-                                      <>
-                                        <span>&bull;</span>
-                                        <span>Kondisi: {item.kondisi}</span>
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
-                                <span className="text-[10px] text-[#005baa] font-bold opacity-0 group-hover:opacity-100 shrink-0 transition">
-                                  + Pilih
-                                </span>
-                              </button>
-                            ))
-                          )}
+                                  </button>
+                                );
+                              })
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
 
-                    {/* Preview Barang Master yang Terpilih */}
-                    {selectedMasterBarang && (
-                      <div className="rounded-xl border border-blue-200 bg-white p-3 flex items-center justify-between gap-3 text-xs mt-2.5 shadow-2xs">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <Icon
-                            icon="solar:check-circle-bold"
-                            width={18}
-                            className="text-emerald-600 shrink-0 mt-0.5"
-                          />
-                          <div className="min-w-0">
-                            <span className="font-bold text-slate-900 block truncate">
-                              {selectedMasterBarang.display_name}
+                    {/* Preview Daftar Barang Master yang Terpilih (Multi-Select Queue) */}
+                    {selectedMasterBarangs.length > 0 && (
+                      <div className="rounded-xl border border-blue-200 bg-white p-3 space-y-2 text-xs mt-2.5 shadow-2xs">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                          <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                            <Icon
+                              icon="solar:check-circle-bold"
+                              width={16}
+                              className="text-emerald-600 shrink-0"
+                            />
+                            <span>
+                              {selectedMasterBarangs.length} aset dipilih siap ditambahkan
                             </span>
-                            <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono font-semibold text-[#005baa]">
-                                Kode: {selectedMasterBarang.asset_code}
-                              </span>
-                              <span>&bull;</span>
-                              <span>
-                                Lokasi/Kategori: {selectedMasterBarang.category}
-                              </span>
-                            </div>
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMasterBarangs([])}
+                            className="text-[10px] text-slate-400 hover:text-rose-600 underline font-semibold shrink-0"
+                          >
+                            Hapus Semua
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedMasterBarang(null);
-                            setSearchBarangQuery("");
-                          }}
-                          className="text-[10px] text-slate-400 hover:text-rose-600 underline font-semibold shrink-0"
-                        >
-                          Batal Pilih
-                        </button>
+
+                        <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 pr-1">
+                          {selectedMasterBarangs.map((item) => (
+                            <div
+                              key={item.id}
+                              className="py-1.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-semibold text-slate-900 block truncate text-[11px]">
+                                  {item.display_name}
+                                </span>
+                                <div className="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-mono font-semibold text-[#005baa]">
+                                    {item.asset_code}
+                                  </span>
+                                  <span>&bull;</span>
+                                  <span>{item.category}</span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => toggleSelectMasterBarang(item)}
+                                className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 shrink-0 transition"
+                                title="Hapus dari pilihan"
+                              >
+                                <Icon icon="solar:close-circle-bold" width={15} />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -453,14 +588,16 @@ export default function ManagePicModal({
                   <div className="flex justify-end pt-1">
                     <button
                       type="submit"
-                      disabled={savingAsset || !selectedMasterBarang}
+                      disabled={savingAsset || selectedMasterBarangs.length === 0}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#004885] active:scale-95 transition disabled:opacity-50"
                     >
                       <Icon icon="solar:check-circle-bold" width={15} />
                       <span>
                         {savingAsset
                           ? "Menyimpan..."
-                          : "Tambahkan ke Aset Pemeliharaan"}
+                          : selectedMasterBarangs.length > 1
+                            ? `Tambahkan ${selectedMasterBarangs.length} Aset Sekaligus`
+                            : "Tambahkan ke Aset Pemeliharaan"}
                       </span>
                     </button>
                   </div>
