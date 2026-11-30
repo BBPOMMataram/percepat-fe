@@ -86,13 +86,11 @@ export default function LabelStikerModal({ isOpen, onClose, item }: LabelStikerM
             setLabelMode('master');
         }
 
-        // Target URL for scanning: directed to percepat-new public page or direct lookup code
+        // Target URL for scanning: directed to percepat-new public detail page for all categories
         const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, '');
         const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
         const origin = configuredOrigin || currentOrigin;
-        const targetUrl = supportsPermintaan
-            ? `${origin}/percepat-new/${item.category}/${item.id}`
-            : `${origin}/admin/percepat/stok-opname?code=${encodeURIComponent(item.kode_baru || item.code || `${item.category.toUpperCase()}-${item.id}`)}`;
+        const targetUrl = `${origin}/percepat-new/${item.category}/${item.id}`;
 
         QRCode.toDataURL(targetUrl, {
             errorCorrectionLevel: 'M',
