@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@iconify/react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
+import { isPicByRole, useSiprovalAccess } from "./useSiprovalAccess";
 
 export type Actor = "katim" | "kabalai" | "tu" | "superadmin";
 
@@ -310,56 +311,8 @@ export default function SidebarSiproval({ actor }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user } = useSelector((state: RootState) => state.auth);
 
-  const picEmails = [
-    "hilmi.khairan@pom.go.id",
-    "nanang.setyadi@pom.go.id",
-    "fatimah.wulandari@pom.go.id",
-    "fatimah.wulandari03@gmail.com",
-  ];
-  const picNames = [
-    "hilmi khairan",
-    "nanang setyadi santoso",
-    "fatimah tri wulandari",
-    "fatimah t. wulandari",
-  ];
-  const allowedTuIds = [
-    "019ab8b3-2885-7125-857c-ee07c4febdc0", // Fatimah Tri Wulandari
-    "019ab8b3-493b-71d8-abd5-01c8ebcaf50e", // Fatimah T. Wulandari
-    "019ab8b3-2fca-71ee-ba81-e33f70548c10", // Hilmi Khairan
-    "019ab8b3-1fb0-73ef-af89-ad09ef30f76f", // Nanang Setyadi Santoso
-    "019ab8b3-3a1c-73e0-ad51-4e07c7a343cc", // Syamsul Hady
-  ];
-  const allowedTuEmails = [
-    "hilmi.khairan@pom.go.id",
-    "nanang.setyadi@pom.go.id",
-    "fatimah.wulandari@pom.go.id",
-    "fatimah.wulandari03@gmail.com",
-    "syamsul.hady@pom.go.id",
-    "syamsul.hadi@pom.go.id",
-  ];
-  const allowedTuNames = [
-    "hilmi khairan",
-    "nanang setyadi santoso",
-    "fatimah tri wulandari",
-    "fatimah t. wulandari",
-    "syamsul hady",
-    "syamsul hadi",
-  ];
-
-  const userIdLower = String(user?.id || "")
-    .toLowerCase()
-    .trim();
-  const userNameLower = (user?.name || "").toLowerCase().trim();
-  const userEmailLower = (user?.email || "").toLowerCase().trim();
-
-  const isExplicitTuUser =
-    allowedTuIds.includes(userIdLower) ||
-    allowedTuEmails.includes(userEmailLower) ||
-    allowedTuNames.includes(userNameLower) ||
-    userNameLower.includes("syamsul hady") ||
-    userNameLower.includes("syamsul hadi") ||
-    userEmailLower.includes("syamsul.hady") ||
-    userEmailLower.includes("syamsul.hadi");
+  // Peran PIC & TU dihitung server dari data bbpo_auth (tanpa daftar nama/email/ID di frontend)
+  const { access } = useSiprovalAccess(user?.id);
 
   const groupJabatanId = user?.employee?.group_jabatan_id;
   const isKabalai = groupJabatanId === 1;
@@ -374,20 +327,11 @@ export default function SidebarSiproval({ actor }: Props) {
       (user?.employee?.fungsi?.name || "").toLowerCase().trim() ===
         "tata usaha");
 
-  const hasTuAccess = !isKabalai && (isExplicitTuUser || hasFungsiTu);
+  const hasTuAccess = !isKabalai && (access ? access.is_tu : hasFungsiTu);
 
   let resolvedActor: Actor = actor || "katim";
   if (!actor) {
-    const isPic =
-      user?.role?.level === "superadmin" ||
-      picEmails.includes(userEmailLower) ||
-      picNames.some((n) => userNameLower.includes(n)) ||
-      (user?.role?.level === "admin" &&
-        Array.isArray(user?.sites) &&
-        user.sites.some(
-          (s: { id?: number; name?: string }) =>
-            Number(s?.id) === 3 || s?.name?.toLowerCase().includes("siproval"),
-        ));
+    const isPic = access ? access.is_pic : isPicByRole(user);
 
     if (
       hasTuAccess &&

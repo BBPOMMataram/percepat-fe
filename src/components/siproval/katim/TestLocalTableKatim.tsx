@@ -33,9 +33,17 @@ import {
   NUMERIC_HEADER_RE,
   NARRATIVE_HEADER_RE,
   DEFAULT_PAGE_SIZE,
+  TABLE_VIEW_MODES,
   getMonthColor,
 } from "./table/constants/tableConstants";
 import { computePagination, paginateRows } from "./table/utils/pagination";
+import {
+  getFillModeColumnKeys,
+  getFillModeMonths,
+  getColumnMonthNumber,
+  isColumnVisibleInFillMode,
+  type TableViewMode,
+} from "./table/utils/fillMode";
 
 export { STANDARD_MONTH_NAMES, getMonthColor, MAX_EXCEL_SIZE_MB };
 
@@ -281,6 +289,8 @@ export default function TestLocalTableKatim({
   const [excelSaving, setExcelSaving] = useState<boolean>(false);
   const excelFileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedMonthFilter, setSelectedMonthFilter] = useState<string>("all");
+  // Pilihan tampilan pengguna (Mode Isi / Tabel Lengkap); null = ikut bawaan sesuai peran
+  const [viewModePref, setViewModePref] = useState<TableViewMode | null>(null);
   const [isPicUser, setIsPicUser] = useState(false);
   const isPicEffective =
     isPicUser ||
@@ -2958,6 +2968,56 @@ export default function TestLocalTableKatim({
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   };
 
+  // Mode Isi: hanya kolom yang bisa diisi pengguna + kolom pendukung, baris bulan yang dibuka PIC/Admin
+  const isActiveSpreadsheetReadOnly = Boolean(
+    activeSpreadsheet?.is_readonly && !isPicEffective,
+  );
+  const fillModeColumnKeys = useMemo(
+    () =>
+      getFillModeColumnKeys(
+        effectiveColumnsSchema,
+        {
+          isReadOnly: isKabalai || isTuView || isActiveSpreadsheetReadOnly,
+          isPic: isPicUser,
+          userId: user?.id,
+          isAssignedToIksk: Boolean(
+            selectedIkskId && assignedIkskIds.includes(selectedIkskId),
+          ),
+        },
+        monthColKey,
+      ),
+    [
+      effectiveColumnsSchema,
+      isKabalai,
+      isTuView,
+      isActiveSpreadsheetReadOnly,
+      isPicUser,
+      user?.id,
+      selectedIkskId,
+      assignedIkskIds,
+      monthColKey,
+    ],
+  );
+  const canUseFillMode = fillModeColumnKeys.size > 0;
+  const viewMode: TableViewMode = canUseFillMode
+    ? (viewModePref ??
+      (isPicEffective ? TABLE_VIEW_MODES.FULL : TABLE_VIEW_MODES.FILL))
+    : TABLE_VIEW_MODES.FULL;
+  const isFillMode = viewMode === TABLE_VIEW_MODES.FILL;
+  const fillModeMonths = useMemo(
+    () => getFillModeMonths(monthLocksMap),
+    [monthLocksMap],
+  );
+  // Bulan kolom yang tampil pada tabel horizontal: bulan pilihan filter, atau bulan Mode Isi
+  const columnMonthSet = useMemo<Set<number> | null>(() => {
+    if (!isHorizontalMonthTable) return null;
+    if (selectedMonthFilter !== "all") {
+      const target = getMonthNumberFromText(selectedMonthFilter);
+      return target ? new Set([target]) : null;
+    }
+    return isFillMode ? fillModeMonths : null;
+  }, [isHorizontalMonthTable, selectedMonthFilter, isFillMode, fillModeMonths]);
+
   // Filter baris berdasarkan Bulan, IKSK (mode Rekap Balai), dan Pencarian
   const filteredRows = useMemo(() => {
     if (!activeTab?.rows_data) return [];
@@ -2987,6 +3047,14 @@ export default function TestLocalTableKatim({
           return getRowMonthNumber(r, idx) === targetMonthNum;
         });
       }
+    }
+
+    // Mode Isi (tabel vertikal): hanya bulan yang dibuka PIC/Admin; baris tanpa bulan (mis. Total) tetap tampil
+    if (isFillMode && !isHorizontalMonthTable) {
+      rows = rows.filter((r, idx) => {
+        const rowMonth = getRowMonthNumber(r, idx);
+        return rowMonth === null || fillModeMonths.has(rowMonth);
+      });
     }
 
     // Filter per Pencarian: Mencari di SEMUA kolom, terutama kolom Topik dan Judul Topik
@@ -3025,6 +3093,8 @@ export default function TestLocalTableKatim({
     isCapaianRapkTab,
     rekapBalaiIkskFilter,
     assignedIkskIds,
+    isFillMode,
+    fillModeMonths,
   ]);
 
   // Header groups yang ditampilkan saat ini
@@ -3051,43 +3121,56 @@ export default function TestLocalTableKatim({
       });
     }
 
-    if (!isHorizontalMonthTable || selectedMonthFilter === "all") {
-      return groups;
+    if (columnMonthSet) {
+      groups = groups
+        .map((grp) => {
+          if (!grp.parent) {
+            // Kolom tetap sebelah kiri (No, Rekomendasi/sertifikasi, dsb)
+            return grp;
+          }
+          const grpMonthNum = getMonthNumberFromText(grp.parent);
+          if (grpMonthNum !== null && columnMonthSet.has(grpMonthNum)) {
+            return grp;
+          }
+          // Jika parent berupa grup payung (misal: "Realisasi s.d bulan", "Target Bulanan..."), filter kolom di dalamnya
+          const matchingCols = grp.cols.filter((col) => {
+            const colMonth = getColumnMonthNumber(col);
+            return colMonth !== null && columnMonthSet.has(colMonth);
+          });
+          if (matchingCols.length > 0) {
+            return { ...grp, cols: matchingCols };
+          }
+          return null;
+        })
+        .filter((grp): grp is NonNullable<typeof grp> => grp !== null);
     }
-    const targetMonthNum = getMonthNumberFromText(selectedMonthFilter);
-    if (!targetMonthNum) return groups;
 
-    return groups
-      .map((grp) => {
-        if (!grp.parent) {
-          // Kolom tetap sebelah kiri (No, Rekomendasi/sertifikasi, dsb)
-          return grp;
-        }
-        const grpMonthNum = getMonthNumberFromText(grp.parent);
-        if (grpMonthNum === targetMonthNum) {
-          return grp;
-        }
-        // Jika parent berupa grup payung (misal: "Realisasi s.d bulan", "Target Bulanan..."), filter kolom di dalamnya
-        const matchingCols = grp.cols.filter((col) => {
-          const colMonth =
-            getMonthNumberFromText(col.parent_header) ||
-            getMonthNumberFromText((col as any).sub_parent) ||
-            getMonthNumberFromText(col.label);
-          return colMonth === targetMonthNum;
-        });
-        if (matchingCols.length > 0) {
-          return { ...grp, cols: matchingCols };
-        }
-        return null;
-      })
-      .filter((grp): grp is NonNullable<typeof grp> => grp !== null);
+    // Mode Isi: sisakan kolom isian pengguna + kolom pendukung (header & body tetap 1:1)
+    if (isFillMode) {
+      groups = groups
+        .map((grp) => ({
+          ...grp,
+          cols: grp.cols.filter((col) =>
+            isColumnVisibleInFillMode(
+              col,
+              fillModeColumnKeys,
+              isHorizontalMonthTable,
+            ),
+          ),
+        }))
+        .filter((grp) => grp.cols.length > 0);
+    }
+
+    return groups;
   }, [
     headerGroups,
     isHorizontalMonthTable,
-    selectedMonthFilter,
+    columnMonthSet,
     isMultiIndicatorSheet,
     focusSelectedIksk,
     matchedIndicatorParent,
+    isFillMode,
+    fillModeColumnKeys,
   ]);
 
   // Kolom yang ditampilkan saat ini (sinkron 100% dengan displayedHeaderGroups jika menggunakan grup header)
@@ -3115,32 +3198,39 @@ export default function TestLocalTableKatim({
       });
     }
 
-    if (!isHorizontalMonthTable || selectedMonthFilter === "all") {
-      return schema;
+    if (columnMonthSet) {
+      schema = schema.filter((col) => {
+        const isFixedLeft =
+          col.key === "col_0" ||
+          col.key === "col_1" ||
+          col.key === "col_2" ||
+          (!col.parent_header && getMonthNumberFromText(col.label) === null);
+        const colMonthNum = getColumnMonthNumber(col);
+        return (
+          isFixedLeft ||
+          (colMonthNum !== null && columnMonthSet.has(colMonthNum))
+        );
+      });
     }
-    const targetMonthNum = getMonthNumberFromText(selectedMonthFilter);
-    if (!targetMonthNum) return schema;
 
-    return schema.filter((col) => {
-      const isFixedLeft =
-        col.key === "col_0" ||
-        col.key === "col_1" ||
-        col.key === "col_2" ||
-        (!col.parent_header && getMonthNumberFromText(col.label) === null);
-      const colMonthNum =
-        getMonthNumberFromText(col.parent_header) ||
-        getMonthNumberFromText((col as any).sub_parent) ||
-        getMonthNumberFromText(col.label);
-      return isFixedLeft || colMonthNum === targetMonthNum;
-    });
+    // Mode Isi: sisakan kolom isian pengguna + kolom pendukung
+    if (isFillMode) {
+      schema = schema.filter((col) =>
+        isColumnVisibleInFillMode(col, fillModeColumnKeys, isHorizontalMonthTable),
+      );
+    }
+
+    return schema;
   }, [
     displayedHeaderGroups,
     effectiveColumnsSchema,
     isHorizontalMonthTable,
-    selectedMonthFilter,
+    columnMonthSet,
     isMultiIndicatorSheet,
     focusSelectedIksk,
     matchedIndicatorParent,
+    isFillMode,
+    fillModeColumnKeys,
   ]);
 
   // Deteksi jumlah dan style kolom sticky freeze kiri
@@ -3414,6 +3504,18 @@ export default function TestLocalTableKatim({
               displayedColumnsSchema={displayedColumnsSchema}
               effectiveColumnsSchema={effectiveColumnsSchema}
               isReadOnly={isKabalai}
+              viewMode={viewMode}
+              canUseFillMode={canUseFillMode}
+              showNoFillColumnsNote={
+                !canUseFillMode &&
+                !isKabalai &&
+                !isTuView &&
+                !isActiveSpreadsheetReadOnly
+              }
+              onViewModeChange={(mode) => {
+                setViewModePref(mode);
+                setCurrentPage(1);
+              }}
               onSelectMonthFilter={(m) => {
                 setSelectedMonthFilter(m);
                 setCurrentPage(1);

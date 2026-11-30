@@ -36,6 +36,22 @@ export const STANDALONE_MONTH_COLUMN_LABELS = [
   "bulan pelaksanaan",
 ] as const;
 
+/** Tampilan tabel Entry RHPK: "fill" = Mode Isi (kolom isian + pendukung), "full" = Tabel Lengkap. */
+export const TABLE_VIEW_MODES = { FILL: "fill", FULL: "full" } as const;
+
+/** Label kolom identitas yang tetap tampil di Mode Isi (selain kolom bulan). */
+export const FILL_MODE_IDENTITY_LABELS = [
+  ...STANDALONE_MONTH_COLUMN_LABELS,
+  "komoditi",
+] as const;
+
+/** Kolom pendukung bertipe target tetap tampil di Mode Isi sebagai acuan. */
+export const FILL_MODE_SUPPORT_LABEL_PATTERN = /\btarget\b/i;
+
+/** Kolom rumus hasil (persentase/capaian) tetap tampil di Mode Isi agar efek isian terlihat. */
+export const FILL_MODE_RESULT_LABEL_PATTERN =
+  /^\s*(%|realisasi\s*\(%\)|capaian\b|nilai\s+realisasi\b)/i;
+
 export const STANDARD_MONTH_NAMES = [
   "Januari",
   "Februari",
