@@ -30,6 +30,16 @@ const plusJakartaSans = {
   className: "font-['Plus_Jakarta_Sans',sans-serif]",
 };
 
+const HANDBOOK_URL = "/buku_handbook_siproval.pdf";
+const HANDBOOK_FILE_NAME = "buku_handbook_siproval.pdf";
+const WHATS_NEW_URL = "/siproval/whats-new";
+
+/** Sama dengan breakpoint `lg` Tailwind: mulai ukuran ini menu header tampil penuh, di bawahnya lewat tombol menu. */
+const DESKTOP_NAV_MEDIA_QUERY = "(min-width: 1024px)";
+
+const MOBILE_MENU_ITEM_CLASS =
+  "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#005baa] transition-colors";
+
 interface AvailableRole {
   id: string;
   role: string;
@@ -67,12 +77,15 @@ export default function Siproval() {
     }
   };
 
-  // Dropdown states for multi-role users
+  // Dropdown "Masuk ke Sistem" di header untuk pengguna multi-peran
   const [headerDropdownOpen, setHeaderDropdownOpen] = useState(false);
-  const [heroDropdownOpen, setHeroDropdownOpen] = useState(false);
-
   const headerDropdownRef = useRef<HTMLDivElement>(null);
-  const heroDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Menu header untuk HP/tablet (di bawah ukuran lg)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const headerSolid = scrolled || mobileMenuOpen;
+  const closeMobileMenu = () => setMobileMenuOpen(false);
 
   const heroRef = useRef<HTMLElement>(null);
   const { scrollYProgress: heroScroll } = useScroll({
@@ -103,16 +116,33 @@ export default function Siproval() {
       ) {
         setHeaderDropdownOpen(false);
       }
-      if (
-        heroDropdownRef.current &&
-        !heroDropdownRef.current.contains(event.target as Node)
-      ) {
-        setHeroDropdownOpen(false);
-      }
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const desktopQuery = window.matchMedia(DESKTOP_NAV_MEDIA_QUERY);
+    const close = () => setMobileMenuOpen(false);
+    const onPointerDown = (event: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    const onViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) close();
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    desktopQuery.addEventListener("change", onViewportChange);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      desktopQuery.removeEventListener("change", onViewportChange);
+    };
+  }, [mobileMenuOpen]);
 
   // Peran PIC & TU dihitung server dari data bbpo_auth (tanpa daftar nama/email/ID di frontend)
   const { access } = useSiprovalAccess(user?.id);
@@ -219,24 +249,45 @@ export default function Siproval() {
   const hasMultipleRoles = availableRoles.length > 1;
   const singleRoleUrl = availableRoles[0]?.url || "/siproval/katim";
 
+  const mobileMenuToggle = (
+    <button
+      type="button"
+      onClick={() => setMobileMenuOpen((open) => !open)}
+      aria-expanded={mobileMenuOpen}
+      aria-controls="siproval-mobile-menu"
+      aria-label={mobileMenuOpen ? "Tutup menu" : "Buka menu"}
+      className={`lg:hidden inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+        headerSolid
+          ? "border-slate-200 bg-white text-[#001d3d] hover:bg-slate-100"
+          : "border-white/30 bg-white/10 text-white hover:bg-white/20 backdrop-blur-xs"
+      }`}
+    >
+      <Icon
+        icon={mobileMenuOpen ? "solar:close-circle-linear" : "solar:hamburger-menu-linear"}
+        width={20}
+      />
+    </button>
+  );
+
   return (
     <div
       className={`${plusJakartaSans.className} min-h-screen w-full bg-white text-[#001d3d] flex flex-col justify-between overflow-x-hidden antialiased selection:bg-[#005baa] selection:text-white`}
     >
       {/* Animated Top Header */}
       <motion.header
+        ref={headerRef}
         initial={{ y: "-100%", opacity: 0 }}
         animate={{ y: "0%", opacity: 1 }}
         transition={{ duration: 0.85, ease: SIPROVAL_EASE }}
-        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 px-6 sm:px-10 lg:px-16 ${
-          scrolled
-            ? "py-3.5 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_8px_30px_rgba(0,29,61,0.06)]"
-            : "py-6 bg-transparent"
+        className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 px-4 sm:px-6 lg:px-10 xl:px-16 ${
+          headerSolid
+            ? "py-2.5 sm:py-3 lg:py-3.5 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_8px_30px_rgba(0,29,61,0.06)]"
+            : "py-3.5 sm:py-5 xl:py-6 bg-transparent"
         }`}
       >
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <Link href="/siproval" className="flex items-center gap-3 group">
-            <div className="h-9 w-9 rounded-lg bg-white p-1 flex items-center justify-center shadow-2xs transition-transform duration-300 group-hover:scale-105">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <Link href="/siproval" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-white p-1 flex items-center justify-center shadow-2xs transition-transform duration-300 group-hover:scale-105">
               <Image
                 src="/assets/images/bpom.webp"
                 alt="Logo BBPOM"
@@ -247,37 +298,40 @@ export default function Siproval() {
               />
             </div>
             <span
-              className={`text-sm font-bold tracking-tight transition-colors ${
-                scrolled ? "text-[#001d3d]" : "text-white"
+              className={`max-[379px]:hidden text-sm font-bold tracking-tight transition-colors ${
+                headerSolid ? "text-[#001d3d]" : "text-white"
               }`}
             >
               SIPROVAL
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7">
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-7">
             <SiprovalNavLink
               href="#beranda"
               label="Beranda"
               className={`text-sm font-medium ${
-                scrolled
+                headerSolid
                   ? "text-slate-700 hover:text-[#003d73]"
                   : "text-white/90 hover:text-white"
               }`}
             />
-            <SiprovalNavLink
-              href="#dokumen-kinerja"
-              label="Dokumen Kinerja"
-              className={`text-sm font-medium ${
-                scrolled
-                  ? "text-slate-700 hover:text-[#003d73]"
-                  : "text-white/90 hover:text-white"
+            <SiprovalPillButton
+              href={HANDBOOK_URL}
+              download={HANDBOOK_FILE_NAME}
+              external={true}
+              label="Unduh Buku Panduan"
+              arrowDirection="download"
+              className={`text-sm font-semibold px-4 py-1.5 border ${
+                headerSolid
+                  ? "bg-blue-50 border-blue-100 text-[#005baa] hover:bg-blue-100"
+                  : "bg-white/10 border-white/25 text-white hover:bg-white/20 backdrop-blur-xs"
               }`}
             />
             <Link
-              href="/siproval/whats-new"
+              href={WHATS_NEW_URL}
               className={`group inline-flex items-center gap-1.5 text-sm font-semibold transition-all duration-300 ${
-                scrolled
+                headerSolid
                   ? "text-[#005baa] hover:text-[#003d73]"
                   : "text-white hover:text-blue-100"
               }`}
@@ -285,7 +339,7 @@ export default function Siproval() {
               <span>What&apos;s New</span>
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide uppercase transition-colors shadow-2xs ${
-                  scrolled
+                  headerSolid
                     ? "bg-blue-100 text-[#005baa] group-hover:bg-[#005baa] group-hover:text-white"
                     : "bg-white/20 text-white backdrop-blur-xs group-hover:bg-white group-hover:text-[#005baa]"
                 }`}
@@ -296,18 +350,18 @@ export default function Siproval() {
           </nav>
 
           {user ? (
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <div className="hidden xl:flex items-center gap-2">
                 <span
                   className={`text-xs font-semibold transition-colors ${
-                    scrolled ? "text-[#001d3d]" : "text-white"
+                    headerSolid ? "text-[#001d3d]" : "text-white"
                   }`}
                 >
                   Hai, {firstName}
                 </span>
                 <span
                   className={`text-[11px] font-bold px-3 py-1 rounded-full transition-colors ${
-                    scrolled
+                    headerSolid
                       ? "bg-[#005baa]/10 text-[#005baa]"
                       : "bg-white/20 text-white backdrop-blur-xs"
                   }`}
@@ -327,8 +381,8 @@ export default function Siproval() {
                   <button
                     type="button"
                     onClick={() => setHeaderDropdownOpen((prev) => !prev)}
-                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-full shadow-sm transition-all duration-200 ${
-                      scrolled
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 sm:px-4 py-2 rounded-full shadow-sm transition-all duration-200 ${
+                      headerSolid
                         ? "bg-[#003d73] text-white hover:bg-[#00284d]"
                         : "bg-white text-[#001d3d] hover:bg-slate-100"
                     }`}
@@ -412,8 +466,8 @@ export default function Siproval() {
                   href={singleRoleUrl}
                   useNextLink={true}
                   label="Masuk ke Sistem"
-                  className={`text-xs font-semibold px-4 py-2 ${
-                    scrolled
+                  className={`text-xs font-semibold px-3.5 sm:px-4 py-2 ${
+                    headerSolid
                       ? "bg-[#003d73] text-white"
                       : "bg-white text-[#001d3d]"
                   }`}
@@ -426,27 +480,91 @@ export default function Siproval() {
                 onClick={handleLogout}
                 disabled={isLoggingOut}
                 title="Keluar dari akun SIPROVAL"
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full border transition-all duration-200 ${
-                  scrolled
+                className={`hidden lg:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-full border transition-all duration-200 ${
+                  headerSolid
                     ? "border-red-200 bg-red-50 text-red-600 hover:bg-red-100 hover:border-red-300"
                     : "border-white/30 bg-white/10 text-white hover:bg-red-600 hover:border-red-600 hover:text-white backdrop-blur-xs"
                 }`}
               >
                 <Icon icon="solar:logout-2-bold" width={15} />
-                <span className="hidden sm:inline">Keluar</span>
+                <span>Keluar</span>
               </button>
+
+              {mobileMenuToggle}
             </div>
           ) : (
-            <SiprovalPillButton
-              href="/login?redirectUrl=/siproval"
-              useNextLink={true}
-              label="Masuk"
-              className={`text-xs font-semibold px-4 py-2 ${
-                scrolled ? "bg-[#003d73] text-white" : "bg-white text-[#001d3d]"
-              }`}
-            />
+            <div className="flex items-center gap-2 sm:gap-3">
+              <SiprovalPillButton
+                href="/login?redirectUrl=/siproval"
+                useNextLink={true}
+                label="Masuk"
+                className={`text-xs font-semibold px-3.5 sm:px-4 py-2 ${
+                  headerSolid ? "bg-[#003d73] text-white" : "bg-white text-[#001d3d]"
+                }`}
+              />
+              {mobileMenuToggle}
+            </div>
           )}
         </div>
+
+        {/* Menu HP/tablet: semua tautan header + Keluar */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.nav
+              id="siproval-mobile-menu"
+              aria-label="Menu SIPROVAL"
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="lg:hidden max-w-6xl mx-auto mt-3 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xl text-slate-800"
+            >
+              {user && (
+                <div className="flex items-center justify-between gap-3 px-3 py-2.5 mb-1 border-b border-slate-100">
+                  <span className="text-sm font-semibold text-[#001d3d] truncate">
+                    Hai, {firstName}
+                  </span>
+                  <span className="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#005baa]/10 text-[#005baa]">
+                    {shortRole}
+                  </span>
+                </div>
+              )}
+              <a href="#beranda" onClick={closeMobileMenu} className={MOBILE_MENU_ITEM_CLASS}>
+                <Icon icon="solar:home-2-linear" width={18} />
+                <span>Beranda</span>
+              </a>
+              <a
+                href={HANDBOOK_URL}
+                download={HANDBOOK_FILE_NAME}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={closeMobileMenu}
+                className={MOBILE_MENU_ITEM_CLASS}
+              >
+                <Icon icon="solar:download-minimalistic-linear" width={18} />
+                <span>Unduh Buku Panduan</span>
+              </a>
+              <Link href={WHATS_NEW_URL} onClick={closeMobileMenu} className={MOBILE_MENU_ITEM_CLASS}>
+                <Icon icon="solar:stars-linear" width={18} />
+                <span>What&apos;s New</span>
+                <span className="ml-auto text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-blue-100 text-[#005baa]">
+                  V.2
+                </span>
+              </Link>
+              {user && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={isLoggingOut}
+                  className="mt-1 w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-t border-slate-100 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  <Icon icon="solar:logout-2-bold" width={18} />
+                  <span>Keluar</span>
+                </button>
+              )}
+            </motion.nav>
+          )}
+        </AnimatePresence>
       </motion.header>
 
       {/* =====================================================================
@@ -455,7 +573,7 @@ export default function Siproval() {
       <section
         id="beranda"
         ref={heroRef}
-        className="relative min-h-screen w-full flex items-center pt-28 pb-16 px-6 sm:px-10 lg:px-16 overflow-hidden"
+        className="relative min-h-[100svh] w-full flex items-center pt-20 sm:pt-24 xl:pt-28 pb-8 sm:pb-10 lg:pb-8 px-5 sm:px-10 lg:px-16 overflow-hidden"
       >
         {/* Smooth Vertical Gradient (BBPOM Navy -> Blue -> White) */}
         <motion.div
@@ -482,7 +600,7 @@ export default function Siproval() {
           </motion.span>
         </motion.div>
 
-        <div className="relative z-10 max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-12 pt-6">
+        <div className="relative z-10 max-w-6xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 items-center gap-6 sm:gap-8 lg:gap-10 xl:gap-12">
           {/* Left Column: Agent Inges */}
           <motion.div
             style={{ y: ingesY }}
@@ -514,7 +632,7 @@ export default function Siproval() {
               initial={{ opacity: 0, y: 28 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.85, delay: 0.1, ease: SIPROVAL_EASE }}
-              className="flex flex-wrap items-center gap-2.5 mb-4"
+              className="flex flex-wrap items-center gap-2.5 mb-3 sm:mb-4"
             >
               <span className="text-xs font-bold uppercase tracking-widest text-blue-100">
                 SI MANDALIKA
@@ -530,7 +648,7 @@ export default function Siproval() {
               initial={{ opacity: 0, y: 36 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.2, ease: SIPROVAL_EASE }}
-              className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold text-white tracking-[-0.025em] leading-[1.12] mb-5"
+              className="text-[30px] min-[400px]:text-[34px] sm:text-5xl lg:text-[50px] xl:text-[58px] 2xl:text-[64px] font-extrabold text-white tracking-[-0.025em] leading-[1.1] mb-3 sm:mb-5"
             >
               SIPROVAL BBPOM di Mataram 2.0
             </motion.h1>
@@ -539,136 +657,13 @@ export default function Siproval() {
               initial={{ opacity: 0, y: 36 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.95, delay: 0.3, ease: SIPROVAL_EASE }}
-              className="text-base sm:text-lg text-white/90 leading-relaxed max-w-xl mb-9 font-normal"
+              className="text-[15px] sm:text-lg xl:text-xl text-white/90 leading-relaxed max-w-xl font-normal"
             >
               Sistem Informasi Program dan Evaluasi terpadu untuk monitoring,
               evaluasi, anggaran, dan pelaporan kinerja Balai Besar POM di
               Mataram.
             </motion.p>
 
-            <motion.div
-              initial={{ opacity: 0, y: 32 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.95, delay: 0.4, ease: SIPROVAL_EASE }}
-              className="flex flex-wrap items-center gap-3.5"
-            >
-              {/* Hero Masuk Button: Jika Multi-Role -> Dropdown, jika Single Role -> Direct Link */}
-              {hasMultipleRoles ? (
-                <div
-                  ref={heroDropdownRef}
-                  className="relative"
-                  onMouseEnter={() => setHeroDropdownOpen(true)}
-                  onMouseLeave={() => setHeroDropdownOpen(false)}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setHeroDropdownOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-[#003d73] hover:bg-[#00284d] text-white text-sm font-semibold rounded-full shadow-lg shadow-[#001d3d]/25 transition-all duration-200 active:scale-[0.98]"
-                  >
-                    <span>Masuk ke Sistem</span>
-                    <Icon
-                      icon="solar:alt-arrow-down-linear"
-                      width={16}
-                      className={`transition-transform duration-200 ${
-                        heroDropdownOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </button>
-
-                  <AnimatePresence>
-                    {heroDropdownOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                        transition={{ duration: 0.18, ease: "easeOut" }}
-                        className="absolute left-0 top-full mt-2 w-80 rounded-2xl bg-white p-2.5 shadow-2xl border border-slate-200/90 z-50 text-slate-800"
-                      >
-                        <div className="px-3.5 py-2.5 border-b border-slate-100">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Pilih Ruang Kerja Operasional
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            Silakan pilih modul peran yang ingin dibuka:
-                          </p>
-                        </div>
-                        <div className="py-1.5 space-y-1">
-                          {availableRoles.map((roleItem) => (
-                            <Link
-                              key={roleItem.id}
-                              href={roleItem.url}
-                              onClick={() => setHeroDropdownOpen(false)}
-                              className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-blue-50/80 transition-colors group"
-                            >
-                              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#005baa] group-hover:bg-[#005baa] group-hover:text-white transition-colors shrink-0">
-                                <Icon icon={roleItem.icon} width={20} />
-                              </div>
-                              <div className="flex-1 min-w-0 text-left">
-                                <div className="flex items-center justify-between">
-                                  <p className="text-xs font-bold text-slate-800 group-hover:text-[#005baa] truncate">
-                                    {roleItem.role}
-                                  </p>
-                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
-                                    {roleItem.badge}
-                                  </span>
-                                </div>
-                                <p className="text-[11px] text-slate-400 truncate">
-                                  {roleItem.desc}
-                                </p>
-                              </div>
-                            </Link>
-                          ))}
-                        </div>
-                        <div className="pt-1.5 mt-1 border-t border-slate-100">
-                          <button
-                            type="button"
-                            onClick={handleLogout}
-                            disabled={isLoggingOut}
-                            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-600 hover:bg-red-50 transition-colors"
-                          >
-                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-100 text-red-600 shrink-0">
-                              <Icon icon="solar:logout-2-bold" width={18} />
-                            </div>
-                            <div className="text-left">
-                              <p className="text-xs font-bold">Keluar Akun</p>
-                              <p className="text-[11px] text-slate-400">Akhiri sesi login SIPROVAL</p>
-                            </div>
-                          </button>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              ) : (
-                <SiprovalPillButton
-                  href={user ? singleRoleUrl : "/login?redirectUrl=/siproval"}
-                  useNextLink={true}
-                  label="Masuk ke Sistem"
-                  className="px-7 py-3.5 bg-[#003d73] hover:bg-[#00284d] text-white text-sm font-semibold shadow-lg shadow-[#001d3d]/25"
-                />
-              )}
-
-              <SiprovalPillButton
-                href="/buku_handbook_siproval.pdf"
-                download="buku_handbook_siproval.pdf"
-                external={true}
-                label="Unduh Buku Panduan"
-                arrowDirection="download"
-                className="px-7 py-3.5 bg-white hover:bg-slate-50 text-[#001d3d] text-sm font-semibold shadow-lg shadow-[#001d3d]/15"
-              />
-
-              {user && (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  disabled={isLoggingOut}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold rounded-full border border-red-200 shadow-lg shadow-red-500/10 transition-all duration-200 active:scale-[0.98]"
-                >
-                  <Icon icon="solar:logout-2-bold" width={17} />
-                  <span>Keluar</span>
-                </button>
-              )}
-            </motion.div>
           </motion.div>
         </div>
       </section>
@@ -735,19 +730,20 @@ export default function Siproval() {
             </SiprovalFadeUp>
 
             <SiprovalFadeUp delay={0.1}>
-              <div className="flex flex-wrap items-center gap-6">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <SiprovalNavLink
                   href="#beranda"
                   label="Beranda"
                   className="text-xs sm:text-sm text-blue-100 hover:text-white"
                 />
                 <SiprovalNavLink
-                  href="#dokumen-kinerja"
-                  label="Dokumen Kinerja"
+                  href={HANDBOOK_URL}
+                  download={HANDBOOK_FILE_NAME}
+                  label="Unduh Buku Panduan"
                   className="text-xs sm:text-sm text-blue-100 hover:text-white"
                 />
                 <Link
-                  href="/siproval/whats-new"
+                  href={WHATS_NEW_URL}
                   className="inline-flex items-center gap-1.5 text-xs sm:text-sm text-blue-100 hover:text-white font-medium"
                 >
                   <span>What&apos;s New</span>

@@ -192,11 +192,14 @@ export function SiprovalNavLink({
   href,
   label,
   className = "",
+  download,
   onClick,
 }: {
   href: string;
   label: string;
   className?: string;
+  /** Isi untuk tautan unduhan (nama file), mis. buku panduan */
+  download?: string | boolean;
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -204,6 +207,7 @@ export function SiprovalNavLink({
   return (
     <a
       href={href}
+      download={download}
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
