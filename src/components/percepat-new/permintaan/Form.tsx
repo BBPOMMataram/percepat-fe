@@ -39,10 +39,16 @@ function FormPermintaanPercepat() {
                 api(`${process.env.NEXT_PUBLIC_BACKEND_URL_AUTH}/api/get-katu`) // karena katu juga sebagai katim
             ]);
 
-            const katim = katimRes.data; // array
-            const katu = katuRes.data;   // object
+            const katim = Array.isArray(katimRes.data) ? katimRes.data : [];
+            const katu = Array.isArray(katuRes.data)
+                ? katuRes.data
+                : katuRes.data
+                  ? [katuRes.data]
+                  : [];
 
-            const merged = [...katim, katu]; // ⬅️ katu juga sebagai katim tu
+            const merged = [...katim, ...katu].filter(
+                (item) => item && (item.user?.name || item.name)
+            ); // ⬅️ katu juga sebagai katim tu
 
             setListKaTim(merged.reverse());
             // console.log('merged', merged);
@@ -224,8 +230,8 @@ function FormPermintaanPercepat() {
                         >
                             <option value="">-- Pilih Katim --</option>
                             {listKaTim.map((kaTim, index) => (
-                                <option key={index} value={kaTim.user_id}>
-                                    {kaTim.user.name}
+                                <option key={kaTim?.user_id || kaTim?.id || index} value={kaTim?.user_id || kaTim?.user?.id || kaTim?.id || ""}>
+                                    {kaTim?.user?.name || kaTim?.name || "-"}
                                 </option>
                             ))}
                         </select>
