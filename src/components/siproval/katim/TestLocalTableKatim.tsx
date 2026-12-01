@@ -34,6 +34,7 @@ import {
   NARRATIVE_HEADER_RE,
   DEFAULT_PAGE_SIZE,
   TABLE_VIEW_MODES,
+  NOTE_META_SUFFIX,
   getMonthColor,
 } from "./table/constants/tableConstants";
 import { computePagination, paginateRows } from "./table/utils/pagination";
@@ -63,6 +64,7 @@ import type {
   TestLocalTableKatimProps,
   CollabNumModalState,
   HeaderGroup,
+  NoticeDialogState,
 } from "./table/types/tableTypes";
 
 import {
@@ -79,6 +81,7 @@ import {
   TableSpreadsheetSelector,
   TableControlBar,
   TableSaveBar,
+  NoticeDialog,
 } from "./table/components";
 
 export {
@@ -131,6 +134,7 @@ import {
 
 import {
   parseNotes,
+  attachNoteDates,
   formatNotes,
   getPageNumbers,
   resolveRowMonthName,
@@ -249,6 +253,8 @@ export default function TestLocalTableKatim({
 
   // Modal catatan kolaboratif (Kendala / RTL / Catatan PIC)
   const [collabModal, setCollabModal] = useState<CollabModalState | null>(null);
+  // Pemberitahuan satu tombol setelah simpan berhasil (mis. catatan Kendala/RTL)
+  const [notice, setNotice] = useState<NoticeDialogState | null>(null);
   const [savingCollab, setSavingCollab] = useState(false);
 
   // Tracking dirty edits before saving
@@ -2236,7 +2242,15 @@ export default function TestLocalTableKatim({
     canEdit: boolean,
     rowIndex?: number,
   ) => {
-    const parsed = parseNotes(currentVal);
+    // Waktu simpan tiap catatan dari metadata server pada baris yang sama
+    const targetIdx = rowIndex ?? rowKey;
+    const sourceRow = activeTab?.rows_data?.find(
+      (r, idx) => (r.row_index ?? idx) === targetIdx,
+    );
+    const parsed = attachNoteDates(
+      parseNotes(currentVal),
+      sourceRow?.cells?.[col.key + NOTE_META_SUFFIX],
+    );
     setCollabModal({
       isOpen: true,
       rowKey,
@@ -2336,9 +2350,12 @@ export default function TestLocalTableKatim({
         user?.id,
         baseUrl,
       );
-      setSuccessMsg(
-        res.data?.message || "Catatan kendala/RTL berhasil disimpan!",
-      );
+      // Waktu simpan tiap catatan dicatat server; ambil dari baris hasil simpan
+      const metaKey = collabModal.colKey + NOTE_META_SUFFIX;
+      const savedRows: RowData[] | undefined = res.data?.data?.rows_data;
+      const savedMeta = savedRows?.find(
+        (r, idx) => (r.row_index ?? idx) === targetRowIdx,
+      )?.cells?.[metaKey];
       handleCellChange(
         collabModal.rowKey,
         collabModal.colKey,
@@ -2356,12 +2373,17 @@ export default function TestLocalTableKatim({
             cells: {
               ...newRows[targetRowIdx].cells,
               [collabModal.colKey]: formatted,
+              ...(savedMeta !== undefined ? { [metaKey]: savedMeta } : {}),
             },
           };
         }
         return { ...prev, rows_data: newRows };
       });
       setCollabModal(null);
+      setNotice({
+        title: "Tersimpan",
+        message: `Catatan ${collabModal.colLabel} bulan ${collabModal.monthName} berhasil disimpan.`,
+      });
     } catch (err: any) {
       // Jika request API gagal, tetap simpan ke state tabel lokal
       handleCellChange(
@@ -4989,6 +5011,9 @@ export default function TestLocalTableKatim({
         dialog={confirmDialog}
         onClose={() => setConfirmDialog(null)}
       />
+
+      {/* Pop-up Pemberitahuan Simpan Berhasil */}
+      <NoticeDialog notice={notice} onClose={() => setNotice(null)} />
     </div>
   );
 }

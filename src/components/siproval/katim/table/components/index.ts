@@ -2,6 +2,7 @@ export * from "./ConfirmDialogModal";
 export * from "./ValidationModal";
 export * from "./CollabNumModal";
 export * from "./CollabNotesModal";
+export * from "./NoticeDialog";
 export * from "./ExcelUploadModal";
 export * from "./ExcelTabImportModal";
 export * from "./TableAlerts";

@@ -2,7 +2,7 @@
  * Pure Utility Formatting Functions untuk Tabel RHPK SIPROVAL
  */
 
-import type { NoteItem, RowData } from "../types/tableTypes";
+import type { NoteItem, NoteMetaEntry, RowData } from "../types/tableTypes";
 import { MAX_EXCEL_SIZE_MB, STANDARD_MONTH_NAMES } from "../constants/tableConstants";
 
 /**
@@ -69,6 +69,44 @@ export function formatNotes(notes: NoteItem[]): string {
       return `${idx + 1}. ${n.text.trim()}${authorPart}`;
     })
     .join("\n");
+}
+
+/** Kunci pencocokan catatan: penulis + teks, huruf kecil dan spasi dirapikan (sama dengan backend). */
+function noteMatchKey(author: string, text: string): string {
+  const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+  return `${normalize(author.replace(/^\+\s*/, ""))}|${normalize(text)}`;
+}
+
+/**
+ * Tempelkan waktu simpan dari metadata server (`{col}_notes_meta`) ke tiap catatan.
+ * Dicocokkan lewat penulis + teks, sehingga metadata yang tidak cocok lagi dengan teks diabaikan
+ * (catatan itu tampil tanpa tanggal, bukan dengan tanggal yang salah).
+ */
+export function attachNoteDates(notes: NoteItem[], rawMeta: unknown): NoteItem[] {
+  const entries: NoteMetaEntry[] = Array.isArray(rawMeta) ? rawMeta : [];
+  const pool = new Map<string, Array<string | null>>();
+  entries.forEach((entry) => {
+    if (!entry || typeof entry !== "object") return;
+    const key = noteMatchKey(String(entry.author ?? ""), String(entry.text ?? ""));
+    pool.set(key, [...(pool.get(key) ?? []), entry.added_at ?? null]);
+  });
+
+  return notes.map((note) => {
+    const queue = pool.get(noteMatchKey(note.author, note.text));
+    return { ...note, addedAt: queue?.length ? (queue.shift() ?? null) : null };
+  });
+}
+
+/**
+ * Tampilkan waktu catatan, mis. "2026-12-01T13:55:12+08:00" -> "1 Des 2026, 13.55".
+ * Jam dibaca apa adanya dari teks server (sudah dalam zona waktu operasional balai).
+ */
+export function formatNoteTimestamp(value: string | null | undefined): string {
+  const match = String(value ?? "").match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (!match) return "";
+  const monthName = STANDARD_MONTH_NAMES[Number(match[2]) - 1];
+  if (!monthName) return "";
+  return `${Number(match[3])} ${monthName.slice(0, 3)} ${match[1]}, ${match[4]}.${match[5]}`;
 }
 
 /**

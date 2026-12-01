@@ -10,6 +10,15 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { PDFDocument } from "pdf-lib";
 import api from "@/utils/api";
+import EfisiensiTables from "./efisiensi/EfisiensiTables";
+import {
+  appendEfisiensiToPdf,
+  buildEfisiensiHtml,
+} from "./efisiensi/efisiensiExport";
+import {
+  efisiensiSectionTitle,
+  type EfisiensiData,
+} from "./efisiensi/efisiensiTypes";
 
 const getFormattedTitle = (title: string, index: number): string => {
   const trimmed = title.trim();
@@ -471,6 +480,8 @@ export default function LaporanEvaluasiTu() {
     initialQuarterInfo.section_title,
   );
   const [rapkMonthsData, setRapkMonthsData] = useState<RapkMonthData[]>([]);
+  // Tabel Efisiensi (Pedoman SAKIP) dihitung backend; dipakai apa adanya oleh pratinjau & seluruh ekspor
+  const [efisiensi, setEfisiensi] = useState<EfisiensiData | null>(null);
   const [rapkSectionTitle, setRapkSectionTitle] = useState(
     `Capaian Rencana Aksi Perjanjian Kinerja dan Realisasi Anggaran per bulan Sampai ${initialQuarterInfo.end_month.charAt(0) + initialQuarterInfo.end_month.slice(1).toLowerCase()} Tahun ${initialYear}`,
   );
@@ -505,6 +516,8 @@ export default function LaporanEvaluasiTu() {
         const mData: MonthData[] = d.months_data || [];
         setMonthsData(mData);
         setQuarterLabel(d.quarter_label || activeInfo.label);
+
+        setEfisiensi(d.efisiensi ?? null);
 
         if (Array.isArray(d.rapk_months_data)) {
           setRapkMonthsData(d.rapk_months_data);
@@ -646,6 +659,12 @@ export default function LaporanEvaluasiTu() {
       { scroll: false },
     );
   };
+
+  const efisiensiSectionNumber = (rapkMonthsData.length > 0 ? 3 : 2) + 1;
+  const efisiensiTitle = efisiensiSectionTitle(
+    getQuarterInfo(selectedQuarter, selectedYear).name,
+    selectedYear,
+  );
 
   // Build HTML string for Word / Excel export containing Section 1 (RO), Section 2 (RAPK), and Section 3 (Matriks Rekomendasi)
   const buildDocumentHtml = (forExcel = false) => {
@@ -973,6 +992,8 @@ export default function LaporanEvaluasiTu() {
         ${rapkTablesHtml}
 
         ${matriksRekomendasi.length > 0 ? matriksHtml : ""}
+
+        ${buildEfisiensiHtml(efisiensi, efisiensiSectionNumber, efisiensiTitle, forExcel)}
 
         ${
           lampiranList.length > 0
@@ -1700,6 +1721,14 @@ export default function LaporanEvaluasiTu() {
         });
       }
 
+      // Section 4: Tabel Efisiensi Kegiatan & Indikator Kinerja in PDF
+      appendEfisiensiToPdf(doc, efisiensi, {
+        sectionNumber: efisiensiSectionNumber,
+        sectionTitle: efisiensiTitle,
+        marginX,
+        labelX,
+      });
+
       // ==========================================
       // 4. GABUNGKAN COVER PORTRAIT (HALAMAN 1) & MERGE LAMPIRAN
       // Cover (Halaman 1) disisipkan berorientasi A4 Portrait murni (210 x 297 mm),
@@ -2389,7 +2418,7 @@ export default function LaporanEvaluasiTu() {
                   Upload Lampiran Evaluasi Internal (Gambar & PDF)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Lampiran ditempatkan di halaman akhir dokumen setelah Tabel 3.
+                  Lampiran ditempatkan di halaman akhir dokumen setelah Tabel Efisiensi.
                 </p>
               </div>
               {lampiranList.length > 0 && (
@@ -3402,6 +3431,13 @@ export default function LaporanEvaluasiTu() {
                 </div>
               </div>
             </div>
+
+            {/* SECTION 4: Tabel Efisiensi Kegiatan & Indikator Kinerja (Pedoman SAKIP) */}
+            <EfisiensiTables
+              data={efisiensi}
+              sectionNumber={efisiensiSectionNumber}
+              sectionTitle={efisiensiTitle}
+            />
           </div>
 
           {/* ======================================================== */}
