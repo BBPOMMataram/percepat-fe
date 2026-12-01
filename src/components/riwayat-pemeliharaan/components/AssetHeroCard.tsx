@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
 import type {
   ActiveMaintenanceSession,
@@ -32,6 +33,49 @@ export default function AssetHeroCard({
   onSelectAssetToken,
   onOpenManagePicModal,
 }: AssetHeroCardProps) {
+  const [isAssetDropdownOpen, setIsAssetDropdownOpen] = useState(false);
+  const [assetSearchQuery, setAssetSearchQuery] = useState("");
+  const assetDropdownRef = useRef<HTMLDivElement | null>(null);
+  const assetSearchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isAssetDropdownOpen) return;
+    assetSearchInputRef.current?.focus();
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        assetDropdownRef.current &&
+        !assetDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsAssetDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsAssetDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isAssetDropdownOpen]);
+
+  const filteredAssets = useMemo(() => {
+    const q = assetSearchQuery.trim().toLowerCase();
+    if (!q) return availableAssets;
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return availableAssets.filter((a) => {
+      const hay = [a.name, a.category, a.description]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    });
+  }, [availableAssets, assetSearchQuery]);
   if (assetStatus === "loading") {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-2xs">
@@ -81,12 +125,14 @@ export default function AssetHeroCard({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#072448] via-[#0b3c68] to-[#005baa] p-4 sm:p-6 text-white shadow-md">
-      <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-blue-400/10 blur-2xl" />
-      <div className="pointer-events-none absolute right-24 bottom-0 h-40 w-40 rounded-full bg-sky-300/10 blur-xl" />
+    <div className="relative rounded-2xl bg-gradient-to-r from-[#072448] via-[#0b3c68] to-[#005baa] p-4 sm:p-6 text-white shadow-md">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+        <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-blue-400/10 blur-2xl" />
+        <div className="absolute right-24 bottom-0 h-40 w-40 rounded-full bg-sky-300/10 blur-xl" />
+      </div>
 
       {/* Baris Atas: Status Kesiapan Aset & Pilihan Aset */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
+      <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
           {activeSession ? (
             <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-amber-400/20 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-amber-200 border border-amber-300/40 backdrop-blur-xs">
@@ -105,20 +151,99 @@ export default function AssetHeroCard({
             </span>
           )}
 
-          {/* Jika ada lebih dari 1 aset di database, sediakan dropdown ganti aset */}
+          {/* Jika ada lebih dari 1 aset di database, sediakan dropdown ganti aset dengan search bar */}
           {availableAssets.length > 1 && (
-            <select
-              value={assetInfo.qr_token}
-              onChange={(e) => onSelectAssetToken(e.target.value)}
-              className="w-full sm:w-auto sm:max-w-[280px] truncate rounded-lg bg-white/15 border border-white/25 px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold text-white focus:outline-none focus:ring-1 focus:ring-sky-300"
-              title="Ganti aset pemeliharaan yang ditampilkan"
-            >
-              {availableAssets.map((a) => (
-                <option key={a.id} value={a.qr_token} className="text-slate-900">
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative w-full sm:w-auto" ref={assetDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsAssetDropdownOpen((prev) => !prev)}
+                className="w-full sm:w-auto sm:max-w-[300px] inline-flex items-center justify-between gap-2 rounded-lg bg-white/15 hover:bg-white/20 border border-white/25 px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold text-white focus:outline-none focus:ring-1 focus:ring-sky-300 transition"
+                title="Cari & ganti aset pemeliharaan yang ditampilkan"
+              >
+                <span className="truncate text-left">{assetInfo.name}</span>
+                <Icon
+                  icon={
+                    isAssetDropdownOpen
+                      ? "solar:alt-arrow-up-bold"
+                      : "solar:alt-arrow-down-bold"
+                  }
+                  width={13}
+                  className="shrink-0 text-sky-100"
+                />
+              </button>
+
+              {isAssetDropdownOpen && (
+                <div className="absolute left-0 top-full mt-1.5 w-full sm:w-[360px] rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xl z-40 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                  <div className="p-2 border-b border-slate-100 bg-slate-50/80">
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 flex items-center pl-2.5 pointer-events-none text-slate-400">
+                        <Icon icon="solar:magnifer-linear" width={14} />
+                      </span>
+                      <input
+                        ref={assetSearchInputRef}
+                        type="text"
+                        value={assetSearchQuery}
+                        onChange={(e) => setAssetSearchQuery(e.target.value)}
+                        placeholder="Cari nama atau merek aset..."
+                        className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:outline-none"
+                      />
+                      {assetSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAssetSearchQuery("");
+                            assetSearchInputRef.current?.focus();
+                          }}
+                          className="absolute inset-y-0 right-0 flex items-center pr-2 text-slate-400 hover:text-slate-600"
+                          title="Bersihkan pencarian"
+                        >
+                          <Icon icon="solar:close-circle-bold" width={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="max-h-64 overflow-y-auto divide-y divide-slate-100">
+                    {filteredAssets.length === 0 ? (
+                      <div className="p-4 text-center text-xs text-slate-400">
+                        Aset tidak ditemukan.
+                      </div>
+                    ) : (
+                      filteredAssets.map((a) => {
+                        const isSelected = a.qr_token === assetInfo.qr_token;
+                        return (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() => {
+                              setIsAssetDropdownOpen(false);
+                              setAssetSearchQuery("");
+                              if (!isSelected) {
+                                onSelectAssetToken(a.qr_token);
+                              }
+                            }}
+                            className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 transition ${
+                              isSelected
+                                ? "bg-blue-50 text-[#005baa] font-bold"
+                                : "text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <span className="leading-snug">{a.name}</span>
+                            {isSelected && (
+                              <Icon
+                                icon="solar:check-circle-bold"
+                                width={15}
+                                className="shrink-0 text-[#005baa]"
+                              />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
