@@ -85,6 +85,21 @@ export type NoteItem = {
   num?: number | null;
   text: string;
   author: string;
+  /** Waktu catatan disimpan (ISO dari server); null bila catatan lama belum tercatat waktunya. */
+  addedAt?: string | null;
+};
+
+/** Satu entri `{col}_notes_meta` yang disimpan backend untuk tiap catatan Kendala/RTL. */
+export type NoteMetaEntry = {
+  author?: string;
+  text?: string;
+  added_at?: string | null;
+};
+
+/** Pemberitahuan satu tombol (mis. "Catatan tersimpan"). */
+export type NoticeDialogState = {
+  title: string;
+  message: string;
 };
 
 export type IncompleteValidationModal = {

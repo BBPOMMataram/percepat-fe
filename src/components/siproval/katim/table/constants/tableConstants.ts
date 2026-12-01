@@ -52,6 +52,20 @@ export const FILL_MODE_SUPPORT_LABEL_PATTERN = /\btarget\b/i;
 export const FILL_MODE_RESULT_LABEL_PATTERN =
   /^\s*(%|realisasi\s*\(%\)|capaian\b|nilai\s+realisasi\b)/i;
 
+/** Akhiran kunci sel penyimpan waktu tiap catatan Kendala/RTL; sama dengan NOTE_META_SUFFIX di backend. */
+export const NOTE_META_SUFFIX = "_notes_meta";
+
+/** Kelas warna biru sidebar SIPROVAL (#014083) untuk dialog catatan & pemberitahuan tabel RHPK. */
+export const SIDEBAR_TONE = {
+  solid: "bg-[#014083] text-white",
+  button: "bg-[#014083] text-white hover:bg-[#01346b] disabled:opacity-50",
+  soft: "border-[#014083]/15 bg-[#014083]/5",
+  text: "text-[#014083]",
+  link: "text-[#014083] hover:underline",
+  field:
+    "focus:border-[#014083] focus:outline-none focus:ring-1 focus:ring-[#014083]",
+} as const;
+
 export const STANDARD_MONTH_NAMES = [
   "Januari",
   "Februari",
