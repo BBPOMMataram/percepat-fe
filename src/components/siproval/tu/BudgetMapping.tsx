@@ -58,6 +58,7 @@ function normalizeYears(rawInput: unknown): BudgetYear[] {
 }
 
 export default function BudgetMapping() {
+  const thisYear = new Date().getFullYear();
   const { user } = useSelector((state: RootState) => state.auth);
   const [years, setYears] = useState<BudgetYear[]>([]);
   const [spreadsheetName, setSpreadsheetName] = useState<string>("Spreadsheet Terintegrasi");
@@ -66,9 +67,9 @@ export default function BudgetMapping() {
 
   // Create Year Modal State (Template Kosong)
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [newYearInput, setNewYearInput] = useState<number>(new Date().getFullYear() + 1);
+  const [newYearInput, setNewYearInput] = useState<number>(thisYear + 1);
   const [newNameInput, setNewNameInput] = useState<string>("");
-  const [sourceYearInput, setSourceYearInput] = useState<number>(2026);
+  const [sourceYearInput, setSourceYearInput] = useState<number>(thisYear);
   const [spreadsheetUrlInput, setSpreadsheetUrlInput] = useState<string>("");
   const [createLoading, setCreateLoading] = useState(false);
   const [modalError, setModalError] = useState("");
@@ -113,15 +114,6 @@ export default function BudgetMapping() {
     }
   };
 
-  const handleOpenUpdateFile = (yr: number, currentName?: string) => {
-    setSelectedYear(yr);
-    setDocName(currentName || `Mapping Anggaran ${yr}`);
-    setSelectedFile(null);
-    setSubmitError("");
-    setSubmitSuccess(null);
-    setShowAddModal(true);
-  };
-
   async function fetchYears() {
     try {
       setLoading(true);
@@ -150,7 +142,7 @@ export default function BudgetMapping() {
   const handleCreateYear = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newYearInput || newYearInput < 2020 || newYearInput > 2099) {
-      setModalError("Masukkan tahun anggaran yang valid (contoh: 2027).");
+      setModalError(`Masukkan tahun anggaran yang valid (contoh: ${thisYear + 1}).`);
       return;
     }
 
@@ -255,83 +247,75 @@ export default function BudgetMapping() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4 sm:space-y-5">
       {/* Overview Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Total Tahun
               </p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">
+              <p className="mt-1 text-xl font-bold text-slate-900">
                 {loading ? "..." : years.length}
               </p>
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#005baa]">
-              <Icon icon="solar:calendar-bold" width={22} />
-            </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Mapping Anggaran
               </p>
-              <p className="mt-2 text-base font-bold text-slate-900">Per Tahun</p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-sm font-bold text-slate-900">Per Tahun</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
                 Data alokasi anggaran dan serapan
               </p>
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <Icon icon="solar:table-bold" width={22} />
-            </div>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Sumber Data
               </p>
-              <p className="mt-2 text-base font-bold text-slate-900">Database Lokal Mandiri</p>
-              <p className="mt-1 text-xs text-slate-500 truncate max-w-44" title={spreadsheetName}>
+              <p className="mt-1 text-sm font-bold text-slate-900">Database Lokal Mandiri</p>
+              <p className="mt-0.5 text-[11px] text-slate-500 truncate max-w-44" title={spreadsheetName}>
                 {spreadsheetName}
               </p>
-            </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-              <Icon icon="solar:database-bold" width={22} />
             </div>
           </div>
         </div>
       </div>
 
       {/* Header section with Action Buttons */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-base font-bold text-slate-900 sm:text-lg">
             Daftar Tahun Mapping Anggaran
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-0.5 text-xs text-slate-500">
             Pilih tahun yang ingin kamu kelola untuk melihat tab dan rincian bulanan.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={() => {
-              const nextYear = years.length > 0 ? Math.max(...years.map((y) => y.year)) + 1 : 2027;
+              const latestYear = years.length > 0 ? Math.max(...years.map((y) => y.year)) : null;
+              const nextYear = latestYear !== null ? latestYear + 1 : thisYear;
               setNewYearInput(nextYear);
+              if (latestYear !== null) setSourceYearInput(latestYear);
               setNewNameInput(`Mapping Anggaran ${nextYear}`);
               setShowCreateModal(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#005baa] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#004b8d]"
+            className="inline-flex items-center rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004b8d] active:scale-95"
           >
-            <Icon icon="solar:calendar-add-bold" width={20} />
             <span>Buat Tahun Baru</span>
           </button>
 
@@ -342,10 +326,9 @@ export default function BudgetMapping() {
               setSubmitError("");
               setSubmitSuccess(null);
             }}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 active:scale-[0.98]"
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-95"
           >
-            <Icon icon="solar:cloud-upload-bold" width={20} className="text-[#005baa]" />
-            <span>Tambah File Excel</span>
+            <span>Tambah / Ganti File Excel</span>
           </button>
         </div>
       </div>
@@ -387,11 +370,11 @@ export default function BudgetMapping() {
 
       {/* List / Grid of Years */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[1, 2, 3].map((item) => (
             <div
               key={item}
-              className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white"
+              className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white"
             />
           ))}
         </div>
@@ -416,87 +399,53 @@ export default function BudgetMapping() {
             <button
               type="button"
               onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#005baa] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004b8d]"
+              className="inline-flex items-center rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#004b8d]"
             >
-              <Icon icon="solar:calendar-add-bold" width={18} />
               <span>Buat Tahun Baru</span>
             </button>
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
-              <Icon icon="solar:cloud-upload-bold" width={18} />
               <span>Tambah File Spreadsheet</span>
             </button>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {years.map(({ year, spreadsheet_name, google_sheet_id }) => (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {years.map(({ year, spreadsheet_name }) => (
             <div
               key={year}
-              className="group relative flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:border-blue-200 hover:shadow-md"
+              className="group relative flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition duration-200 hover:border-blue-200 hover:shadow-md"
             >
               <div>
-                <div className="flex items-center justify-between">
-                  <span className="rounded-xl bg-blue-50 px-3 py-1 text-sm font-bold text-[#005baa]">
-                    {year}
-                  </span>
-
-                  {/* Tombol Aksi: Update File & Hapus */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenUpdateFile(year, spreadsheet_name)}
-                      className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 transition"
-                      title={`Ganti / Update File Excel Tahun ${year}`}
-                    >
-                      <Icon icon="solar:upload-track-2-bold" width={16} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteYear(year)}
-                      disabled={deletingYear === year}
-                      className="inline-flex items-center justify-center h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-rose-50 hover:border-rose-300 hover:text-rose-600 transition disabled:opacity-50"
-                      title={`Hapus Tahun Anggaran ${year}`}
-                    >
-                      <Icon
-                        icon={deletingYear === year ? "solar:refresh-circle-linear" : "solar:trash-bin-trash-bold"}
-                        width={16}
-                        className={deletingYear === year ? "animate-spin" : ""}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="mt-4">
-                  <h3 className="text-base font-bold text-slate-900 group-hover:text-[#005baa] transition">
-                    Budget Mapping {year}
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500 truncate" title={spreadsheet_name || `Mapping Anggaran ${year}`}>
-                    {spreadsheet_name || "Pemetaan alokasi anggaran kegiatan"}
-                  </p>
-                </div>
+                <span className="rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-bold text-[#005baa]">
+                  TA {year}
+                </span>
+                <h3 className="mt-2.5 truncate text-sm font-bold text-slate-900 group-hover:text-[#005baa] transition">
+                  Budget Mapping {year}
+                </h3>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500" title={spreadsheet_name || `Mapping Anggaran ${year}`}>
+                  {spreadsheet_name || "Pemetaan alokasi anggaran kegiatan"}
+                </p>
               </div>
 
-              <div className="mt-5 border-t border-slate-100 pt-3 flex items-center justify-between">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
                 <Link
                   href={`/siproval/budget-mapping/year?year=${year}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#005baa] hover:text-[#004a8b] transition"
+                  className="font-semibold text-[#005baa] transition hover:text-[#004a8b]"
                 >
-                  <span>Buka Rincian Tab</span>
-                  <Icon
-                    icon="solar:arrow-right-linear"
-                    className="h-4 w-4 transition group-hover:translate-x-1"
-                  />
+                  Buka Rincian Tab &rarr;
                 </Link>
                 <button
                   type="button"
-                  onClick={() => handleOpenUpdateFile(year, spreadsheet_name)}
-                  className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 hover:bg-emerald-100 transition"
+                  onClick={() => handleDeleteYear(year)}
+                  disabled={deletingYear === year}
+                  title={`Hapus Tahun Anggaran ${year}`}
+                  className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                 >
-                  Update File
+                  {deletingYear === year ? "Menghapus..." : "Hapus"}
                 </button>
               </div>
             </div>
@@ -509,10 +458,7 @@ export default function BudgetMapping() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl transition-all max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#005baa]">
-                  <Icon icon="solar:calendar-add-bold" width={22} />
-                </div>
+              <div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
                     Buat Tahun Anggaran Baru
@@ -572,12 +518,12 @@ export default function BudgetMapping() {
                   value={newYearInput}
                   onWheel={(e) => (e.target as HTMLElement).blur()}
                   onChange={(e) => {
-                    const yr = parseInt(e.target.value) || 2027;
+                    const yr = parseInt(e.target.value) || thisYear + 1;
                     setNewYearInput(yr);
                     setNewNameInput(`Mapping Anggaran ${yr}`);
                   }}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-[#005baa] focus:bg-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  placeholder="Contoh: 2027"
+                  placeholder={`Contoh: ${thisYear + 1}`}
                 />
               </div>
 
@@ -591,7 +537,7 @@ export default function BudgetMapping() {
                   value={newNameInput}
                   onChange={(e) => setNewNameInput(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
-                  placeholder="Contoh: Mapping Anggaran 2027"
+                  placeholder={`Contoh: Mapping Anggaran ${thisYear + 1}`}
                 />
               </div>
 
@@ -601,7 +547,7 @@ export default function BudgetMapping() {
                 </label>
                 <select
                   value={sourceYearInput}
-                  onChange={(e) => setSourceYearInput(parseInt(e.target.value) || 2026)}
+                  onChange={(e) => setSourceYearInput(parseInt(e.target.value) || thisYear)}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
                 >
                   {years.map((y) => (
@@ -635,10 +581,7 @@ export default function BudgetMapping() {
                       Membuat Tahun Baru...
                     </>
                   ) : (
-                    <>
-                      <Icon icon="solar:check-circle-bold" width={16} />
-                      Simpan & Buat Tahun Baru
-                    </>
+                    "Simpan & Buat Tahun Baru"
                   )}
                 </button>
               </div>
@@ -706,7 +649,7 @@ export default function BudgetMapping() {
                     onChange={(e) => setSelectedYear(Number(e.target.value))}
                     required
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 focus:border-[#005baa] focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                    placeholder="Contoh: 2026"
+                    placeholder={`Contoh: ${thisYear}`}
                   />
                 </div>
 

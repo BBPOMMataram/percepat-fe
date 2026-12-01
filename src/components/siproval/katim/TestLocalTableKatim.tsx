@@ -4224,6 +4224,7 @@ export default function TestLocalTableKatim({
                                 ((col.can_edit ||
                                   (isPicEffective &&
                                     col.type !== "formula" &&
+                                    !col.managed_by &&
                                     !isMonthLocked)) &&
                                   !isPanganOlahanRow &&
                                   (!isTotalRow || isIndeksKieEditableRow) &&

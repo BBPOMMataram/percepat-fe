@@ -3,10 +3,10 @@
 import { useEffect, useState, useMemo, useCallback, Fragment } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Icon } from "@iconify/react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import api from "@/utils/api";
+import BudgetBalanceTable, { BudgetBalanceIssue } from "./BudgetBalanceTable";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000";
@@ -22,7 +22,7 @@ function formatRp(num: number | undefined | null): string {
 
 function formatPct(num: number | undefined | null): string {
   if (num === undefined || num === null || isNaN(num)) return "0%";
-  return `${Number(num).toFixed(2).replace(/\.00$/, "")}%`;
+  return `${Number(num).toFixed(2).replace(/\.00$/, "").replace(".", ",")}%`;
 }
 
 type MonthTab = {
@@ -70,16 +70,13 @@ type IkskSummary = {
   }[];
 };
 
-type SpreadsheetInfo = {
-  id?: number;
-  name?: string;
-  spreadsheet_id?: string;
-};
-
-type SheetTabInfo = {
-  id?: number;
-  title?: string;
-  google_sheet_id?: string | number | null;
+type Reconciliation = {
+  is_balanced: boolean;
+  total_pagu_ro: number;
+  total_pagu_iksk: number;
+  total_realisasi_ro: number;
+  total_realisasi_iksk: number;
+  issues: BudgetBalanceIssue[];
 };
 
 export default function RekapitulasiAnggaran() {
@@ -87,30 +84,25 @@ export default function RekapitulasiAnggaran() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const initialYear = searchParams.get("year") || "2026";
+  const initialYear = searchParams.get("year") || String(new Date().getFullYear());
   const initialTabId = searchParams.get("tab") || "";
 
   // Filter States
   const hasYearParam = Boolean(searchParams.get("year"));
   const [showYearList, setShowYearList] = useState<boolean>(!hasYearParam);
   const [selectedYear, setSelectedYear] = useState<string>(initialYear);
-  const [availableYears, setAvailableYears] = useState<string[]>(["2026"]);
+  const [availableYears, setAvailableYears] = useState<string[]>([initialYear]);
   const [tabs, setTabs] = useState<MonthTab[]>([]);
   const [selectedTabId, setSelectedTabId] = useState<string>(initialTabId);
 
-  // Tab & Spreadsheet metadata
   const [tabTitle, setTabTitle] = useState("");
-  const [spreadsheet, setSpreadsheet] = useState<SpreadsheetInfo | null>(null);
-  const [sheetTab, setSheetTab] = useState<SheetTabInfo | null>(null);
 
   // Data
   const [kegiatans, setKegiatans] = useState<KegiatanItem[]>([]);
   const [ikskSummaries, setIkskSummaries] = useState<IkskSummary[]>([]);
+  const [reconciliation, setReconciliation] = useState<Reconciliation | null>(null);
 
-  // UI Views
-  const [activeTabMode, setActiveTabMode] = useState<"kegiatan" | "iksk">("kegiatan");
-  const [searchKegiatanQuery, setSearchKegiatanQuery] = useState("");
-  const [searchIkskQuery, setSearchIkskQuery] = useState("");
+  // Rincian kegiatan penyumbang yang sedang dibuka (per IKSK)
   const [selectedIkskDetail, setSelectedIkskDetail] = useState<number | null>(null);
 
   // Status
@@ -202,12 +194,9 @@ export default function RekapitulasiAnggaran() {
         if (res.data) {
           const data = res.data.data || res.data;
           if (data.sheetTab) {
-            setSheetTab(data.sheetTab);
             setTabTitle(data.sheetTab.title || `Bulan Tab #${tabIdToFetch}`);
           }
-          if (data.spreadsheet) {
-            setSpreadsheet(data.spreadsheet);
-          }
+          setReconciliation(data.reconciliation || null);
           if (Array.isArray(data.kegiatans)) {
             setKegiatans(data.kegiatans);
           }
@@ -253,581 +242,240 @@ export default function RekapitulasiAnggaran() {
     );
   };
 
-  // Overall totals
-  const overallTotals = useMemo(() => {
-    const totalPagu = kegiatans.reduce((sum, k) => sum + (Number(k.pagu) || 0), 0);
-    const totalRealisasi = kegiatans.reduce(
-      (sum, k) => sum + (Number(k.realisasi) || 0),
-      0
-    );
-    const serapan = totalPagu > 0 ? (totalRealisasi / totalPagu) * 100 : 0;
-
+  // Total untuk tabel perbandingan: dari server (presisi penuh); cadangan dihitung dari data yang dimuat
+  const balance = useMemo(() => {
+    if (reconciliation) {
+      return {
+        totalPaguRo: reconciliation.total_pagu_ro,
+        totalPaguIksk: reconciliation.total_pagu_iksk,
+        totalRealisasiRo: reconciliation.total_realisasi_ro,
+        totalRealisasiIksk: reconciliation.total_realisasi_iksk,
+        issues: reconciliation.issues || [],
+      };
+    }
+    const sum = (values: number[]) => values.reduce((a, b) => a + (Number(b) || 0), 0);
     return {
-      totalPagu,
-      totalRealisasi,
-      serapan,
+      totalPaguRo: sum(kegiatans.map((k) => k.pagu)),
+      totalPaguIksk: sum(ikskSummaries.map((i) => i.total_target)),
+      totalRealisasiRo: sum(kegiatans.map((k) => k.realisasi)),
+      totalRealisasiIksk: sum(ikskSummaries.map((i) => i.total_realisasi)),
+      issues: [] as BudgetBalanceIssue[],
     };
-  }, [kegiatans]);
+  }, [reconciliation, kegiatans, ikskSummaries]);
 
-  // Filtered Kegiatans
-  const filteredKegiatans = useMemo(() => {
-    if (!searchKegiatanQuery.trim()) return kegiatans;
-    const q = searchKegiatanQuery.toLowerCase();
-    return kegiatans.filter(
-      (k) =>
-        k.code.toLowerCase().includes(q) ||
-        k.name.toLowerCase().includes(q)
-    );
-  }, [kegiatans, searchKegiatanQuery]);
-
-  // Filtered IKSKs
-  const filteredIksks = useMemo(() => {
-    if (!searchIkskQuery.trim()) return ikskSummaries;
-    const q = searchIkskQuery.toLowerCase();
-    return ikskSummaries.filter(
-      (i) =>
-        String(i.iksk_number).includes(q) ||
-        i.full_title.toLowerCase().includes(q)
-    );
-  }, [ikskSummaries, searchIkskQuery]);
+  const handleSelectTabId = (id: string) => {
+    const tab = tabs.find((t) => String(t.id) === id);
+    if (tab) handleSelectTab(tab);
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Judul */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
             <Link href="/siproval/tu" className="transition hover:text-[#005baa]">
               Tata Usaha
             </Link>
             <span>/</span>
-            <span className="font-semibold text-slate-800">
-              Rekapitulasi Anggaran
-            </span>
+            <span className="font-semibold text-slate-800">Rekapitulasi Anggaran</span>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Rekapitulasi Anggaran
-            </h1>
-            {tabTitle && (
-              <span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                {tabTitle}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Laporan pagu, realisasi belanja, dan serapan alokasi anggaran tiap bulan per kegiatan dan per 28 IKSK.
+          <h1 className="mt-1 text-xl font-bold text-slate-900">
+            Rekapitulasi Anggaran per IKSK
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Pagu IKSK = Pagu kegiatan &times; persentase. Realisasi IKSK = Realisasi
+            kegiatan &times; persentase.
           </p>
         </div>
-
-        {/* Action Buttons Top */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Quick jump to input page for this tab */}
-          {selectedTabId && (
-            <Link
-              href={`/siproval/budget-mapping/year/tab?year=${selectedYear}&tab=${selectedTabId}`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#005baa] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#004a8b]"
-            >
-              <Icon icon="solar:pen-new-square-bold" width={16} />
-              Input / Edit Alokasi Bulan Ini
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {errorMsg && (
-        <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800">
-          <div className="flex items-center gap-2">
-            <Icon icon="solar:danger-triangle-bold" width={18} className="text-red-600 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-          <button
-            onClick={() => setErrorMsg("")}
-            className="text-red-600 hover:text-red-900"
+        {selectedTabId && (
+          <Link
+            href={`/siproval/budget-mapping/year/tab?year=${selectedYear}&tab=${selectedTabId}`}
+            className="inline-flex w-fit items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#005baa] transition hover:bg-slate-50"
           >
-            <Icon icon="solar:close-circle-linear" width={16} />
-          </button>
-        </div>
-      )}
-
-      {/* Filter Bar: Year & Month Tab Selector */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3.5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-slate-600 shrink-0">
-              Tahun Anggaran:
-            </span>
-            <select
-              value={selectedYear}
-              onChange={(e) => setSelectedYear(e.target.value)}
-              className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-bold text-slate-800 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
-            >
-              {availableYears.map((y) => (
-                <option key={y} value={y}>
-                  Tahun {y}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <span className="text-xs text-slate-400">
-            {tabs.length} tab bulan tersedia
-          </span>
-        </div>
-
-        {/* Month Pills Tabs */}
-        {loadingTabs ? (
-          <div className="py-2 text-xs text-slate-400">Memuat daftar bulan...</div>
-        ) : tabs.length === 0 ? (
-          <div className="py-2 text-xs text-slate-500">
-            Tidak ada tab bulan yang ditemukan untuk tahun {selectedYear}.
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-            {tabs.map((tab) => {
-              const isSelected = String(tab.id) === selectedTabId;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleSelectTab(tab)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    isSelected
-                      ? "bg-[#005baa] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon
-                    icon={isSelected ? "solar:calendar-bold" : "solar:calendar-linear"}
-                    width={14}
-                  />
-                  <span>{tab.title}</span>
-                </button>
-              );
-            })}
-          </div>
+            Ubah Pagu &amp; Realisasi bulan ini
+          </Link>
         )}
       </div>
 
-      {/* Main KPI Summary Bar: 2 Clear Cards (Total Pagu & Total Realisasi) */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4.5 shadow-xs">
-        <div className="grid grid-cols-1 gap-4 divide-y divide-slate-100 sm:grid-cols-2 sm:divide-y-0 sm:divide-x">
-          <div className="sm:px-4 first:pl-0">
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-              Total Pagu Kegiatan
-            </span>
-            <span className="mt-1 block text-xl font-bold text-slate-900">
-              {formatRp(overallTotals.totalPagu)}
-            </span>
-            <span className="text-[11px] text-slate-400">
-              {kegiatans.length} Output / Kegiatan
-            </span>
-          </div>
-
-          <div className="pt-3 sm:pt-0 sm:px-4">
-            <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-              Total Realisasi Kegiatan
-            </span>
-            <span className="mt-1 block text-xl font-bold text-emerald-700">
-              {formatRp(overallTotals.totalRealisasi)}
-            </span>
-            <span className="text-[11px] text-slate-500">
-              Tingkat Serapan: <strong className="text-emerald-700">{formatPct(overallTotals.serapan)}</strong>
-            </span>
-          </div>
+      {errorMsg && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {errorMsg}
         </div>
+      )}
+
+      {/* Pilihan tahun & bulan */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <span className="font-semibold">Tahun</span>
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#005baa] focus:outline-none"
+          >
+            {availableYears.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <span className="font-semibold">Bulan</span>
+          {loadingTabs ? (
+            <span className="text-slate-500">Memuat...</span>
+          ) : tabs.length === 0 ? (
+            <span className="text-slate-500">Belum ada data bulan untuk tahun {selectedYear}.</span>
+          ) : (
+            <select
+              value={selectedTabId}
+              onChange={(e) => handleSelectTabId(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900 focus:border-[#005baa] focus:outline-none"
+            >
+              {tabs.map((tab) => (
+                <option key={tab.id} value={String(tab.id)}>
+                  {tab.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </label>
       </div>
 
-      {/* Switcher Navigation for Rekap Views */}
-      <div className="flex border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTabMode("kegiatan");
-            setSelectedIkskDetail(null);
-          }}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition ${
-            activeTabMode === "kegiatan"
-              ? "border-[#005baa] text-[#005baa]"
-              : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-          }`}
-        >
-          <Icon icon="solar:document-bold" width={16} />
-          <span>Rekapitulasi Tiap Kegiatan ({kegiatans.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTabMode("iksk")}
-          className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-xs font-bold transition ${
-            activeTabMode === "iksk"
-              ? "border-[#005baa] text-[#005baa]"
-              : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
-          }`}
-        >
-          <Icon icon="solar:chart-2-bold" width={16} />
-          <span>Rekapitulasi 28 IKSK ({ikskSummaries.length})</span>
-        </button>
-      </div>
-
-      {/* Loading data state */}
       {loadingData ? (
-        <div className="p-16 text-center">
-          <div className="inline-block h-7 w-7 animate-spin rounded-full border-3 border-solid border-[#005baa] border-r-transparent" />
-          <p className="mt-3 text-xs text-slate-500">Memuat data rekapitulasi...</p>
+        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
+          Memuat rekapitulasi {tabTitle}...
         </div>
-      ) : activeTabMode === "kegiatan" ? (
-
-        <div className="space-y-4">
-          {/* Search Bar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full max-w-md">
-              <Icon
-                icon="solar:magnifer-linear"
-                width={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                value={searchKegiatanQuery}
-                onChange={(e) => setSearchKegiatanQuery(e.target.value)}
-                placeholder="Cari berdasarkan kode atau nama kegiatan..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#005baa] focus:outline-none"
-              />
-            </div>
-
-            <span className="text-xs text-slate-500">
-              Menampilkan {filteredKegiatans.length} dari {kegiatans.length} kegiatan
-            </span>
-          </div>
-
-          {/* Table Kegiatan */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-            <div className="w-full overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold uppercase text-[11px]">
-                    <th className="py-3 px-3.5 w-12 text-center">No</th>
-                    <th className="py-3 px-3.5 w-24">Kode</th>
-                    <th className="py-3 px-3.5 min-w-64">Nama Kegiatan / Output</th>
-                    <th className="py-3 px-3.5 text-right min-w-32">Pagu (Rp)</th>
-                    <th className="py-3 px-3.5 text-right min-w-32">Realisasi (Rp)</th>
-                    <th className="py-3 px-3.5 text-right min-w-24">Serapan</th>
-                    <th className="py-3 px-3.5 min-w-80">Rincian Alokasi IKSK</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredKegiatans.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-10 text-center text-xs text-slate-400">
-                        Tidak ada data kegiatan yang cocok dengan pencarian.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredKegiatans.map((keg, idx) => {
-                      const allocEntries = Object.entries(keg.allocations || {});
-                      const serapanPct =
-                        keg.pagu > 0 ? (keg.realisasi / keg.pagu) * 100 : 0;
-
-                      return (
-                        <tr
-                          key={`keg-row-${keg.code}-${keg.row_number}`}
-                          className="hover:bg-slate-50/70 transition"
-                        >
-                          <td className="py-3 px-3.5 text-center text-slate-400 font-medium">
-                            {idx + 1}
-                          </td>
-                          <td className="py-3 px-3.5 font-bold text-[#005baa]">
-                            {keg.code}
-                          </td>
-                          <td className="py-3 px-3.5 font-medium text-slate-800">
-                            {keg.name}
-                          </td>
-                          <td className="py-3 px-3.5 text-right font-bold text-slate-900">
-                            {formatRp(keg.pagu)}
-                          </td>
-                          <td className="py-3 px-3.5 text-right font-bold text-emerald-700">
-                            {formatRp(keg.realisasi)}
-                          </td>
-                          <td className="py-3 px-3.5 text-right">
-                            <span
-                              className={`inline-block rounded px-2 py-0.5 text-[11px] font-bold ${
-                                serapanPct >= 80
-                                  ? "bg-emerald-50 text-emerald-800"
-                                  : serapanPct >= 50
-                                  ? "bg-blue-50 text-blue-800"
-                                  : "bg-amber-50 text-amber-800"
-                              }`}
-                            >
-                              {formatPct(serapanPct)}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3.5">
-                            {allocEntries.length === 0 ? (
-                              <span className="text-slate-400 italic text-[11px]">
-                                Belum ada alokasi IKSK
-                              </span>
-                            ) : (
-                              <div className="flex flex-wrap gap-1.5">
-                                {allocEntries.map(([ikskNum, alloc]) => (
-                                  <div
-                                    key={ikskNum}
-                                    className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px]"
-                                  >
-                                    <span className="font-bold text-slate-700">
-                                      IKSK {ikskNum}:
-                                    </span>
-                                    <span className="font-semibold text-[#005baa]">
-                                      {formatPct(alloc.percent)}
-                                    </span>
-                                    <span className="text-slate-300">•</span>
-                                    <span className="text-slate-600" title="Target">
-                                      T: {formatRp(alloc.target)}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-
-                {/* Table Footer Summary */}
-                {filteredKegiatans.length > 0 && (
-                  <tfoot>
-                    <tr className="bg-slate-100/70 border-t border-slate-200 font-bold text-slate-800 text-xs">
-                      <td colSpan={3} className="py-3 px-3.5 text-center">
-                        TOTAL KESELURUHAN
-                      </td>
-                      <td className="py-3 px-3.5 text-right text-slate-900">
-                        {formatRp(overallTotals.totalPagu)}
-                      </td>
-                      <td className="py-3 px-3.5 text-right text-emerald-700">
-                        {formatRp(overallTotals.totalRealisasi)}
-                      </td>
-                      <td className="py-3 px-3.5 text-right text-emerald-800">
-                        {formatPct(overallTotals.serapan)}
-                      </td>
-                      <td className="py-3 px-3.5 text-slate-400 font-normal text-[11px]">
-                        {kegiatans.length} Output Anggaran
-                      </td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
-          </div>
+      ) : ikskSummaries.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
+          Belum ada data rekap untuk bulan ini.
         </div>
       ) : (
-        /* ============================================================ */
-        /* VIEW 2: REKAPITULASI 28 IKSK                                */
-        /* ============================================================ */
-        <div className="space-y-4">
-          {/* Search Bar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full max-w-md">
-              <Icon
-                icon="solar:magnifer-linear"
-                width={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                value={searchIkskQuery}
-                onChange={(e) => setSearchIkskQuery(e.target.value)}
-                placeholder="Cari nomor IKSK atau sasaran strategis..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#005baa] focus:outline-none"
-              />
+        <>
+          <BudgetBalanceTable
+            totalPaguRo={balance.totalPaguRo}
+            totalPaguIksk={balance.totalPaguIksk}
+            totalRealisasiRo={balance.totalRealisasiRo}
+            totalRealisasiIksk={balance.totalRealisasiIksk}
+            issues={balance.issues}
+          />
+
+          {/* Rekap seluruh IKSK */}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h2 className="text-base font-bold text-slate-900">
+                Rekap Budget Mapping seluruh IKSK{tabTitle ? ` · ${tabTitle}` : ""}
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                Klik &quot;Rincian&quot; untuk melihat kegiatan yang membentuk angka IKSK.
+              </p>
             </div>
-
-            <span className="text-xs text-slate-500">
-              Menampilkan {filteredIksks.length} dari {ikskSummaries.length} IKSK
-            </span>
-          </div>
-
-          {/* Table of 28 IKSK with Inline Accordion Rows */}
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-            <div className="w-full overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 font-bold uppercase text-[11px]">
-                    <th className="py-3 px-3.5 w-16 text-center">IKSK</th>
-                    <th className="py-3 px-3.5 min-w-72">Indikator Kinerja Sasaran Kegiatan (IKSK)</th>
-                    <th className="py-3 px-3.5 text-center w-28">Jml Kegiatan</th>
-                    <th className="py-3 px-3.5 text-right min-w-32">Target IKSK (Rp)</th>
-                    <th className="py-3 px-3.5 text-right min-w-32">Realisasi IKSK (Rp)</th>
-                    <th className="py-3 px-3.5 text-right min-w-24">Capaian (%)</th>
-                    <th className="py-3 px-3.5 w-24 text-center">Aksi</th>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-slate-600">
+                    <th className="w-16 px-4 py-2.5 font-semibold">IKSK</th>
+                    <th className="min-w-[260px] px-4 py-2.5 font-semibold">Indikator</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Pagu IKSK</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Realisasi IKSK</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Serapan</th>
+                    <th className="min-w-[180px] px-4 py-2.5 font-semibold">Dari kegiatan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredIksks.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="py-10 text-center text-xs text-slate-400">
-                        Tidak ada data IKSK yang cocok dengan pencarian.
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredIksks.map((item) => {
-                      const isExpanded = selectedIkskDetail === item.iksk_number;
-
-                      return (
-                        <Fragment key={`iksk-fragment-${item.iksk_number}`}>
-                          {/* Main Row */}
-                          <tr
-                            className={`transition ${
-                              isExpanded
-                                ? "bg-blue-50/50 font-medium"
-                                : "hover:bg-slate-50/70"
-                            }`}
-                          >
-                            <td className="py-3 px-3.5 text-center">
-                              <span
-                                className={`rounded px-2 py-0.5 text-xs font-bold ${
-                                  isExpanded
-                                    ? "bg-[#005baa] text-white"
-                                    : "bg-slate-100 text-slate-800"
-                                }`}
-                              >
-                                {item.iksk_number}
+                <tbody className="divide-y divide-slate-100 text-slate-800">
+                  {ikskSummaries.map((iksk) => {
+                    const isOpen = selectedIkskDetail === iksk.iksk_number;
+                    const serapan =
+                      iksk.total_target > 0 ? (iksk.total_realisasi / iksk.total_target) * 100 : 0;
+                    return (
+                      <Fragment key={iksk.iksk_number}>
+                        <tr className={isOpen ? "bg-blue-50/40" : ""}>
+                          <td className="px-4 py-2.5 font-bold text-[#005baa]">{iksk.iksk_number}</td>
+                          <td className="px-4 py-2.5">
+                            <span className="line-clamp-2" title={iksk.full_title}>
+                              {iksk.full_title}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{formatRp(iksk.total_target)}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{formatRp(iksk.total_realisasi)}</td>
+                          <td className="px-4 py-2.5 text-right tabular-nums">{formatPct(serapan)}</td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="text-slate-700">
+                                {iksk.kegiatans.length > 0
+                                  ? iksk.kegiatans.map((k) => `${k.code} (${formatPct(k.percent)})`).join(", ")
+                                  : "-"}
                               </span>
-                            </td>
-                            <td className="py-3 px-3.5 font-medium text-slate-800">
-                              {item.full_title}
-                            </td>
-                            <td className="py-3 px-3.5 text-center">
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                                {item.kegiatan_count}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3.5 text-right font-bold text-[#005baa]">
-                              {formatRp(item.total_target)}
-                            </td>
-                            <td className="py-3 px-3.5 text-right font-bold text-emerald-700">
-                              {formatRp(item.total_realisasi)}
-                            </td>
-                            <td className="py-3 px-3.5 text-right">
-                              <span
-                                className={`text-xs font-bold ${
-                                  item.persentase_capaian >= 80
-                                    ? "text-emerald-700"
-                                    : item.persentase_capaian >= 50
-                                    ? "text-blue-700"
-                                    : "text-amber-700"
-                                }`}
-                              >
-                                {formatPct(item.persentase_capaian)}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3.5 text-center">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSelectedIkskDetail(
-                                    isExpanded ? null : item.iksk_number
-                                  )
-                                }
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition ${
-                                  isExpanded
-                                    ? "bg-slate-200 text-slate-800"
-                                    : "text-[#005baa] hover:bg-blue-50 hover:underline"
-                                }`}
-                              >
-                                <span>{isExpanded ? "Tutup" : "Rincian"}</span>
-                                <Icon
-                                  icon={
-                                    isExpanded
-                                      ? "solar:alt-arrow-up-linear"
-                                      : "solar:alt-arrow-down-linear"
-                                  }
-                                  width={13}
-                                />
-                              </button>
+                              {iksk.kegiatans.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedIkskDetail(isOpen ? null : iksk.iksk_number)}
+                                  className="text-sm font-semibold text-[#005baa] hover:underline"
+                                >
+                                  {isOpen ? "Tutup" : "Rincian"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                        {isOpen && (
+                          <tr className="bg-blue-50/40">
+                            <td />
+                            <td colSpan={5} className="px-4 pb-4">
+                              <table className="w-full rounded-lg border border-slate-200 bg-white text-sm">
+                                <thead>
+                                  <tr className="border-b border-slate-200 text-left text-slate-600">
+                                    <th className="px-3 py-2 font-semibold">Kegiatan</th>
+                                    <th className="px-3 py-2 text-right font-semibold">Persentase</th>
+                                    <th className="px-3 py-2 text-right font-semibold">Pagu &times; %</th>
+                                    <th className="px-3 py-2 text-right font-semibold">Realisasi &times; %</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {iksk.kegiatans.map((k) => (
+                                    <tr key={`${iksk.iksk_number}-${k.code}`}>
+                                      <td className="px-3 py-2">
+                                        <span className="font-semibold">{k.code}</span> {k.name}
+                                      </td>
+                                      <td className="px-3 py-2 text-right tabular-nums">{formatPct(k.percent)}</td>
+                                      <td className="px-3 py-2 text-right tabular-nums">{formatRp(k.target)}</td>
+                                      <td className="px-3 py-2 text-right tabular-nums">{formatRp(k.realisasi)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
                             </td>
                           </tr>
-
-                          {/* Inline Expandable Detail Row Directly Beneath */}
-                          {isExpanded && (
-                            <tr className="bg-slate-50/90 border-b border-slate-200">
-                              <td colSpan={7} className="p-4 sm:pl-12 sm:pr-6">
-                                <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs space-y-3">
-                                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                                    <div className="flex items-center gap-2">
-                                      <span className="rounded bg-[#005baa] px-2 py-0.5 text-xs font-bold text-white">
-                                        IKSK {item.iksk_number}
-                                      </span>
-                                      <h4 className="text-xs font-bold text-slate-900">
-                                        Daftar Kegiatan Penyumbang Dana ({item.kegiatans.length} Kegiatan)
-                                      </h4>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedIkskDetail(null)}
-                                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
-                                    >
-                                      Tutup Rincian
-                                    </button>
-                                  </div>
-
-                                  {item.kegiatans.length === 0 ? (
-                                    <div className="py-3 text-center text-xs text-slate-400 italic">
-                                      Belum ada kegiatan yang mengalokasikan anggaran ke IKSK ini pada bulan ini.
-                                    </div>
-                                  ) : (
-                                    <div className="overflow-hidden rounded-md border border-slate-200">
-                                      <table className="w-full border-collapse text-left text-xs">
-                                        <thead>
-                                          <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 text-[10px] uppercase">
-                                            <th className="py-2 px-3">Kode Kegiatan</th>
-                                            <th className="py-2 px-3">Nama Kegiatan / Output</th>
-                                            <th className="py-2 px-3 text-right">Alokasi (%)</th>
-                                            <th className="py-2 px-3 text-right">Target Disumbang (Rp)</th>
-                                            <th className="py-2 px-3 text-right">Realisasi Disumbang (Rp)</th>
-                                          </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-slate-100 bg-white">
-                                          {item.kegiatans.map((kg) => (
-                                            <tr
-                                              key={`detail-keg-${kg.code}`}
-                                              className="hover:bg-slate-50"
-                                            >
-                                              <td className="py-2 px-3 font-bold text-[#005baa]">
-                                                {kg.code}
-                                              </td>
-                                              <td className="py-2 px-3 text-slate-800 font-medium">
-                                                {kg.name}
-                                              </td>
-                                              <td className="py-2 px-3 text-right font-bold text-slate-700">
-                                                {formatPct(kg.percent)}
-                                              </td>
-                                              <td className="py-2 px-3 text-right font-semibold text-[#005baa]">
-                                                {formatRp(kg.target)}
-                                              </td>
-                                              <td className="py-2 px-3 text-right font-semibold text-emerald-700">
-                                                {formatRp(kg.realisasi)}
-                                              </td>
-                                            </tr>
-                                          ))}
-                                        </tbody>
-                                      </table>
-                                    </div>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })
-                  )}
+                        )}
+                      </Fragment>
+                    );
+                  })}
                 </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold text-slate-900">
+                    <td className="px-4 py-3" colSpan={2}>
+                      Total seluruh IKSK
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatRp(balance.totalPaguIksk)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatRp(balance.totalRealisasiIksk)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {formatPct(
+                        balance.totalPaguIksk > 0
+                          ? (balance.totalRealisasiIksk / balance.totalPaguIksk) * 100
+                          : 0,
+                      )}
+                    </td>
+                    <td />
+                  </tr>
+                </tfoot>
               </table>
             </div>
+            <p className="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+              Angka per baris dibulatkan ke rupiah terdekat. Baris total dihitung dari angka
+              asli, jadi bisa beda beberapa rupiah dari hasil penjumlahan manual.
+            </p>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

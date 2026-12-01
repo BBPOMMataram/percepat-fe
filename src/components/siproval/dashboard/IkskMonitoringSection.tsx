@@ -456,7 +456,7 @@ export default function IkskMonitoringSection({
                   Indikator &amp; Sasaran Kegiatan
                 </th>
                 <th className="px-3 py-3 text-center whitespace-nowrap">
-                  Target 2026
+                  Target {currentYear}
                 </th>
                 <th className="px-3 py-3 text-center whitespace-nowrap">
                   Target {selectedMonth}
@@ -552,7 +552,7 @@ export default function IkskMonitoringSection({
                         )}
                       </td>
 
-                      {/* Target 2026 */}
+                      {/* Target tahunan */}
                       <td className="px-3 py-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap">
                         {ind.target_tahunan || "-"}
                       </td>

@@ -37,6 +37,9 @@ export type ColumnSchema = {
   sub_parent?: string | null;
   hidden?: boolean;
   is_hidden?: boolean;
+  // Kolom yang isinya dikelola modul lain, tidak bisa diedit di tabel (termasuk oleh PIC).
+  // "rekap_rhpk": kolom catatan tab master Rekap, diubah lewat menu Rekap RHPK.
+  managed_by?: string | null;
 };
 
 export type RowData = {
