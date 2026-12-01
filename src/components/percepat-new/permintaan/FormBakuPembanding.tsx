@@ -6,8 +6,7 @@ import { AppDispatch } from "@/redux/store";
 import api from "@/utils/api";
 import dayjs from "dayjs";
 import { useEffect, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { RootState } from "@/redux/store";
+import { useDispatch } from "react-redux";
 
 interface FormBakuPembandingProps {
     listBarang: any[];
@@ -19,19 +18,11 @@ export default function FormBakuPembanding({ listBarang, setListBarang }: FormBa
     const [isLoading, setIsLoading] = useState(false);
     const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const dispatch = useDispatch<AppDispatch>();
-    const { user } = useSelector((state: RootState) => state.auth);
-    const userFungsi = user?.bidang?.name || user?.employee?.fungsi?.name || (user as any)?.fungsi?.name || "";
     const [searchTerm, setSearchTerm] = useState("");
     const [bakuPembandingList, setBakuPembandingList] = useState<any[]>([]);
     const [selectedBakuPembanding, setSelectedBakuPembanding] = useState<any>(null);
     const [jumlah, setJumlah] = useState<string>("1");
-    const [keterangan, setKeterangan] = useState<string>(userFungsi);
-
-    useEffect(() => {
-        if (!keterangan && userFungsi) {
-            setKeterangan(userFungsi);
-        }
-    }, [userFungsi]);
+    const [keterangan, setKeterangan] = useState<string>("");
 
     useEffect(() => {
         searchInputRef.current?.focus();
@@ -116,7 +107,7 @@ export default function FormBakuPembanding({ listBarang, setListBarang }: FormBa
 
         setSelectedBakuPembanding(null);
         setJumlah("1");
-        setKeterangan(userFungsi);
+        setKeterangan("");
     };
 
     const handleRemoveBarang = (index: number) => {
