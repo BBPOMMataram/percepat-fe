@@ -671,8 +671,7 @@ export default function MatriksRekomendasiTu() {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
               >
-                <Icon icon="solar:arrow-left-linear" width={14} />
-                <span>Daftar Tahun</span>
+                <span>&larr; Daftar Tahun</span>
               </button>
               <span>/</span>
               <span className="text-slate-800">Tahun {selectedYear}</span>
@@ -691,7 +690,6 @@ export default function MatriksRekomendasiTu() {
               onClick={() => setIsYearModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
             >
-              <Icon icon="solar:calendar-add-bold" width={16} className="text-[#005baa]" />
               Buat Tahun Baru
             </button>
             <button
@@ -699,7 +697,6 @@ export default function MatriksRekomendasiTu() {
               onClick={() => setIsUploadModalOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#004887] transition"
             >
-              <Icon icon="solar:upload-track-2-bold" width={16} />
               Unggah File Excel Matriks
             </button>
           </div>
@@ -932,11 +929,9 @@ export default function MatriksRekomendasiTu() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
                 title={`Sinkronkan data ${selectedQuarter} dari RHPK bulan ${currentQuarterConfig?.month}`}
               >
-                <Icon
-                  icon={syncing ? "solar:refresh-circle-bold" : "solar:refresh-linear"}
-                  width={15}
-                  className={syncing ? "animate-spin text-[#005baa]" : "text-[#005baa]"}
-                />
+                {syncing && (
+                  <Icon icon="solar:refresh-circle-bold" width={15} className="animate-spin text-[#005baa]" />
+                )}
                 <span>
                   {syncing ? "Menyinkronkan..." : `Sinkron RHPK (${currentQuarterConfig?.month})`}
                 </span>
@@ -949,7 +944,6 @@ export default function MatriksRekomendasiTu() {
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#004b8d] disabled:opacity-50"
               >
-                <Icon icon="solar:add-circle-bold" width={15} />
                 <span>Tambah Rekomendasi</span>
               </button>
             </>
@@ -960,7 +954,6 @@ export default function MatriksRekomendasiTu() {
             href={`/siproval/tu/laporan-evaluasi?year=${selectedYear}&quarter=${selectedQuarter}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-[#005baa]/25 bg-blue-50/70 px-3.5 py-2 text-xs font-semibold text-[#005baa] transition hover:bg-blue-100/80"
           >
-            <Icon icon="solar:printer-minimalistic-bold" width={15} />
             <span>Ekspor Laporan</span>
           </Link>
 
@@ -972,8 +965,7 @@ export default function MatriksRekomendasiTu() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
               title="Aksi lainnya"
             >
-              <Icon icon="solar:menu-dots-bold" width={16} />
-              <span>Lainnya</span>
+              <span>Lainnya &#9662;</span>
             </button>
 
             {showUtilityMenu && (
@@ -991,7 +983,6 @@ export default function MatriksRekomendasiTu() {
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    <Icon icon="solar:upload-track-2-bold" width={15} className="text-emerald-600" />
                     <span>Unggah File Excel (.xlsx)</span>
                   </button>
                   <button
@@ -1003,7 +994,6 @@ export default function MatriksRekomendasiTu() {
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
-                    <Icon icon="solar:double-alt-arrow-down-bold" width={15} className="text-[#005baa]" />
                     <span>Sinkronkan Semua Triwulan (TW I–IV)</span>
                   </button>
                   <div className="my-1 border-t border-slate-100" />
@@ -1015,7 +1005,6 @@ export default function MatriksRekomendasiTu() {
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    <Icon icon="solar:calendar-bold" width={15} className="text-slate-500" />
                     <span>Kelola Daftar Tahun</span>
                   </button>
                 </div>
@@ -1173,12 +1162,7 @@ export default function MatriksRekomendasiTu() {
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-              <Icon
-                icon="solar:clipboard-list-linear"
-                className="mx-auto text-slate-400"
-                width={48}
-              />
-              <h3 className="mt-3 text-sm font-bold text-slate-800">
+              <h3 className="text-sm font-bold text-slate-800">
                 Belum ada data Matriks Rekomendasi untuk {selectedQuarter}
               </h3>
               <p className="mt-1 text-xs text-slate-500">
@@ -1216,7 +1200,6 @@ export default function MatriksRekomendasiTu() {
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                  <Icon icon="solar:database-bold" width={13} className="text-[#005baa]" />
                   <span>
                     Sumber: Tab A. Capaian RAPK Mataram &bull; Periode Akhir Triwulan: <strong className="text-slate-700">{currentQuarterConfig?.month} {selectedYear}</strong>
                   </span>
@@ -1579,7 +1562,6 @@ export default function MatriksRekomendasiTu() {
                 <div className="rounded-xl border border-amber-300 bg-amber-50/60 p-4 space-y-3.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <Icon icon="solar:shield-warning-bold" className="text-amber-600" width={18} />
                       Pengelolaan Risiko (Tabel tu_risks & IKSK) & Timeline
                     </span>
                     <button
@@ -1587,7 +1569,6 @@ export default function MatriksRekomendasiTu() {
                       onClick={() => setIsRiskModalOpen(true)}
                       className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 shadow-2xs"
                     >
-                      <Icon icon="solar:add-circle-bold" width={14} />
                       + Tambah ke Master tu_risk
                     </button>
                   </div>
@@ -1653,7 +1634,6 @@ export default function MatriksRekomendasiTu() {
                   {formData.is_risiko !== "Y" ? (
                     <div className="rounded-lg border border-slate-200 bg-slate-100/80 p-3 text-slate-600">
                       <div className="flex items-center gap-1.5 font-semibold text-slate-700">
-                        <Icon icon="solar:info-circle-bold" className="text-slate-500" width={16} />
                         Status: Bukan Risiko / Tidak Dikelola Sebagai Risiko
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
@@ -1945,7 +1925,6 @@ export default function MatriksRekomendasiTu() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <Icon icon="solar:shield-warning-bold" className="text-amber-500" width={18} />
                 Tambah Master Risiko Baru (Tabel tu_risks)
               </h3>
               <button
