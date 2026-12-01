@@ -84,7 +84,7 @@ interface SimetrisNkoDashboardProps {
 }
 
 export default function SimetrisNkoDashboard({
-  initialYear = 2026,
+  initialYear = new Date().getFullYear(),
   initialMonth = "September",
   selectedMonth: propSelectedMonth,
   onMonthChange,

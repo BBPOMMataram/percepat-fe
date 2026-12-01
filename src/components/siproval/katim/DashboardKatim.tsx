@@ -145,7 +145,7 @@ export default function DashboardKatim() {
                 Ketua Tim Kerja (Katim)
               </span>
               <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm">
-                Data Riil Rekapitulasi RHPK &amp; TU 2026
+                Data Riil Rekapitulasi RHPK &amp; TU {currentYear}
               </span>
             </div>
 
@@ -252,7 +252,7 @@ export default function DashboardKatim() {
                     Indikator & Sasaran Kegiatan
                   </th>
                   <th className="px-3 py-3 text-center whitespace-nowrap">
-                    Target 2026
+                    Target {currentYear}
                   </th>
                   <th className="px-3 py-3 text-center whitespace-nowrap">
                     Target {selectedMonthTitle}

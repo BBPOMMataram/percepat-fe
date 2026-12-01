@@ -37,7 +37,7 @@ type TabsResponse = {
 export default function BudgetMappingTabs() {
   const { user } = useSelector((state: RootState) => state.auth);
   const searchParams = useSearchParams();
-  const year = searchParams.get("year") || "2026";
+  const year = searchParams.get("year") || String(new Date().getFullYear());
 
   const [spreadsheetName, setSpreadsheetName] = useState("Spreadsheet Budget Mapping");
   const [tabs, setTabs] = useState<SpreadsheetTab[]>([]);
@@ -245,10 +245,10 @@ export default function BudgetMappingTabs() {
   }, [tabs, searchQuery]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Navigation & breadcrumb header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2 text-xs text-slate-500">
           <Link
             href="/siproval/budget-mapping"
             className="transition hover:text-[#005baa]"
@@ -269,74 +269,62 @@ export default function BudgetMappingTabs() {
               setAddWarning("");
               setShowAddMonthModal(true);
             }}
-            className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#004b8d]"
+            className="inline-flex w-fit items-center rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004b8d] active:scale-95"
           >
-            <Icon icon="solar:add-circle-bold" width={16} />
             + Tambah Bulan Baru
           </button>
 
           <Link
             href={latestExportInfo.href}
-            className="inline-flex w-fit items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#005baa] shadow-sm transition hover:bg-blue-100"
+            className="inline-flex w-fit items-center rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#005baa] shadow-xs transition hover:bg-blue-100"
           >
-            <Icon icon="solar:printer-bold" width={16} />
             {latestExportInfo.label}
           </Link>
 
           <Link
             href={`/siproval/tu/rekapitulasi-anggaran?year=${year}`}
-            className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            className="inline-flex w-fit items-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
           >
-            <Icon icon="solar:chart-square-bold" width={16} className="text-[#005baa]" />
             Rekapitulasi Anggaran
-          </Link>
-
-          <Link
-            href="/siproval/budget-mapping"
-            className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
-          >
-            <Icon icon="solar:arrow-left-linear" width={16} />
-            Kembali ke Daftar Tahun
           </Link>
         </div>
       </div>
 
       {/* Spreadsheet info banner */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Sumber Spreadsheet
             </p>
-            <h2 className="mt-1 text-xl font-bold text-slate-900">
+            <h2 className="mt-0.5 truncate text-base font-bold text-slate-900 sm:text-lg" title={spreadsheetName}>
               {spreadsheetName}
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500">
               Pilih tab berikut untuk melihat atau memperbarui data rincian alokasi kegiatan
               anggaran.
             </p>
           </div>
 
-          <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#005baa]">
-            <Icon icon="solar:layers-bold" width={16} />
+          <div className="inline-flex w-fit shrink-0 items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#005baa]">
             {tabs.length} Tab Tersedia
           </div>
         </div>
 
         {/* Search Input */}
-        <div className="mt-5">
+        <div className="mt-3">
           <div className="relative">
             <Icon
               icon="solar:magnifer-linear"
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-              width={18}
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              width={16}
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama tab (contoh: JANUARI, ANGGARAN)..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-4 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
@@ -351,9 +339,9 @@ export default function BudgetMappingTabs() {
       )}
 
       {/* Tab List */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-6 py-4">
-          <h3 className="text-base font-bold text-slate-900">Daftar Tab Anggaran</h3>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="border-b border-slate-200 px-4 py-3">
+          <h3 className="text-sm font-bold text-slate-900">Daftar Tab Anggaran</h3>
           <p className="mt-0.5 text-xs text-slate-500">
             Klik pada salah satu tab untuk membuka tabel editor atau kelola alokasi bulanan.
           </p>
@@ -362,8 +350,8 @@ export default function BudgetMappingTabs() {
         {loading ? (
           <div className="divide-y divide-slate-100">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex items-center gap-4 px-6 py-4">
-                <div className="h-10 w-10 animate-pulse rounded-xl bg-slate-100" />
+              <div key={i} className="flex items-center gap-3 px-4 py-3">
+                <div className="h-8 w-8 animate-pulse rounded-lg bg-slate-100" />
                 <div className="flex-1 space-y-2">
                   <div className="h-4 w-40 animate-pulse rounded bg-slate-100" />
                   <div className="h-3 w-24 animate-pulse rounded bg-slate-100" />
@@ -376,11 +364,8 @@ export default function BudgetMappingTabs() {
             {error}
           </div>
         ) : filteredTabs.length === 0 ? (
-          <div className="px-6 py-14 text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-              <Icon icon="solar:folder-open-linear" width={24} />
-            </div>
-            <h4 className="mt-3 text-sm font-bold text-slate-800">
+          <div className="px-4 py-10 text-center">
+            <h4 className="text-sm font-bold text-slate-800">
               Tab tidak ditemukan
             </h4>
             <p className="mt-1 text-xs text-slate-500">
@@ -392,15 +377,15 @@ export default function BudgetMappingTabs() {
             {filteredTabs.map((tab, index) => (
               <div
                 key={tab.id}
-                className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-6 py-4.5 transition hover:bg-slate-50/80"
+                className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 py-3 transition hover:bg-slate-50/80"
               >
                 <Link
                   href={`/siproval/budget-mapping/year/tab?year=${encodeURIComponent(
                     year,
                   )}&tab=${encodeURIComponent(String(tab.id))}`}
-                  className="flex min-w-0 flex-1 items-center gap-4"
+                  className="flex min-w-0 flex-1 items-center gap-3"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-sm font-bold text-[#005baa] transition group-hover:bg-[#005baa] group-hover:text-white">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-xs font-bold text-[#005baa] transition group-hover:bg-[#005baa] group-hover:text-white">
                     {index + 1}
                   </div>
 
@@ -408,7 +393,7 @@ export default function BudgetMappingTabs() {
                     <h4 className="truncate text-sm font-bold text-slate-900 group-hover:text-[#005baa]">
                       {tab.title}
                     </h4>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500">
                       <span>Tab ID: {tab.id}</span>
                       {tab.google_sheet_id !== undefined && (
                         <>
@@ -436,28 +421,25 @@ export default function BudgetMappingTabs() {
                   </div>
                 </Link>
 
-                <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+                <div className="flex shrink-0 items-center gap-1 self-end text-xs sm:self-auto">
                   <Link
                     href={`/siproval/budget-mapping/year/tab?year=${encodeURIComponent(
                       year,
                     )}&tab=${encodeURIComponent(String(tab.id))}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-semibold text-[#005baa] transition hover:bg-[#005baa] hover:text-white shadow-2xs"
+                    className="rounded-md px-1.5 py-0.5 font-semibold text-[#005baa] transition hover:bg-blue-50"
                   >
-                    <Icon icon="solar:pen-new-square-linear" width={15} />
-                    <span>Input Alokasi</span>
+                    Input Alokasi &rarr;
                   </Link>
-
                   <button
                     type="button"
                     onClick={() => {
                       setTabToDelete(tab);
                       setDeleteError("");
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-600 hover:text-white hover:border-rose-600 shadow-2xs"
+                    className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                     title={`Hapus tab bulan ${tab.title}`}
                   >
-                    <Icon icon="solar:trash-bin-trash-bold" width={15} />
-                    <span>Hapus</span>
+                    Hapus
                   </button>
                 </div>
               </div>
@@ -471,10 +453,7 @@ export default function BudgetMappingTabs() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl transition-all">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-[#005baa]">
-                  <Icon icon="solar:calendar-bold" width={22} />
-                </div>
+              <div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
                     Tambah Bulan Baru
@@ -603,10 +582,7 @@ export default function BudgetMappingTabs() {
                       Menduplikasi Tab...
                     </>
                   ) : (
-                    <>
-                      <Icon icon="solar:check-circle-bold" width={16} />
-                      Simpan & Buat Tab Bulan
-                    </>
+                    "Simpan & Buat Tab Bulan"
                   )}
                 </button>
               </div>
@@ -619,10 +595,7 @@ export default function BudgetMappingTabs() {
       {tabToDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl transition-all">
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-                <Icon icon="solar:trash-bin-trash-bold" width={26} />
-              </div>
+            <div>
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   Hapus Tab Bulan
@@ -682,10 +655,7 @@ export default function BudgetMappingTabs() {
                     <span>Menghapus...</span>
                   </>
                 ) : (
-                  <>
-                    <Icon icon="solar:trash-bin-trash-bold" width={16} />
-                    <span>Ya, Hapus Bulan</span>
-                  </>
+                  <span>Ya, Hapus Bulan</span>
                 )}
               </button>
             </div>

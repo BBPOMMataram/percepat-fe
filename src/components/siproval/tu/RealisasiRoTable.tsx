@@ -189,9 +189,10 @@ export default function RealisasiRoTable() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const yearParam = searchParams.get("year");
+  const thisYear = new Date().getFullYear();
 
   const [activeYear, setActiveYear] = useState<number>(
-    yearParam ? Number(yearParam) : 2026
+    yearParam ? Number(yearParam) : thisYear
   );
   const [showYearList, setShowYearList] = useState<boolean>(!yearParam);
 
@@ -201,7 +202,7 @@ export default function RealisasiRoTable() {
 
   // Modal Buat Tahun Baru
   const [showCreateYearModal, setShowCreateYearModal] = useState(false);
-  const [newYearInput, setNewYearInput] = useState<number>(2027);
+  const [newYearInput, setNewYearInput] = useState<number>(thisYear + 1);
   const [newYearName, setNewYearName] = useState("");
   const [creatingYear, setCreatingYear] = useState(false);
 
@@ -231,7 +232,7 @@ export default function RealisasiRoTable() {
   // Modal Upload File Excel
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [uploadYear, setUploadYear] = useState<number>(2026);
+  const [uploadYear, setUploadYear] = useState<number>(thisYear);
   const [uploadDocName, setUploadDocName] = useState("");
   const [uploadingFile, setUploadingFile] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -348,9 +349,11 @@ export default function RealisasiRoTable() {
       const res = await api.post(`${baseUrl}/api/tu/realisasi-ro/sync-iksk21`, {
         year: activeYear,
       });
+      const syncedCount = Number(res.data?.data?.synced_ro_count);
       setSuccessMsg(
-        res.data?.message ||
-          "Seluruh 9 indikator Realisasi RO (IMPORTRANGE) berhasil disinkronkan langsung dari database RHPK lokal."
+        Number.isFinite(syncedCount)
+          ? `${syncedCount} RO berhasil disinkronkan dari database RHPK lokal (tahun ${activeYear}).`
+          : res.data?.message || "Realisasi RO berhasil disinkronkan dari database RHPK lokal."
       );
       await fetchData(selectedMonth);
     } catch (err: any) {
@@ -779,7 +782,6 @@ export default function RealisasiRoTable() {
                 className="inline-flex items-center gap-1 rounded bg-emerald-100 text-[#00a651] px-1.5 py-0.5 text-[9px] font-black tracking-tight cursor-help whitespace-nowrap"
                 title={badgeTooltip}
               >
-                <Icon icon="solar:bolt-bold" width={10} />
                 {badgeLabel}
               </span>
             )}
@@ -973,7 +975,7 @@ export default function RealisasiRoTable() {
 
   if (showYearList) {
     return (
-      <div className="space-y-8">
+      <div className="space-y-4 sm:space-y-5">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <Link href="/siproval/tu" className="hover:text-[#005baa]">
@@ -1003,81 +1005,71 @@ export default function RealisasiRoTable() {
         )}
 
         {/* Overview Cards (Sama persis seperti Budget Mapping) */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Total Tahun
                 </p>
-                <p className="mt-2 text-3xl font-bold text-slate-900">
+                <p className="mt-1 text-xl font-bold text-slate-900">
                   {roYears.length}
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#005baa]">
-                <Icon icon="solar:calendar-bold" width={22} />
-              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Realisasi RO
                 </p>
-                <p className="mt-2 text-base font-bold text-slate-900">Per Tahun</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-sm font-bold text-slate-900">Per Tahun</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">
                   Data capaian output dan target tahunan
                 </p>
               </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                <Icon icon="solar:chart-square-bold" width={22} />
-              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Sumber Data
                 </p>
-                <p className="mt-2 text-base font-bold text-slate-900">Database Lokal</p>
-                <p className="mt-1 text-xs text-slate-500 truncate max-w-44">
+                <p className="mt-1 text-sm font-bold text-slate-900">Database Lokal</p>
+                <p className="mt-0.5 text-[11px] text-slate-500 truncate max-w-44">
                   Tersinkron Otomatis RHPK
                 </p>
-              </div>
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-                <Icon icon="solar:database-bold" width={22} />
               </div>
             </div>
           </div>
         </div>
 
         {/* Header section with Action Buttons */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">
+            <h2 className="text-base font-bold text-slate-900 sm:text-lg">
               Daftar Tahun Realisasi RO
             </h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500">
               Pilih tahun yang ingin kamu kelola untuk melihat rincian capaian output dan target bulanan.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => {
-                const nextYear = roYears.length > 0 ? Math.max(...roYears.map((y) => y.year)) + 1 : 2027;
+                const nextYear = roYears.length > 0 ? Math.max(...roYears.map((y) => y.year)) + 1 : thisYear;
                 setNewYearInput(nextYear);
                 setNewYearName(`Realisasi RO ${nextYear}`);
                 setShowCreateYearModal(true);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#005baa] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#004b8d]"
+              className="inline-flex items-center rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004b8d] active:scale-95"
             >
-              <Icon icon="solar:calendar-add-bold" width={18} />
               <span>Buat Tahun Baru</span>
             </button>
 
@@ -1088,16 +1080,15 @@ export default function RealisasiRoTable() {
                 setUploadYear(activeYear);
                 setUploadFile(null);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-95"
             >
-              <Icon icon="solar:cloud-upload-bold" width={18} className="text-[#005baa]" />
               <span>Tambah File Excel RO</span>
             </button>
           </div>
         </div>
 
         {/* Grid of Year Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {roYears.map((item) => (
             <div
               key={item.year}
@@ -1107,89 +1098,44 @@ export default function RealisasiRoTable() {
                 fetchData(selectedMonth, item.year);
                 router.push(`/siproval/tu/realisasi-ro?year=${item.year}`);
               }}
-              className="group block cursor-pointer rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
+              className="group block cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition duration-200 hover:border-blue-200 hover:shadow-md"
             >
-              <div className="flex items-center justify-between">
-                <span className="rounded-xl bg-blue-50 px-3 py-1 text-sm font-bold text-[#005baa]">
-                  {item.year}
+              <div className="flex items-center justify-between gap-2">
+                <span className="rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-bold text-[#005baa]">
+                  TA {item.year}
                 </span>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold uppercase text-slate-400">
-                    Tahun Anggaran
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setYearToDelete(item.year);
-                      setShowDeleteModal(true);
-                    }}
-                    disabled={deletingYear === item.year}
-                    title={`Hapus Tahun Anggaran ${item.year}`}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-transparent text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
-                  >
-                    <Icon
-                      icon={deletingYear === item.year ? "solar:refresh-circle-linear" : "solar:trash-bin-trash-bold"}
-                      width={15}
-                      className={deletingYear === item.year ? "animate-spin text-rose-600" : ""}
-                    />
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-[#005baa]">
-                    Realisasi RO {item.year}
-                  </h3>
-                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-                    <Icon icon="solar:lock-bold" width={11} />
+                {item.is_locked && (
+                  <span className="shrink-0 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
                     File Fix
                   </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-500 truncate">
-                  {item.spreadsheet_name || "Pemantauan Rincian Output & Target"}
-                </p>
-                <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                  <Icon icon="solar:calendar-date-bold" width={14} className="text-[#005baa]" />
-                  <span>Diunggah: {item.uploaded_at_formatted || "-"}</span>
-                </div>
+                )}
               </div>
 
-              <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 text-xs font-semibold text-[#005baa]">
-                <span>Buka Rincian RO &rarr;</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setYearToDelete(item.year);
-                      setShowDeleteModal(true);
-                    }}
-                    disabled={deletingYear === item.year}
-                    title={`Hapus Tahun Anggaran ${item.year}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 transition shadow-2xs disabled:opacity-50"
-                  >
-                    <Icon icon="solar:trash-bin-trash-bold" width={13} />
-                    <span>Hapus</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setUploadYear(item.year);
-                      setUploadDocName(`Realisasi RO ${item.year}`);
-                      setUploadFile(null);
-                      setShowUploadModal(true);
-                    }}
-                    title={`Unggah / Perbarui file Excel Realisasi RO ${item.year}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 transition shadow-2xs"
-                  >
-                    <Icon icon="solar:upload-track-2-bold" width={13} className="text-[#00a651]" />
-                    <span>Perbarui Excel</span>
-                  </button>
-                  <Icon icon="solar:arrow-right-linear" width={16} className="transition group-hover:translate-x-1" />
-                </div>
+              <h3 className="mt-2.5 truncate text-sm font-bold text-slate-900 group-hover:text-[#005baa]">
+                Realisasi RO {item.year}
+              </h3>
+              <p className="mt-0.5 truncate text-[11px] text-slate-500" title={item.spreadsheet_name || undefined}>
+                {item.spreadsheet_name || "Pemantauan Rincian Output & Target"}
+              </p>
+              <p className="mt-1.5 text-[11px] text-slate-500">
+                Diunggah: {item.uploaded_at_formatted || "-"}
+              </p>
+
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
+                <span className="font-semibold text-[#005baa]">Buka Rincian &rarr;</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setYearToDelete(item.year);
+                    setShowDeleteModal(true);
+                  }}
+                  disabled={deletingYear === item.year}
+                  title={`Hapus Tahun Anggaran ${item.year}`}
+                  className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                >
+                  {deletingYear === item.year ? "Menghapus..." : "Hapus"}
+                </button>
               </div>
             </div>
           ))}
@@ -1270,10 +1216,7 @@ export default function RealisasiRoTable() {
         {showDeleteModal && yearToDelete && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
             <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
-              <div className="flex items-center gap-3 text-rose-600 mb-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-100 text-rose-600 shrink-0">
-                  <Icon icon="solar:trash-bin-trash-bold" width={22} />
-                </div>
+              <div className="mb-4">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">
                     Hapus Tahun Realisasi RO
@@ -1317,10 +1260,7 @@ export default function RealisasiRoTable() {
                       <span>Menghapus...</span>
                     </>
                   ) : (
-                    <>
-                      <Icon icon="solar:trash-bin-trash-bold" width={15} />
-                      <span>Ya, Hapus Tahun {yearToDelete}</span>
-                    </>
+                    <span>Ya, Hapus Tahun {yearToDelete}</span>
                   )}
                 </button>
               </div>
@@ -1334,7 +1274,7 @@ export default function RealisasiRoTable() {
   return (
     <div className="space-y-4 pb-16">
       {/* Unified Header, Actions & Summary Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3.5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <nav
@@ -1371,7 +1311,7 @@ export default function RealisasiRoTable() {
             </nav>
 
             <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
-              <h1 className="text-lg font-bold text-slate-900 sm:text-xl">
+              <h1 className="text-base font-bold text-slate-900 sm:text-lg">
                 Realisasi Rincian Output (RO)
               </h1>
               <select
@@ -1393,15 +1333,13 @@ export default function RealisasiRoTable() {
             </div>
 
             <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <Icon icon="solar:document-text-bold" width={14} className="text-[#005baa]" />
+              <span>
                 <strong className="font-medium text-slate-700">
-                  {fileInfo?.original_filename || `Realisasi_RO_${activeYear}_Final.xlsx`}
+                  {fileInfo?.original_filename || "Belum ada file Excel"}
                 </strong>
               </span>
               <span className="text-slate-300">&bull;</span>
-              <span className="inline-flex items-center gap-1">
-                <Icon icon="solar:calendar-date-bold" width={13} className="text-slate-400" />
+              <span>
                 Diunggah: <strong className="font-medium text-slate-700">{fileInfo?.uploaded_at_formatted || "-"}</strong>
               </span>
             </div>
@@ -1416,12 +1354,10 @@ export default function RealisasiRoTable() {
                 onClick={handleSave}
                 disabled={saving}
                 title="Simpan perubahan tabel ke database"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a651] px-4 py-2 text-xs font-semibold text-white hover:bg-[#008f45] transition shadow-2xs"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#00a651] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#008f45] transition shadow-2xs"
               >
-                {saving ? (
+                {saving && (
                   <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-r-transparent" />
-                ) : (
-                  <Icon icon="solar:diskette-bold" width={15} />
                 )}
                 <span>Simpan Perubahan ({pendingCount})</span>
               </button>
@@ -1429,28 +1365,29 @@ export default function RealisasiRoTable() {
 
             {/* Primary Navigation: Eksport Laporan Berita Acara */}
             <Link
-              href={`/siproval/tu/laporan-evaluasi?year=${activeYear}&month=${encodeURIComponent(selectedMonth || "SEPTEMBER")}`}
+              href={`/siproval/tu/laporan-evaluasi?year=${activeYear}&month=${encodeURIComponent(selectedMonth)}`}
               title="Ekspor Laporan Berita Acara Evaluasi Internal"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-semibold text-white hover:bg-[#004b8d] transition shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#004b8d] transition shadow-2xs"
             >
-              <Icon icon="solar:printer-minimalistic-bold" width={15} />
               <span>Ekspor Laporan</span>
             </Link>
 
-            {/* Secondary Action: Sinkron Otomatis 9 RO dari Database RHPK Lokal */}
+            {/* Secondary Action: Sinkron Otomatis RO dari Database RHPK Lokal */}
             <button
               type="button"
               onClick={handleSyncIksk21}
               disabled={isSyncingIksk21 || loading}
-              title="Sinkronkan seluruh 9 baris Realisasi RO langsung dari tabel RHPK di database lokal"
+              title="Sinkronkan baris Realisasi RO yang terhubung ke tabel RHPK di database lokal"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs disabled:opacity-60"
             >
-              <Icon
-                icon={isSyncingIksk21 ? "solar:refresh-circle-linear" : "solar:bolt-bold"}
-                width={15}
-                className={isSyncingIksk21 ? "animate-spin text-[#005baa]" : "text-[#005baa]"}
-              />
-              <span>{isSyncingIksk21 ? "Menyinkronkan..." : "Sinkron 9 RO (RHPK)"}</span>
+              {isSyncingIksk21 && (
+                <Icon
+                  icon="solar:refresh-circle-linear"
+                  width={15}
+                  className="animate-spin text-[#005baa]"
+                />
+              )}
+              <span>{isSyncingIksk21 ? "Menyinkronkan..." : "Sinkron RO (RHPK)"}</span>
             </button>
 
             {/* Utility Action: Unggah File Excel RO */}
@@ -1463,11 +1400,6 @@ export default function RealisasiRoTable() {
               title="Unggah file Excel Realisasi RO (.xlsx / .xls)"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
             >
-              <Icon
-                icon="solar:upload-track-2-bold"
-                width={15}
-                className="text-emerald-600"
-              />
               <span>Unggah Excel</span>
             </button>
 
@@ -1495,12 +1427,9 @@ export default function RealisasiRoTable() {
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Total Indikator RO
               </p>
-              <p className="mt-0.5 text-lg font-bold text-slate-900 leading-tight">
+              <p className="mt-0.5 text-base font-bold text-slate-900 leading-tight">
                 {totalRO} <span className="text-xs font-normal text-slate-500">Output</span>
               </p>
-            </div>
-            <div className="rounded-lg bg-blue-50 p-2 text-[#005baa]">
-              <Icon icon="solar:folder-with-files-bold" width={18} />
             </div>
           </div>
 
@@ -1509,12 +1438,9 @@ export default function RealisasiRoTable() {
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Tercapai ({selectedMonth})
               </p>
-              <p className="mt-0.5 text-lg font-bold text-emerald-700 leading-tight">
+              <p className="mt-0.5 text-base font-bold text-emerald-700 leading-tight">
                 {tercapaiCount} <span className="text-xs font-normal text-slate-500">RO</span>
               </p>
-            </div>
-            <div className="rounded-lg bg-emerald-50 p-2 text-emerald-600">
-              <Icon icon="solar:check-circle-bold" width={18} />
             </div>
           </div>
 
@@ -1523,12 +1449,9 @@ export default function RealisasiRoTable() {
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Belum Tercapai ({selectedMonth})
               </p>
-              <p className="mt-0.5 text-lg font-bold text-amber-600 leading-tight">
+              <p className="mt-0.5 text-base font-bold text-amber-600 leading-tight">
                 {belumTercapaiCount} <span className="text-xs font-normal text-slate-500">RO</span>
               </p>
-            </div>
-            <div className="rounded-lg bg-amber-50 p-2 text-amber-600">
-              <Icon icon="solar:clock-circle-bold" width={18} />
             </div>
           </div>
 
@@ -1537,12 +1460,9 @@ export default function RealisasiRoTable() {
               <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Rata-rata Capaian ({selectedMonth})
               </p>
-              <p className="mt-0.5 text-lg font-bold text-[#005baa] leading-tight">
+              <p className="mt-0.5 text-base font-bold text-[#005baa] leading-tight">
                 {computedSummary.avgCapaian}%
               </p>
-            </div>
-            <div className="rounded-lg bg-blue-50 p-2 text-[#005baa]">
-              <Icon icon="solar:chart-square-bold" width={18} />
             </div>
           </div>
         </div>
@@ -1600,68 +1520,50 @@ export default function RealisasiRoTable() {
         </div>
       )}
 
-      {/* CARD UTAMA: Pilihan Bulan Tepat di Atas Tabel & Filter Bar */}
+      {/* CARD UTAMA: Toolbar (Bulan, Pencarian, Filter) & Tabel */}
       <div className="rounded-2xl border border-slate-200/90 bg-white shadow-sm overflow-hidden">
-        {/* PILIHAN BULAN (TEPAT DI ATAS TABEL) */}
-        <div className="border-b border-slate-200 bg-slate-50/70 p-3 sm:px-4">
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
-              <Icon
-                icon="solar:calendar-bold"
-                className="text-[#005baa]"
-                width={18}
-              />
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Pilih Bulan:
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {MONTHS.map((m) => {
-                const isActive = selectedMonth === m;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setSelectedMonth(m)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                      isActive
-                        ? "bg-[#005baa] text-white shadow-xs scale-102 ring-2 ring-blue-500/30"
-                        : "bg-white text-slate-600 hover:bg-blue-50 hover:text-[#005baa] border border-slate-200"
-                    }`}
-                  >
-                    {m}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Toolbar Pencarian & Filter Status */}
+        {/* Toolbar: Pilih Bulan (dropdown), Pencarian & Filter Status */}
         <div className="flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-sm">
-            <Icon
-              icon="solar:magnifer-linear"
-              width={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari kode RO, nama rincian output..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#005baa]"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2 shrink-0">
+              <span className="text-xs font-semibold text-slate-500">Bulan</span>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                aria-label="Pilih bulan"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-[#005baa] focus:border-[#005baa] focus:outline-none"
               >
-                <Icon icon="solar:close-circle-bold" width={14} />
-              </button>
-            )}
+                {MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {m.charAt(0) + m.slice(1).toLowerCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="relative min-w-[200px] flex-1 max-w-sm">
+              <Icon
+                icon="solar:magnifer-linear"
+                width={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari kode RO, nama rincian output..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-3 py-1.5 text-xs text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#005baa]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <Icon icon="solar:close-circle-bold" width={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1676,8 +1578,7 @@ export default function RealisasiRoTable() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Icon icon="solar:calendar-bold" width={13} />
-                <span>Bulan: {selectedMonth}</span>
+                <span>Per Bulan</span>
               </button>
               <button
                 type="button"
@@ -1688,7 +1589,6 @@ export default function RealisasiRoTable() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Icon icon="solar:layers-bold" width={13} />
                 <span>Format Asli Excel (12 Bulan)</span>
               </button>
             </div>
@@ -1772,12 +1672,7 @@ export default function RealisasiRoTable() {
           </div>
         ) : filteredRows.length === 0 ? (
           <div className="p-16 text-center">
-            <Icon
-              icon="solar:document-medicine-bold"
-              className="mx-auto text-slate-300"
-              width={32}
-            />
-            <h3 className="mt-2 text-xs font-bold text-slate-700">
+            <h3 className="text-xs font-bold text-slate-700">
               Tidak ada data indikator RO
             </h3>
             <p className="text-[11px] text-slate-400">
@@ -1894,7 +1789,7 @@ export default function RealisasiRoTable() {
                     rowSpan={2}
                     className="sticky top-0 z-30 bg-[#f1f5f9] px-2 py-3 text-center border-r border-slate-300 w-[110px] min-w-[110px] align-middle font-extrabold text-slate-800"
                   >
-                    Target 2026
+                    Target {activeYear}
                   </th>
 
                   {/* 5. TARGET 2026 REVISI */}
@@ -2244,9 +2139,6 @@ export default function RealisasiRoTable() {
         <div className="fixed bottom-6 inset-x-0 z-50 flex justify-center px-4 pointer-events-none animate-in fade-in slide-in-from-bottom-4 duration-200">
           <div className="pointer-events-auto flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-slate-900/95 text-white px-5 py-3.5 shadow-2xl backdrop-blur-md border border-slate-700 max-w-xl w-full">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/20 text-amber-400 shrink-0">
-                <Icon icon="solar:pen-new-square-bold" width={20} />
-              </div>
               <div>
                 <p className="text-xs font-bold text-white">
                   {pendingCount} Perubahan Sel Belum Disimpan
@@ -2277,10 +2169,7 @@ export default function RealisasiRoTable() {
                     <span>Menyimpan...</span>
                   </>
                 ) : (
-                  <>
-                    <Icon icon="solar:diskette-bold" width={16} />
-                    <span>Simpan Perubahan</span>
-                  </>
+                  <span>Simpan Perubahan</span>
                 )}
               </button>
             </div>

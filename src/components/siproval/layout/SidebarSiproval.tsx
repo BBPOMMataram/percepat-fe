@@ -306,6 +306,11 @@ type Props = {
   actor?: Actor;
 };
 
+/** Menu lebih banyak dari ini (mis. aktor TU) ditampilkan lebih rapat agar muat satu layar laptop (zoom 100%) tanpa scroll. */
+const COMPACT_MENU_THRESHOLD = 6;
+// Layar pendek (mis. laptop dengan skala tampilan Windows 125–150%, tinggi area halaman <= 760px):
+// kelas Tailwind `[@media(max-height:760px)]:` di bawah merapatkan sidebar lagi untuk semua aktor.
+
 export default function SidebarSiproval({ actor }: Props) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -382,6 +387,7 @@ export default function SidebarSiproval({ actor }: Props) {
   }
 
   const actorMenus = menus[resolvedActor] ?? [];
+  const isCompactMenu = actorMenus.length > COMPACT_MENU_THRESHOLD;
 
   const isMenuActive = (activePath: string) => {
     if (activePath === "/siproval/rhpk/entry-data" || activePath === "/siproval/kabalai/rhpk") {
@@ -436,28 +442,32 @@ export default function SidebarSiproval({ actor }: Props) {
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        <div className="mb-6 flex items-center gap-3">
+        <div
+          className={`${isCompactMenu ? "mb-4" : "mb-6"} [@media(max-height:760px)]:mb-3 flex items-center gap-3`}
+        >
           <Image
             src="/assets/images/bpom_without_label.webp"
             width={40}
             height={40}
             alt="Logo BBPOM"
-            className="h-10 w-10 object-contain"
+            className="h-10 w-10 [@media(max-height:760px)]:h-8 [@media(max-height:760px)]:w-8 object-contain"
           />
 
           <div className="leading-tight">
-            <p className="text-lg font-bold">SI MANDALIKA</p>
+            <p className="text-lg [@media(max-height:760px)]:text-base font-bold">SI MANDALIKA</p>
             <p className="text-xs uppercase tracking-widest text-white/60">
               SIPROVAL
             </p>
           </div>
         </div>
 
-        <div className="mb-5 rounded-xl border border-white/10 bg-white/5 px-4 py-3">
+        <div
+          className={`${isCompactMenu ? "mb-4 py-2.5" : "mb-5 py-3"} [@media(max-height:760px)]:mb-3 [@media(max-height:760px)]:py-2 rounded-xl border border-white/10 bg-white/5 px-4`}
+        >
           <p className="text-[10px] font-semibold uppercase tracking-widest text-white/50">
             Aktor
           </p>
-          <p className="mt-1 text-sm font-semibold">
+          <p className="mt-1 [@media(max-height:760px)]:mt-0.5 text-sm [@media(max-height:760px)]:text-[13px] font-semibold">
             {resolvedActor === "kabalai"
               ? "Kepala Balai"
               : resolvedActor === "katim"
@@ -468,13 +478,15 @@ export default function SidebarSiproval({ actor }: Props) {
           </p>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-5 pr-1">
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-5 pr-1">
           <div>
-            <p className="mb-2.5 px-2 text-[10px] font-semibold uppercase tracking-widest text-white/40">
+            <p
+              className={`${isCompactMenu ? "mb-2" : "mb-2.5"} [@media(max-height:760px)]:mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-widest text-white/40`}
+            >
               Menu Utama
             </p>
 
-            <ul className="space-y-1.5">
+            <ul className={`${isCompactMenu ? "space-y-1" : "space-y-1.5"} [@media(max-height:760px)]:space-y-0.5`}>
               {actorMenus.length > 0 ? (
                 actorMenus.map((menu) => {
                   const active = isMenuActive(menu.active);
@@ -484,14 +496,25 @@ export default function SidebarSiproval({ actor }: Props) {
                       <Link
                         href={menu.url}
                         onClick={() => setSidebarOpen(false)}
-                        className={`flex items-center gap-3 rounded-xl px-4 py-2.5 transition-colors ${
+                        className={`flex items-center rounded-xl transition-colors ${
+                          isCompactMenu
+                            ? "gap-2.5 px-3.5 py-2 [@media(max-height:760px)]:py-1.5"
+                            : "gap-3 px-4 py-2.5 [@media(max-height:760px)]:py-2"
+                        } ${
                           active
                             ? "bg-white/15 text-white font-semibold"
                             : "text-white/75 hover:bg-white/10 hover:text-white"
                         }`}
                       >
-                        <Icon icon={menu.icon} width={22} height={22} />
-                        <span className="text-sm font-medium">{menu.name}</span>
+                        <Icon
+                          icon={menu.icon}
+                          width={isCompactMenu ? 19 : 22}
+                          height={isCompactMenu ? 19 : 22}
+                          className="shrink-0"
+                        />
+                        <span className={`${isCompactMenu ? "text-[13px]" : "text-sm"} font-medium`}>
+                          {menu.name}
+                        </span>
                       </Link>
                     </li>
                   );
@@ -506,14 +529,20 @@ export default function SidebarSiproval({ actor }: Props) {
 
         </div>
 
-        <div className="mt-auto pt-4 border-t border-white/10">
+        <div
+          className={`mt-auto border-t border-white/10 ${isCompactMenu ? "pt-3" : "pt-4"} [@media(max-height:760px)]:pt-2`}
+        >
           <Link
             href="/siproval"
             onClick={() => setSidebarOpen(false)}
-            className="flex items-center gap-3 rounded-xl px-4 py-2.5 text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+            className={`flex items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors ${
+              isCompactMenu
+                ? "gap-2.5 px-3.5 py-2 [@media(max-height:760px)]:py-1.5"
+                : "gap-3 px-4 py-2.5 [@media(max-height:760px)]:py-2"
+            }`}
           >
-            <Icon icon="solar:arrow-left-bold" width={20} height={20} />
-            <span className="text-sm font-medium">Portal SIPROVAL</span>
+            <Icon icon="solar:arrow-left-bold" width={isCompactMenu ? 18 : 20} height={isCompactMenu ? 18 : 20} />
+            <span className={`${isCompactMenu ? "text-[13px]" : "text-sm"} font-medium`}>Portal SIPROVAL</span>
           </Link>
         </div>
       </nav>

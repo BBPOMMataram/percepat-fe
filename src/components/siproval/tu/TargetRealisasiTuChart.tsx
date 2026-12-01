@@ -2,14 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from "recharts";
-import {
-  TrendingUp,
-  Layers,
-  DollarSign,
-  Calendar,
-  RefreshCw,
-  Info,
-} from "lucide-react";
+import { RefreshCw } from "lucide-react";
 
 import {
   Card,
@@ -53,23 +46,66 @@ type LiveDataState = {
   is_live_data: boolean;
   source: string;
   last_synced_at: string;
+  total_ro: number;
   quarterly_volume: ChartItem[];
   quarterly_budget: ChartItem[];
   monthly_volume: ChartItem[];
   monthly_budget: ChartItem[];
 };
 
+const EMPTY_LIVE_DATA: LiveDataState = {
+  is_live_data: false,
+  source: "",
+  last_synced_at: "",
+  total_ro: 0,
+  quarterly_volume: [],
+  quarterly_budget: [],
+  monthly_volume: [],
+  monthly_budget: [],
+};
+
+const toChartItems = (value: unknown): ChartItem[] =>
+  Array.isArray(value) ? (value as ChartItem[]) : [];
+
+/**
+ * Ringkasan periode terakhir yang sudah berisi data.
+ * Data API bersifat kumulatif: target = target/pagu tahunan, realisasi = kumulatif s.d. periode
+ * (lihat ApiTuDashboardChartController). Karena itu nilai antar periode TIDAK boleh dijumlahkan.
+ */
+function summarizeCumulative(items: ChartItem[]) {
+  let target = 0;
+  let realisasi = 0;
+  let targetLabel = "";
+  let realisasiLabel = "";
+
+  items.forEach((item) => {
+    const t = Number(item.target) || 0;
+    const r = Number(item.realisasi) || 0;
+    if (t > 0) {
+      target = t;
+      targetLabel = item.label;
+    }
+    if (r > 0 && r >= realisasi) {
+      realisasi = r;
+      realisasiLabel = item.label;
+    }
+  });
+
+  return { target, realisasi, targetLabel, realisasiLabel, hasData: target > 0 || realisasi > 0 };
+}
+
 // Target color is vibrant BBPOM Green (#00a651) - solid
-const volumeChartConfig = {
-  target: {
-    label: "Target Volume (23 RO)",
-    color: "#00a651", // BBPOM Green
-  },
-  realisasi: {
-    label: "Realisasi Volume (23 RO)",
-    color: "#005baa", // BBPOM Royal Blue
-  },
-} satisfies ChartConfig;
+const buildVolumeChartConfig = (roSuffix: string) =>
+  ({
+    target: {
+      label: `Target Volume${roSuffix}`,
+      color: "#00a651", // BBPOM Green
+    },
+    realisasi: {
+      label: `Realisasi Volume${roSuffix}`,
+      color: "#005baa", // BBPOM Royal Blue
+    },
+  }) satisfies ChartConfig;
 
 const budgetChartConfig = {
   target: {
@@ -84,25 +120,23 @@ const budgetChartConfig = {
 
 export interface TargetRealisasiTuChartProps {
   isKabalaiView?: boolean;
+  /** Tahun anggaran yang ditampilkan; default tahun berjalan. */
+  year?: number;
 }
 
-export default function TargetRealisasiTuChart({ isKabalaiView = false }: TargetRealisasiTuChartProps) {
+export default function TargetRealisasiTuChart({
+  isKabalaiView = false,
+  year = new Date().getFullYear(),
+}: TargetRealisasiTuChartProps) {
   // Default to 'budget' (Anggaran Rp) instead of 'volume'
   const [metricMode, setMetricMode] = useState<DataMetricMode>("budget");
   const [periodMode, setPeriodMode] = useState<DataPeriodMode>("quarterly");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Live data fetched from /api/tu/dashboard-chart/2026
-  const [liveData, setLiveData] = useState<LiveDataState>({
-    is_live_data: false,
-    source: "Memuat dari Basis Data Mandiri...",
-    last_synced_at: "-",
-    quarterly_volume: [],
-    quarterly_budget: [],
-    monthly_volume: [],
-    monthly_budget: [],
-  });
+  // Data riil dari /api/tu/dashboard-chart/{year}
+  const [liveData, setLiveData] = useState<LiveDataState>(EMPTY_LIVE_DATA);
 
   const loadChartData = useCallback(async (forceRefresh = false) => {
     if (forceRefresh) {
@@ -112,27 +146,34 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
     }
 
     try {
-      const url = `${baseUrl}/api/tu/dashboard-chart/2026${forceRefresh ? "?refresh=1" : ""}`;
+      const url = `${baseUrl}/api/tu/dashboard-chart/${year}${forceRefresh ? "?refresh=1" : ""}`;
       const res = await api.get(url);
-      if (res.data?.data) {
-        const d = res.data.data;
+      const d = res.data?.data;
+      if (d) {
         setLiveData({
           is_live_data: Boolean(d.is_live_data),
-          source: d.source || "Basis Data Realisasi RO & Budget Mapping 2026",
-          last_synced_at: d.last_synced_at || "Terkini",
-          quarterly_volume: Array.isArray(d.quarterly_volume) ? d.quarterly_volume : [],
-          quarterly_budget: Array.isArray(d.quarterly_budget) ? d.quarterly_budget : [],
-          monthly_volume: Array.isArray(d.monthly_volume) ? d.monthly_volume : [],
-          monthly_budget: Array.isArray(d.monthly_budget) ? d.monthly_budget : [],
+          source: typeof d.source === "string" ? d.source : "",
+          last_synced_at: typeof d.last_synced_at === "string" ? d.last_synced_at : "",
+          total_ro: Number(d.summary?.total_ro) || 0,
+          quarterly_volume: toChartItems(d.quarterly_volume),
+          quarterly_budget: toChartItems(d.quarterly_budget),
+          monthly_volume: toChartItems(d.monthly_volume),
+          monthly_budget: toChartItems(d.monthly_budget),
         });
+        setLoadError(null);
+      } else {
+        setLiveData(EMPTY_LIVE_DATA);
+        setLoadError("Data grafik tidak tersedia dari server.");
       }
     } catch (err) {
       console.warn("Gagal mengambil live data chart dashboard:", err);
+      setLiveData(EMPTY_LIVE_DATA);
+      setLoadError("Gagal memuat data grafik. Coba tekan Perbarui Data.");
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [year]);
 
   useEffect(() => {
     loadChartData(false);
@@ -151,46 +192,33 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
     }
   }, [periodMode, metricMode, liveData]);
 
-  // Aggregate stats based on active data
-  // Catatan: Untuk mode 'budget', data per bulan/triwulan di Mapping Anggaran bersifat kumulatif (s.d. bulan berjalan),
-  // sehingga total Pagu & Realisasi diambil dari periode aktif terakhir yang memiliki data (> 0), bukan dijumlahkan berulang.
+  // Ringkasan: target/pagu dan realisasi kumulatif pada periode terakhir yang berisi data
+  // (volume & anggaran sama-sama kumulatif, jadi tidak dijumlahkan antar periode).
   const stats = useMemo(() => {
-    let totalTarget = 0;
-    let totalRealisasi = 0;
-
-    if (metricMode === "budget") {
-      const nonZeroItems = activeChartData.filter(
-        (item) => (Number(item.target) || 0) > 0 || (Number(item.realisasi) || 0) > 0
-      );
-      const latestItem = nonZeroItems[nonZeroItems.length - 1];
-      totalTarget = latestItem ? Number(latestItem.target) || 0 : 0;
-      totalRealisasi = latestItem ? Number(latestItem.realisasi) || 0 : 0;
-    } else {
-      totalTarget = activeChartData.reduce((acc, curr) => acc + (Number(curr.target) || 0), 0);
-      totalRealisasi = activeChartData.reduce((acc, curr) => acc + (Number(curr.realisasi) || 0), 0);
-    }
-
-    const avgCapaian = totalTarget > 0 ? (totalRealisasi / totalTarget) * 100 : 0;
-    const deltaPercent = avgCapaian - 100;
+    const { target, realisasi, targetLabel, realisasiLabel, hasData } =
+      summarizeCumulative(activeChartData);
+    const ratio = target > 0 ? (realisasi / target) * 100 : 0;
+    const deltaPercent = ratio - 100;
+    const formatValue = (val: number) =>
+      metricMode === "volume" ? `${val.toLocaleString("id-ID")} Output` : formatCurrency(val);
 
     return {
-      totalTarget,
-      totalRealisasi,
-      avgCapaian: Number(avgCapaian.toFixed(1)),
+      hasData,
+      hasTarget: target > 0,
+      targetLabel,
+      realisasiLabel,
+      avgCapaian: Number(ratio.toFixed(1)),
       deltaFormatted: `${deltaPercent > 0 ? "+" : ""}${deltaPercent.toFixed(1)}%`,
       isSurplus: deltaPercent >= 0,
-      totalTargetFormatted:
-        metricMode === "volume"
-          ? `${totalTarget.toLocaleString("id-ID")} Output`
-          : formatCurrency(totalTarget),
-      totalRealisasiFormatted:
-        metricMode === "volume"
-          ? `${totalRealisasi.toLocaleString("id-ID")} Output`
-          : formatCurrency(totalRealisasi),
+      totalTargetFormatted: target > 0 ? formatValue(target) : "-",
+      totalRealisasiFormatted: realisasi > 0 ? formatValue(realisasi) : "-",
     };
   }, [activeChartData, metricMode]);
 
+  const roSuffix = liveData.total_ro > 0 ? ` (${liveData.total_ro} RO)` : "";
+  const volumeChartConfig = useMemo(() => buildVolumeChartConfig(roSuffix), [roSuffix]);
   const activeConfig = metricMode === "volume" ? volumeChartConfig : budgetChartConfig;
+  const periodWord = periodMode === "quarterly" ? "triwulan" : "bulan";
 
   return (
     <Card className="rounded-2xl border border-slate-200/80 bg-white shadow-xs transition hover:shadow-sm">
@@ -199,7 +227,7 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#005baa]">
               <span className="h-2 w-2 rounded-full bg-[#005baa]"></span>
-              Monitoring Kinerja TU 2026
+              Monitoring Kinerja TU {year}
             </span>
 
             {/* Live Data Status Indicator */}
@@ -213,26 +241,30 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
               </span>
             )}
 
-            <Badge
-              variant="outline"
-              className={`flex items-center gap-1 border-none px-2.5 py-0.5 text-xs font-semibold ${
-                stats.isSurplus
-                  ? "bg-emerald-500/10 text-emerald-700"
-                  : "bg-blue-500/10 text-blue-700"
-              }`}
-            >
-              <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
-              <span>
+            {stats.hasTarget && (
+              <Badge
+                variant="outline"
+                className={`flex items-center gap-1 border-none px-2.5 py-0.5 text-xs font-semibold ${
+                  stats.isSurplus
+                    ? "bg-emerald-500/10 text-emerald-700"
+                    : "bg-blue-500/10 text-blue-700"
+                }`}
+              >
                 Rasio Capaian {stats.avgCapaian}%
-              </span>
-            </Badge>
+              </Badge>
+            )}
           </div>
 
           <CardTitle className="mt-2 text-xl font-bold tracking-tight text-slate-900">
-            Perbandingan Target vs. Realisasi {metricMode === "volume" ? "Volume 23 Rincian Output (RO)" : "Anggaran Belanja (Pagu DIPA)"}
+            Perbandingan Target vs. Realisasi{" "}
+            {metricMode === "volume"
+              ? `Volume${liveData.total_ro > 0 ? ` ${liveData.total_ro}` : ""} Rincian Output (RO)`
+              : "Anggaran Belanja (Pagu DIPA)"}
           </CardTitle>
           <CardDescription className="text-xs text-slate-500 mt-1">
-            Data riil bersumber dari Basis Data Realisasi RO &amp; Budget Mapping 2026 (Terkini: {liveData.last_synced_at}).
+            {liveData.source
+              ? `Sumber: ${liveData.source}${liveData.last_synced_at ? ` (diperbarui ${liveData.last_synced_at})` : ""}.`
+              : `Data riil Realisasi RO & Mapping Anggaran ${year}.`}
           </CardDescription>
         </div>
 
@@ -261,7 +293,6 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <DollarSign className="h-3.5 w-3.5" />
               <span>Anggaran (Rp)</span>
             </button>
             <button
@@ -273,7 +304,6 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <Layers className="h-3.5 w-3.5" />
               <span>Volume RO</span>
             </button>
           </div>
@@ -289,7 +319,6 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <Calendar className="h-3.5 w-3.5" />
               <span>Per Triwulan</span>
             </button>
             <button
@@ -301,7 +330,6 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <Calendar className="h-3.5 w-3.5" />
               <span>Per Bulan</span>
             </button>
           </div>
@@ -319,7 +347,9 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
               {stats.totalTargetFormatted}
             </p>
             <span className="text-[11px] text-slate-500">
-              {periodMode === "quarterly" ? "Target 4 Triwulan (2026)" : "Target 12 Bulan (2026)"}
+              {stats.targetLabel
+                ? `${metricMode === "volume" ? "Target tahunan" : "Pagu"} posisi ${stats.targetLabel} ${year}`
+                : `Belum ada data ${periodWord} ${year}`}
             </span>
           </div>
 
@@ -331,7 +361,9 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
               {stats.totalRealisasiFormatted}
             </p>
             <span className="text-[11px] text-slate-500">
-              Realisasi Akumulatif
+              {stats.realisasiLabel
+                ? `Kumulatif s.d. ${stats.realisasiLabel}`
+                : `Belum ada realisasi ${year}`}
             </span>
           </div>
 
@@ -340,10 +372,10 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
               Rasio Ketercapaian
             </p>
             <p className="mt-1 text-xl font-bold text-emerald-600">
-              {stats.avgCapaian}%
+              {stats.hasTarget ? `${stats.avgCapaian}%` : "-"}
             </p>
             <span className="text-[11px] text-slate-500">
-              Rata-rata Capaian
+              Realisasi dibanding target
             </span>
           </div>
 
@@ -352,20 +384,20 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
               Status Evaluasi
             </p>
             <p className="mt-1 text-xl font-bold text-slate-800">
-              {stats.isSurplus ? "Sesuai Target" : "Proses Berjalan"}
+              {!stats.hasTarget ? "-" : stats.isSurplus ? "Sesuai Target" : "Proses Berjalan"}
             </p>
             <span className="text-[11px] text-slate-500">
-              {stats.deltaFormatted} dari target
+              {stats.hasTarget ? `${stats.deltaFormatted} dari target` : "Target belum tersedia"}
             </span>
           </div>
         </div>
 
         {/* Info Banner Khusus Mode Volume RO */}
         {metricMode === "volume" && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-blue-50/70 p-3 text-xs text-blue-900">
-            <Info className="h-4 w-4 shrink-0 text-[#005baa] mt-0.5" />
+          <div className="mb-4 rounded-xl border border-blue-200/80 bg-blue-50/70 p-3 text-xs text-blue-900">
             <p className="leading-relaxed">
-              <strong>Penjelasan Angka Volume:</strong> Data di atas merupakan akumulasi kuantitatif output fisik dari seluruh <strong>23 Rincian Output (RO)</strong> BBPOM di Mataram (antara lain sampel obat/makanan yang diuji laboratorium, sarana distribusi/produksi yang diawasi, berkas penyidikan perkara, sertifikat/rekomendasi layanan publik, serta laporan evaluasi kinerja).
+              <strong>Penjelasan Angka Volume:</strong> Data di atas merupakan akumulasi kuantitatif output fisik dari seluruh{" "}
+              <strong>{liveData.total_ro > 0 ? `${liveData.total_ro} ` : ""}Rincian Output (RO)</strong> BBPOM di Mataram (antara lain sampel obat/makanan yang diuji laboratorium, sarana distribusi/produksi yang diawasi, berkas penyidikan perkara, sertifikat/rekomendasi layanan publik, serta laporan evaluasi kinerja). Target adalah target tahunan, realisasi bersifat kumulatif.
             </p>
           </div>
         )}
@@ -378,6 +410,10 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                 <RefreshCw className="h-6 w-6 animate-spin text-[#005baa]" />
                 <span className="text-xs text-slate-500">Memuat visualisasi data kinerja...</span>
               </div>
+            </div>
+          ) : loadError || !stats.hasData ? (
+            <div className="flex h-full w-full items-center justify-center rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+              {loadError || `Belum ada data ${metricMode === "volume" ? "volume RO" : "anggaran"} untuk tahun ${year}.`}
             </div>
           ) : (
             <ChartContainer config={activeConfig} className="h-full w-full">
@@ -433,7 +469,7 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                 {/* Bar Target: Solid Polos Vibrant BBPOM Green (#00a651) */}
                 <Bar
                   dataKey="target"
-                  name={metricMode === "volume" ? "Target Volume (23 RO)" : "Pagu Anggaran (DIPA)"}
+                  name={activeConfig.target.label}
                   fill="var(--color-target)"
                   radius={[4, 4, 0, 0]}
                 />
@@ -441,7 +477,7 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
                 {/* Bar Realisasi: Solid Polos BBPOM Royal Blue (#005baa) */}
                 <Bar
                   dataKey="realisasi"
-                  name={metricMode === "volume" ? "Realisasi Volume (23 RO)" : "Realisasi Anggaran (Serapan)"}
+                  name={activeConfig.realisasi.label}
                   fill="var(--color-realisasi)"
                   radius={[4, 4, 0, 0]}
                 />
@@ -454,7 +490,7 @@ export default function TargetRealisasiTuChart({ isKabalaiView = false }: Target
       <CardFooter className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/50 p-4 sm:flex-row sm:items-center sm:justify-between rounded-b-2xl">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <span className="inline-block h-2 w-2 rounded-full bg-[#00a651]"></span>
-          <span>Data terintegrasi otomatis dengan Basis Data Realisasi RO &amp; Budget Mapping 2026.</span>
+          <span>Data terintegrasi otomatis dengan Basis Data Realisasi RO &amp; Budget Mapping {year}.</span>
         </div>
       </CardFooter>
     </Card>
