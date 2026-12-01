@@ -7,6 +7,7 @@ interface CheckInModalProps {
   isOpen: boolean;
   onClose: () => void;
   assetName: string;
+  isMobil?: boolean;
   currentUser: AuthUser | null;
   checkInTimeCaptured: {
     dateStr: string;
@@ -31,6 +32,7 @@ export default function CheckInModal({
   isOpen,
   onClose,
   assetName,
+  isMobil = false,
   currentUser,
   checkInTimeCaptured,
   checkInActivityType,
@@ -127,24 +129,40 @@ export default function CheckInModal({
               }
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#005baa] focus:outline-none"
             >
-              <option value="module_check">
-                🔷 Pengecekan Modul (Panel Kontrol / Modul Instrumen)
-              </option>
-              <option value="warming_up">
-                🟡 Pemanasan Rutin (Warming-up / Pemeriksaan Rutin)
-              </option>
-              <option value="routine_service">
-                🟢 Pemeliharaan / Servis Berkala (Oli, Filter, Aki, Air)
-              </option>
-              <option value="fuel_refill">
-                🟣 Pengisian Bahan Bakar (BBM Solar)
-              </option>
-              <option value="emergency_run">
-                🔵 Pengoperasian Darurat (Mati Lampu PLN)
-              </option>
-              <option value="load_test">🔵 Uji Beban Listrik (Load Test)</option>
-              <option value="repair">🔴 Perbaikan / Troubleshooting</option>
-              <option value="other">⚪ Lainnya (Tuliskan Sendiri)</option>
+              {isMobil ? (
+                <>
+                  <option value="routine_service">
+                    🟢 Servis Berkala (Oli, Filter, Aki, Ban, Rem)
+                  </option>
+                  <option value="fuel_refill">
+                    🟣 Pengisian Bahan Bakar (BBM)
+                  </option>
+                  <option value="repair">🔴 Perbaikan</option>
+                  <option value="warming_up">🟡 Pemanasan Rutin</option>
+                  <option value="other">⚪ Lainnya (Tuliskan Sendiri)</option>
+                </>
+              ) : (
+                <>
+                  <option value="module_check">
+                    🔷 Pengecekan Modul (Panel Kontrol / Modul Instrumen)
+                  </option>
+                  <option value="warming_up">
+                    🟡 Pemanasan Rutin (Warming-up / Pemeriksaan Rutin)
+                  </option>
+                  <option value="routine_service">
+                    🟢 Pemeliharaan / Servis Berkala (Oli, Filter, Aki, Air)
+                  </option>
+                  <option value="fuel_refill">
+                    🟣 Pengisian Bahan Bakar (BBM Solar)
+                  </option>
+                  <option value="emergency_run">
+                    🔵 Pengoperasian Darurat (Mati Lampu PLN)
+                  </option>
+                  <option value="load_test">🔵 Uji Beban Listrik (Load Test)</option>
+                  <option value="repair">🔴 Perbaikan / Troubleshooting</option>
+                  <option value="other">⚪ Lainnya (Tuliskan Sendiri)</option>
+                </>
+              )}
             </select>
           </div>
 
@@ -156,7 +174,11 @@ export default function CheckInModal({
               <input
                 type="text"
                 required
-                placeholder="Contoh: Kuras tangki solar dan ganti dinamo starter"
+                placeholder={
+                  isMobil
+                    ? "Contoh: Ganti wiper, cuci kendaraan, atau cek tekanan ban"
+                    : "Contoh: Kuras tangki solar dan ganti dinamo starter"
+                }
                 value={checkInCustomType}
                 onChange={(e) => onChangeCustomType(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#005baa] focus:outline-none"

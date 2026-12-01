@@ -83,6 +83,7 @@ export interface AssetMetadata {
   nup?: string | number | null;
   merk?: string | null;
   tipe?: string | null;
+  asset_group?: "umum" | "mobil";
   display_label?: string | null;
   name: string;
   category: string;
@@ -113,6 +114,7 @@ export interface MasterBarangItem {
 export interface MaintenanceOfficer {
   id: number;
   maintenance_asset_id?: number | null;
+  asset_group?: "umum" | "mobil";
   user_id?: number | null;
   nip: string;
   name: string;

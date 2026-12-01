@@ -12,6 +12,7 @@ import { formatAssetKodeNupTipe } from "../helpers";
 interface ManagePicModalProps {
   isOpen: boolean;
   initialTab: "assets" | "officers";
+  activeAssetGroup?: "umum" | "mobil";
   onClose: () => void;
   availableAssets: AssetMetadata[];
   activeAssetToken: string;
@@ -29,6 +30,7 @@ interface ManagePicModalProps {
   onDeleteAsset: (id: number, name: string) => Promise<void>;
   onAddOfficer: (payload: {
     maintenance_asset_id?: number | null;
+    asset_group: "umum" | "mobil";
     name: string;
     email: string;
     auth_user_id: string | number | null;
@@ -40,6 +42,7 @@ interface ManagePicModalProps {
 export default function ManagePicModal({
   isOpen,
   initialTab,
+  activeAssetGroup = "umum",
   onClose,
   availableAssets,
   activeAssetToken,
@@ -73,19 +76,20 @@ export default function ManagePicModal({
   const [savingAsset, setSavingAsset] = useState(false);
   const barangDropdownRef = useRef<HTMLDivElement | null>(null);
 
-  // State Form Tambah Petugas (Tab 2: Kelola Petugas)
-  const [selectedAssetIdForOfficer, setSelectedAssetIdForOfficer] =
-    useState<number>(availableAssets[0]?.id || 0);
+  // State Form Tambah Petugas (Tab 2: Kelola Petugas per Kelompok Aset: 'umum' vs 'mobil')
+  const [selectedOfficerGroup, setSelectedOfficerGroup] = useState<
+    "umum" | "mobil"
+  >(activeAssetGroup);
   const [selectedEmployee, setSelectedEmployee] = useState<any | null>(null);
   const [searchEmployeeQuery, setSearchEmployeeQuery] = useState("");
   const [isEmployeeDropdownOpen, setIsEmployeeDropdownOpen] = useState(false);
   const [savingOfficer, setSavingOfficer] = useState(false);
 
   useEffect(() => {
-    if (availableAssets.length > 0 && !selectedAssetIdForOfficer) {
-      setSelectedAssetIdForOfficer(availableAssets[0].id);
+    if (isOpen) {
+      setSelectedOfficerGroup(activeAssetGroup);
     }
-  }, [availableAssets, selectedAssetIdForOfficer]);
+  }, [isOpen, activeAssetGroup]);
 
   // Tutup dropdown Master Barang jika klik di luar area pencarian
   useEffect(() => {
@@ -198,11 +202,22 @@ export default function ManagePicModal({
     }
   };
 
+  const umumOfficers = useMemo(
+    () => officers.filter((o) => (o.asset_group || "umum") === "umum"),
+    [officers]
+  );
+  const mobilOfficers = useMemo(
+    () => officers.filter((o) => o.asset_group === "mobil"),
+    [officers]
+  );
+  const activeGroupOfficers =
+    selectedOfficerGroup === "mobil" ? mobilOfficers : umumOfficers;
+
   // Filter daftar pegawai: dukung pencarian multi-kata (nama, call_name, email, NIP)
-  // 1 daftar petugas berlaku untuk seluruh aset; tandai yang sudah terdaftar agar tetap terlihat jelas
+  // Tandai yang sudah terdaftar pada kelompok aset terpilih ('umum' atau 'mobil')
   const filteredAuthEmployees = useMemo(() => {
     const existingOfficerNames = new Set(
-      officers.map((o) => (o.name || "").toLowerCase().trim())
+      activeGroupOfficers.map((o) => (o.name || "").toLowerCase().trim())
     );
 
     const rawQ = searchEmployeeQuery.toLowerCase().trim();
@@ -232,7 +247,7 @@ export default function ManagePicModal({
           _alreadyRegistered: existingOfficerNames.has(key),
         };
       });
-  }, [authEmployees, officers, searchEmployeeQuery]);
+  }, [authEmployees, activeGroupOfficers, searchEmployeeQuery]);
 
   if (!isOpen) return null;
 
@@ -264,6 +279,7 @@ export default function ManagePicModal({
     try {
       const ok = await onAddOfficer({
         maintenance_asset_id: null,
+        asset_group: selectedOfficerGroup,
         name: targetName,
         email: selectedEmployee?.email || "",
         auth_user_id: selectedEmployee?.id || null,
@@ -690,16 +706,70 @@ export default function ManagePicModal({
             </>
           ) : (
             <>
-              {/* TAB 2: FORM TAMBAH & DAFTAR PETUGAS PEMELIHARAAN (1 DAFTAR UNTUK SEMUA ASET) */}
+              {/* TAB 2: FORM TAMBAH & DAFTAR PETUGAS PEMELIHARAAN (TERPISAH ANTARA ASET UMUM & ASET MOBIL 3020102003) */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedOfficerGroup("umum");
+                    setSelectedEmployee(null);
+                  }}
+                  className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                    selectedOfficerGroup === "umum"
+                      ? "border-indigo-500 bg-indigo-50 text-indigo-900 shadow-2xs"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-bold text-xs">Aset Umum</span>
+                    <span className="rounded-full bg-white/90 border border-slate-200 px-1.5 py-0.2 text-[10px] font-mono font-bold text-slate-700">
+                      {umumOfficers.length}
+                    </span>
+                  </div>
+                  <p className="text-[10px] opacity-80 mt-0.5">
+                    Genset, AC, &amp; aset non-mobil lainnya
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedOfficerGroup("mobil");
+                    setSelectedEmployee(null);
+                  }}
+                  className={`rounded-xl border px-3 py-2.5 text-left transition ${
+                    selectedOfficerGroup === "mobil"
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-900 shadow-2xs"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="font-bold text-xs">Aset Mobil</span>
+                    <span className="rounded-full bg-white/90 border border-slate-200 px-1.5 py-0.2 text-[10px] font-mono font-bold text-slate-700">
+                      {mobilOfficers.length}
+                    </span>
+                  </div>
+                  <p className="text-[10px] opacity-80 mt-0.5">
+                    Seluruh mobil kode 3020102003
+                  </p>
+                </button>
+              </div>
+
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
                       <Icon icon="solar:user-plus-bold" width={16} />
-                      <span>Tambah Petugas Pemeliharaan (Semua Aset)</span>
+                      <span>
+                        {selectedOfficerGroup === "mobil"
+                          ? "Tambah Petugas Khusus Aset Mobil (Semua Mobil)"
+                          : "Tambah Petugas Aset Umum (Genset, AC, dll.)"}
+                      </span>
                     </div>
                     <p className="text-[11px] text-indigo-700/80 mt-0.5">
-                      Petugas yang ditambahkan otomatis memiliki akses monitoring &amp; pencatatan untuk seluruh aset BMN.
+                      {selectedOfficerGroup === "mobil"
+                        ? "Petugas yang ditambahkan otomatis bertanggung jawab dan dapat memantau seluruh aset mobil (kode 3020102003)."
+                        : "Petugas yang ditambahkan otomatis memiliki akses monitoring & pencatatan untuk seluruh aset non-mobil (Genset, AC, dll.)."}
                     </p>
                   </div>
                 </div>
@@ -859,7 +929,7 @@ export default function ManagePicModal({
                 </form>
               </div>
 
-              {/* Daftar Petugas Aktif */}
+              {/* Daftar Petugas Aktif untuk Kelompok Terpilih */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
@@ -868,21 +938,27 @@ export default function ManagePicModal({
                       width={15}
                       className="text-emerald-600"
                     />
-                    <span>Daftar Petugas yang Memiliki Hak Akses Saat Ini</span>
+                    <span>
+                      {selectedOfficerGroup === "mobil"
+                        ? "Daftar Petugas Aset Mobil (Semua Kendaraan 3020102003)"
+                        : "Daftar Petugas Aset Umum (Genset, AC, dll.)"}
+                    </span>
                   </h4>
                   <span className="text-[11px] font-semibold text-slate-400 font-mono">
-                    {officers.length} Petugas Terdaftar
+                    {activeGroupOfficers.length} Petugas
                   </span>
                 </div>
 
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
                   <div className="divide-y divide-slate-100">
-                    {officers.length === 0 ? (
+                    {activeGroupOfficers.length === 0 ? (
                       <div className="p-6 text-center text-slate-400">
-                        Belum ada petugas yang didaftarkan.
+                        {selectedOfficerGroup === "mobil"
+                          ? "Belum ada petugas khusus aset mobil yang didaftarkan."
+                          : "Belum ada petugas aset umum yang didaftarkan."}
                       </div>
                     ) : (
-                      officers.map((officer, idx) => (
+                      activeGroupOfficers.map((officer, idx) => (
                         <div
                           key={officer.id}
                           className="p-3 sm:px-4 sm:py-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition"
@@ -896,8 +972,16 @@ export default function ManagePicModal({
                                 {officer.name}
                               </span>
                               <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-slate-400 flex-wrap">
-                                <span className="bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded text-emerald-700 font-semibold">
-                                  Semua Aset BMN
+                                <span
+                                  className={`px-1.5 py-0.2 rounded font-semibold border ${
+                                    selectedOfficerGroup === "mobil"
+                                      ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                                      : "bg-indigo-50 border-indigo-200 text-indigo-700"
+                                  }`}
+                                >
+                                  {selectedOfficerGroup === "mobil"
+                                    ? "Semua Aset Mobil (3020102003)"
+                                    : "Semua Aset Umum (Genset, AC, dll.)"}
                                 </span>
                                 <span>&bull;</span>
                                 <span>Ditunjuk oleh: {officer.added_by_name}</span>

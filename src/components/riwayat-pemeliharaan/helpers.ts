@@ -167,6 +167,19 @@ export const mapActiveSession = (sess: any): ActiveMaintenanceSession => {
   };
 };
 
+// Deteksi apakah aset termasuk kelompok Mobil Dinas (kode BMN 3020102003)
+export const isMobilAsset = (asset?: {
+  asset_group?: string | null;
+  kode?: string | null;
+  asset_code?: string | null;
+} | null): boolean => {
+  if (!asset) return false;
+  if (asset.asset_group === "mobil") return true;
+  const kode = String(asset.kode || "").trim();
+  const assetCode = String(asset.asset_code || "").trim();
+  return kode === "3020102003" || assetCode.startsWith("3020102003");
+};
+
 // Format tampilan aset menjadi "kode - nup - tipe" (fallback bersih ke merk / nama)
 export const formatAssetKodeNupTipe = (item: {
   display_label?: string | null;

@@ -30,6 +30,7 @@ import {
   getActivityDynamicStatus,
   getActivityBadge,
   compressAndReadMultiplePhotos,
+  isMobilAsset,
 } from "./helpers";
 
 import HeaderBar from "./components/HeaderBar";
@@ -87,6 +88,8 @@ export default function RiwayatPemeliharaanMain() {
 
   // State Manajemen Aset & Petugas Berwenang (Dikelola oleh PIC)
   const [officers, setOfficers] = useState<MaintenanceOfficer[]>([]);
+  const [allOfficers, setAllOfficers] = useState<MaintenanceOfficer[]>([]);
+  const isCurrentAssetMobil = isMobilAsset(assetInfo);
   const [isManagePicModalOpen, setIsManagePicModalOpen] = useState(false);
   const [managePicInitialTab, setManagePicInitialTab] = useState<
     "assets" | "officers"
@@ -571,6 +574,7 @@ export default function RiwayatPemeliharaanMain() {
             nup: a.nup ?? null,
             merk: a.merk ?? null,
             tipe: a.tipe ?? null,
+            asset_group: a.asset_group ?? undefined,
             display_label: a.display_label ?? null,
             name: a.name || "",
             category: a.category || "",
@@ -591,6 +595,11 @@ export default function RiwayatPemeliharaanMain() {
           }
           if (Array.isArray(res.data.officers)) {
             setOfficers(res.data.officers);
+          }
+          if (Array.isArray(res.data.all_officers)) {
+            setAllOfficers(res.data.all_officers);
+          } else if (Array.isArray(res.data.officers)) {
+            setAllOfficers(res.data.officers);
           }
           if (res.data.active_session) {
             setActiveSession(mapActiveSession(res.data.active_session));
@@ -894,9 +903,10 @@ export default function RiwayatPemeliharaanMain() {
     }
   };
 
-  // Handler PIC: Tambah Petugas Berwenang (Berlaku untuk seluruh aset pemeliharaan)
+  // Handler PIC: Tambah Petugas Berwenang (Per Kelompok Aset: 'umum' vs 'mobil')
   const handleAddOfficer = async (payload: {
     maintenance_asset_id?: number | null;
+    asset_group: "umum" | "mobil";
     name: string;
     email: string;
     auth_user_id: string | number | null;
@@ -911,6 +921,7 @@ export default function RiwayatPemeliharaanMain() {
         `${SIMPEL_BMN_URL}/api/maintenance/officers`,
         {
           maintenance_asset_id: null,
+          asset_group: payload.asset_group,
           nip: payload.nip || "-",
           name: payload.name,
           email: payload.email,
@@ -920,9 +931,19 @@ export default function RiwayatPemeliharaanMain() {
       );
 
       if (res.data?.success && res.data?.officer) {
-        setOfficers((prev) => [...prev, res.data.officer]);
+        const addedOfficer: MaintenanceOfficer = {
+          ...res.data.officer,
+          asset_group: res.data.officer.asset_group || payload.asset_group,
+        };
+        setAllOfficers((prev) => [...prev, addedOfficer]);
+        const currentGroup = isCurrentAssetMobil ? "mobil" : "umum";
+        if (addedOfficer.asset_group === currentGroup) {
+          setOfficers((prev) => [...prev, addedOfficer]);
+        }
         showToast(
-          `✓ Petugas ${payload.name} berhasil ditambahkan ke daftar berwenang.`
+          `✓ Petugas ${payload.name} berhasil ditambahkan ke kelompok ${
+            payload.asset_group === "mobil" ? "Aset Mobil" : "Aset Umum"
+          }.`
         );
         return true;
       }
@@ -954,11 +975,13 @@ export default function RiwayatPemeliharaanMain() {
       );
       if (res.data?.success) {
         setOfficers((prev) => prev.filter((o) => o.id !== officerId));
+        setAllOfficers((prev) => prev.filter((o) => o.id !== officerId));
         showToast(`Kewenangan petugas ${officerName} berhasil dicabut.`);
       }
     } catch (err) {
       console.warn("Gagal hapus petugas:", err);
       setOfficers((prev) => prev.filter((o) => o.id !== officerId));
+      setAllOfficers((prev) => prev.filter((o) => o.id !== officerId));
       showToast(`Kewenangan petugas ${officerName} dicabut.`);
     }
   };
@@ -1041,7 +1064,7 @@ export default function RiwayatPemeliharaanMain() {
       timestamp: now.getTime(),
     });
 
-    setCheckInActivityType("module_check");
+    setCheckInActivityType(isCurrentAssetMobil ? "routine_service" : "module_check");
     setCheckInCustomType("");
     setCheckInDetails("");
     setCheckInPhotos([]);
@@ -1400,6 +1423,7 @@ export default function RiwayatPemeliharaanMain() {
             {/* 4 & 5. Filter Kombinasi, Tabel Log Riwayat & Pagination */}
             <MaintenanceLogTable
               assetName={assetInfo.name}
+              isMobil={isCurrentAssetMobil}
               records={records}
               filteredRecords={filteredRecords}
               searchQuery={searchQuery}
@@ -1431,13 +1455,14 @@ export default function RiwayatPemeliharaanMain() {
         <ManagePicModal
           isOpen={isManagePicModalOpen}
           initialTab={managePicInitialTab}
+          activeAssetGroup={isCurrentAssetMobil ? "mobil" : "umum"}
           onClose={() => setIsManagePicModalOpen(false)}
           availableAssets={availableAssets}
           activeAssetToken={assetInfo.qr_token}
           masterBarangs={masterBarangs}
           totalMasterBarangs={totalMasterBarangs}
           loadingMasterBarangs={loadingMasterBarangs}
-          officers={officers}
+          officers={allOfficers}
           authEmployees={authEmployees}
           loadingEmployees={loadingEmployees}
           onSearchMasterBarangs={fetchMasterBarangs}
@@ -1466,6 +1491,7 @@ export default function RiwayatPemeliharaanMain() {
         isOpen={isCheckInModalOpen}
         onClose={() => setIsCheckInModalOpen(false)}
         assetName={assetInfo.name}
+        isMobil={isCurrentAssetMobil}
         currentUser={currentUser}
         checkInTimeCaptured={checkInTimeCaptured}
         checkInActivityType={checkInActivityType}

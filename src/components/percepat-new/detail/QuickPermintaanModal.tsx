@@ -16,6 +16,7 @@ import {
     CheckCircle2,
     AlertTriangle,
     ShoppingCart,
+    ChevronDown,
 } from 'lucide-react';
 import api from '@/utils/api';
 import { AppDispatch, RootState } from '@/redux/store';
@@ -43,6 +44,12 @@ export interface QuickPermintaanItem {
 interface CartItem extends QuickPermintaanItem {
     jumlah: number;
     keterangan: string;
+}
+
+interface KatimOption {
+    id: string;
+    name: string;
+    subtitle?: string;
 }
 
 interface QuickPermintaanModalProps {
@@ -110,9 +117,11 @@ export default function QuickPermintaanModal({
     const { user } = useSelector((state: RootState) => state.auth);
     const config = CATEGORY_CONFIG[category];
 
-    const [listKaTim, setListKaTim] = useState<any[]>([]);
+    const [listKaTim, setListKaTim] = useState<KatimOption[]>([]);
     const [loadingKatim, setLoadingKatim] = useState(false);
     const [katimId, setKatimId] = useState<string>('');
+    const [katimDropdownOpen, setKatimDropdownOpen] = useState(false);
+    const [katimSearchQuery, setKatimSearchQuery] = useState('');
     const [tanggal, setTanggal] = useState<string>(dayjs().format('YYYY-MM-DD'));
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
 
@@ -126,6 +135,8 @@ export default function QuickPermintaanModal({
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const searchContainerRef = useRef<HTMLDivElement | null>(null);
+    const katimDropdownRef = useRef<HTMLDivElement | null>(null);
+    const katimSearchInputRef = useRef<HTMLInputElement | null>(null);
 
     // Initialize cart when modal opens
     useEffect(() => {
@@ -151,7 +162,7 @@ export default function QuickPermintaanModal({
         );
     }, [isOpen, initialItem, user, dispatch]);
 
-    // Fetch Katim & KaTU list (same as Form.tsx)
+    // Fetch Katim & KaTU list (same as Form.tsx: employee records with user_id & user.name)
     useEffect(() => {
         if (!isOpen || listKaTim.length > 0) return;
         const fetchKatim = async () => {
@@ -163,8 +174,28 @@ export default function QuickPermintaanModal({
                     api.get(`${authBase}/api/get-katu`),
                 ]);
                 const katim = Array.isArray(katimRes.data) ? katimRes.data : [];
-                const katu = katuRes.data ? [katuRes.data] : [];
-                setListKaTim([...katim, ...katu].reverse());
+                const katu = Array.isArray(katuRes.data)
+                    ? katuRes.data
+                    : katuRes.data
+                      ? [katuRes.data]
+                      : [];
+                const merged = [...katim, ...katu].reverse();
+
+                const seen = new Set<string>();
+                const normalized: KatimOption[] = [];
+                for (const row of merged) {
+                    const resolvedId = String(row?.user_id || row?.user?.id || row?.id || '').trim();
+                    const resolvedName = String(row?.user?.name || row?.name || '').trim();
+                    if (!resolvedId || !resolvedName || seen.has(resolvedId)) continue;
+                    seen.add(resolvedId);
+                    const subtitle = String(row?.jabatan || row?.fungsi?.name || '').trim();
+                    normalized.push({
+                        id: resolvedId,
+                        name: resolvedName,
+                        subtitle: subtitle || undefined,
+                    });
+                }
+                setListKaTim(normalized);
             } catch (err) {
                 console.error('Gagal memuat daftar Katim:', err);
             } finally {
@@ -173,6 +204,22 @@ export default function QuickPermintaanModal({
         };
         fetchKatim();
     }, [isOpen, listKaTim.length]);
+
+    // Close Katim dropdown on outside click
+    useEffect(() => {
+        if (!katimDropdownOpen) return;
+        katimSearchInputRef.current?.focus();
+        const onDown = (e: MouseEvent) => {
+            if (
+                katimDropdownRef.current &&
+                !katimDropdownRef.current.contains(e.target as Node)
+            ) {
+                setKatimDropdownOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onDown);
+        return () => document.removeEventListener('mousedown', onDown);
+    }, [katimDropdownOpen]);
 
     // Close search dropdown on outside click
     useEffect(() => {
@@ -413,6 +460,14 @@ export default function QuickPermintaanModal({
         }
     };
 
+    const selectedKatim = listKaTim.find((kt) => kt.id === katimId) || null;
+    const filteredKatim = listKaTim.filter((kt) => {
+        const q = katimSearchQuery.trim().toLowerCase();
+        if (!q) return true;
+        const hay = `${kt.name} ${kt.subtitle || ''}`.toLowerCase();
+        return q.split(/\s+/).every((tok) => hay.includes(tok));
+    });
+
     return (
         <>
             <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4">
@@ -465,26 +520,104 @@ export default function QuickPermintaanModal({
 
                             {/* 1. Katim & Tanggal */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                                <div>
+                                <div ref={katimDropdownRef} className="relative">
                                     <label className="block font-semibold text-slate-700 mb-1">
                                         Ketua Tim (Katim) <span className="text-rose-500">*</span>
                                     </label>
-                                    <select
-                                        value={katimId}
-                                        onChange={(e) => setKatimId(e.target.value)}
-                                        required
+                                    <button
+                                        type="button"
                                         disabled={loadingKatim}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-sky-600 focus:outline-none"
+                                        onClick={() => setKatimDropdownOpen((prev) => !prev)}
+                                        className="w-full flex items-center justify-between gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-left focus:border-sky-600 focus:outline-none disabled:opacity-60"
                                     >
-                                        <option value="">
-                                            {loadingKatim ? 'Memuat daftar Katim...' : '-- Pilih Ketua Tim --'}
-                                        </option>
-                                        {listKaTim.map((kt: any) => (
-                                            <option key={kt.id} value={kt.id}>
-                                                {kt.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        <span className={`truncate ${selectedKatim ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
+                                            {loadingKatim
+                                                ? 'Memuat daftar Katim...'
+                                                : selectedKatim
+                                                  ? selectedKatim.name
+                                                  : '-- Cari & Pilih Ketua Tim --'}
+                                        </span>
+                                        <ChevronDown
+                                            size={15}
+                                            className={`shrink-0 text-slate-400 transition-transform ${katimDropdownOpen ? 'rotate-180' : ''}`}
+                                        />
+                                    </button>
+
+                                    {katimDropdownOpen && (
+                                        <div className="absolute left-0 right-0 top-full mt-1.5 rounded-xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-100">
+                                            <div className="p-2 border-b border-slate-100 bg-slate-50/80">
+                                                <div className="relative">
+                                                    <Search
+                                                        size={13}
+                                                        className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                                                    />
+                                                    <input
+                                                        ref={katimSearchInputRef}
+                                                        type="text"
+                                                        value={katimSearchQuery}
+                                                        onChange={(e) => setKatimSearchQuery(e.target.value)}
+                                                        placeholder="Ketik nama Ketua Tim..."
+                                                        className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-sky-600 focus:outline-none"
+                                                    />
+                                                    {katimSearchQuery && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setKatimSearchQuery('');
+                                                                katimSearchInputRef.current?.focus();
+                                                            }}
+                                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                                        >
+                                                            <X size={13} />
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                                                {filteredKatim.length === 0 ? (
+                                                    <div className="p-3 text-center text-slate-400 text-xs">
+                                                        Ketua Tim tidak ditemukan.
+                                                    </div>
+                                                ) : (
+                                                    filteredKatim.map((kt) => {
+                                                        const isSelected = kt.id === katimId;
+                                                        return (
+                                                            <button
+                                                                key={kt.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setKatimId(kt.id);
+                                                                    setKatimDropdownOpen(false);
+                                                                    setKatimSearchQuery('');
+                                                                }}
+                                                                className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 transition ${
+                                                                    isSelected
+                                                                        ? 'bg-sky-50 text-sky-800 font-bold'
+                                                                        : 'text-slate-700 hover:bg-slate-50'
+                                                                }`}
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <div className="truncate">{kt.name}</div>
+                                                                    {kt.subtitle && (
+                                                                        <div className="text-[10px] text-slate-400 font-normal truncate">
+                                                                            {kt.subtitle}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                {isSelected && (
+                                                                    <CheckCircle2
+                                                                        size={14}
+                                                                        className="shrink-0 text-sky-600"
+                                                                    />
+                                                                )}
+                                                            </button>
+                                                        );
+                                                    })
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div>

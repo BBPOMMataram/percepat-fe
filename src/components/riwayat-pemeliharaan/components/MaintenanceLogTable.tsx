@@ -40,8 +40,21 @@ const ACTIVITY_TYPE_OPTIONS: {
   { value: "other", label: "Pemeliharaan Lainnya" },
 ];
 
+const MOBIL_ACTIVITY_TYPE_OPTIONS: {
+  value: "all" | MaintenanceRecord["activityType"];
+  label: string;
+}[] = [
+  { value: "all", label: "Semua Jenis Kegiatan" },
+  { value: "routine_service", label: "Servis Berkala" },
+  { value: "fuel_refill", label: "Pengisian Bahan Bakar" },
+  { value: "repair", label: "Perbaikan" },
+  { value: "warming_up", label: "Pemanasan Rutin" },
+  { value: "other", label: "Lainnya" },
+];
+
 interface MaintenanceLogTableProps {
   assetName: string;
+  isMobil?: boolean;
   records: MaintenanceRecord[];
   filteredRecords: MaintenanceRecord[];
   searchQuery: string;
@@ -67,6 +80,7 @@ interface MaintenanceLogTableProps {
 
 export default function MaintenanceLogTable({
   assetName,
+  isMobil = false,
   records,
   filteredRecords,
   searchQuery,
@@ -190,7 +204,7 @@ export default function MaintenanceLogTable({
               className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 text-xs font-medium text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
               title="Filter berdasarkan Jenis Kegiatan"
             >
-              {ACTIVITY_TYPE_OPTIONS.map((opt) => (
+              {(isMobil ? MOBIL_ACTIVITY_TYPE_OPTIONS : ACTIVITY_TYPE_OPTIONS).map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
