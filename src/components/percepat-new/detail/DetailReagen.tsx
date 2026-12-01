@@ -22,9 +22,11 @@ import {
     Copy,
     Check,
     UserCheck,
+    ShoppingCart,
 } from 'lucide-react';
 import api from '@/utils/api';
 import LabelStikerModal, { LabelStikerItem } from '@/components/percepat-new/label/LabelStikerModal';
+import QuickPermintaanModal from '@/components/percepat-new/detail/QuickPermintaanModal';
 
 dayjs.locale('id');
 
@@ -51,6 +53,7 @@ export default function DetailReagen() {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
     const [labelModalOpen, setLabelModalOpen] = useState<boolean>(false);
+    const [permintaanModalOpen, setPermintaanModalOpen] = useState<boolean>(false);
     const [copied, setCopied] = useState<boolean>(false);
 
     useEffect(() => {
@@ -164,6 +167,15 @@ export default function DetailReagen() {
                         >
                             {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
                             {copied ? 'Tersalin!' : 'Salin URL'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPermintaanModalOpen(true)}
+                            disabled={Number(data.stock ?? 0) <= 0}
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <ShoppingCart size={15} />
+                            {Number(data.stock ?? 0) > 0 ? 'Ajukan Permintaan' : 'Stok Habis'}
                         </button>
                         <button
                             type="button"
@@ -345,6 +357,20 @@ export default function DetailReagen() {
                     isOpen={labelModalOpen}
                     onClose={() => setLabelModalOpen(false)}
                     item={labelItem}
+                />
+
+                {/* Quick Permintaan Modal */}
+                <QuickPermintaanModal
+                    isOpen={permintaanModalOpen}
+                    onClose={() => setPermintaanModalOpen(false)}
+                    category="reagen"
+                    initialItem={{
+                        id: data.id,
+                        name: data.name,
+                        code: data.code || null,
+                        satuan: data.satuan || null,
+                        stock: Number(data.stock ?? 0),
+                    }}
                 />
             </div>
         </div>

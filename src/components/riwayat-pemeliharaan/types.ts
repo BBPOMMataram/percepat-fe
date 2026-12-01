@@ -79,6 +79,11 @@ export interface AssetMetadata {
   id: number;
   barang_id?: number | null;
   asset_code: string;
+  kode?: string | null;
+  nup?: string | number | null;
+  merk?: string | null;
+  tipe?: string | null;
+  display_label?: string | null;
   name: string;
   category: string;
   qr_token: string;

@@ -167,6 +167,46 @@ export const mapActiveSession = (sess: any): ActiveMaintenanceSession => {
   };
 };
 
+// Format tampilan aset menjadi "kode - nup - tipe" (fallback bersih ke merk / nama)
+export const formatAssetKodeNupTipe = (item: {
+  display_label?: string | null;
+  kode?: string | null;
+  nup?: string | number | null;
+  tipe?: string | null;
+  merk?: string | null;
+  nama?: string | null;
+  name?: string | null;
+  asset_code?: string | null;
+}): string => {
+  if (item.display_label && item.display_label.trim() !== "") {
+    return item.display_label.trim();
+  }
+
+  let kode = String(item.kode || "").trim();
+  let nup =
+    item.nup !== null && item.nup !== undefined ? String(item.nup).trim() : "";
+
+  if (!kode && item.asset_code) {
+    const m = item.asset_code.match(/^([^/]+?)\s*\/\s*NUP\s*(.+)$/i);
+    if (m) {
+      kode = m[1].trim();
+      if (!nup) nup = m[2].trim();
+    } else {
+      kode = item.asset_code.trim();
+    }
+  }
+
+  const cleanTipe =
+    item.tipe && item.tipe.trim() !== "-" ? item.tipe.trim() : "";
+  const cleanMerk =
+    item.merk && item.merk.trim() !== "-" ? item.merk.trim() : "";
+  const fallbackName = String(item.nama || item.name || "").trim();
+  const labelTipe = cleanTipe || cleanMerk || fallbackName;
+
+  const parts = [kode, nup, labelTipe].filter((p) => p !== "");
+  return parts.length > 0 ? parts.join(" - ") : fallbackName || "-";
+};
+
 // Status Dinamis Aset Berdasarkan Jenis Kegiatan
 export const getActivityDynamicStatus = (
   type: MaintenanceRecord["activityType"]

@@ -7,6 +7,7 @@ import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "@/redux/store";
 import { getUser, logout } from "@/features/authSlice";
 import axios from "@/utils/axios";
+import api from "@/utils/api";
 
 import type {
   MaintenanceRecord,
@@ -566,6 +567,11 @@ export default function RiwayatPemeliharaanMain() {
             id: a.id,
             barang_id: a.barang_id ?? null,
             asset_code: a.asset_code || "",
+            kode: a.kode ?? null,
+            nup: a.nup ?? null,
+            merk: a.merk ?? null,
+            tipe: a.tipe ?? null,
+            display_label: a.display_label ?? null,
             name: a.name || "",
             category: a.category || "",
             qr_token: a.qr_token || targetToken,
@@ -678,34 +684,40 @@ export default function RiwayatPemeliharaanMain() {
     checkAuthStatus();
   }, [authUser, SIMPEL_BMN_URL, assetInfo.qr_token]);
 
-  // Muat daftar pegawai & tanda tangan dari SSO Auth BPOM saat halaman dibuka (agar TTD PIC & Petugas selalu muncul untuk siapapun)
-  useEffect(() => {
-    const fetchAuthUsers = async () => {
-      setLoadingEmployees(true);
-      try {
-        const res = await axios.get(`${AUTH_URL}/api/get-all-users`);
-        if (Array.isArray(res.data)) {
-          setAuthEmployees(res.data);
-        }
-      } catch (err) {
-        console.warn("Gagal load all users dari Auth BPOM:", err);
-      } finally {
-        setLoadingEmployees(false);
+  // Muat daftar pegawai & tanda tangan dari SSO Auth BPOM (menggunakan api interceptor agar token otomatis refresh)
+  const fetchAuthUsers = useCallback(async () => {
+    setLoadingEmployees(true);
+    try {
+      const res = await api.get(`${AUTH_URL}/api/get-all-users`);
+      if (Array.isArray(res.data)) {
+        setAuthEmployees(res.data);
       }
-    };
-    fetchAuthUsers();
+    } catch (err) {
+      console.warn("Gagal load all users dari Auth BPOM:", err);
+    } finally {
+      setLoadingEmployees(false);
+    }
   }, [AUTH_URL]);
 
-  // Muat Master Barang jika PIC membuka modal kelola
+  useEffect(() => {
+    fetchAuthUsers();
+  }, [fetchAuthUsers, authUser?.id]);
+
+  // Muat Master Barang (dan pastikan daftar pegawai termuat) jika PIC membuka modal kelola
   useEffect(() => {
     if ((userAuthority.isPic || currentUser?.isPic) && isManagePicModalOpen) {
       fetchMasterBarangs();
+      if (authEmployees.length === 0) {
+        fetchAuthUsers();
+      }
     }
   }, [
     userAuthority.isPic,
     currentUser?.isPic,
     isManagePicModalOpen,
     fetchMasterBarangs,
+    fetchAuthUsers,
+    authEmployees.length,
   ]);
 
   // Timer counter untuk sesi aktif (update durasi berjalan)
@@ -882,9 +894,9 @@ export default function RiwayatPemeliharaanMain() {
     }
   };
 
-  // Handler PIC: Tambah Petugas Berwenang
+  // Handler PIC: Tambah Petugas Berwenang (Berlaku untuk seluruh aset pemeliharaan)
   const handleAddOfficer = async (payload: {
-    maintenance_asset_id: number;
+    maintenance_asset_id?: number | null;
     name: string;
     email: string;
     auth_user_id: string | number | null;
@@ -898,7 +910,7 @@ export default function RiwayatPemeliharaanMain() {
       const res = await axios.post(
         `${SIMPEL_BMN_URL}/api/maintenance/officers`,
         {
-          maintenance_asset_id: payload.maintenance_asset_id,
+          maintenance_asset_id: null,
           nip: payload.nip || "-",
           name: payload.name,
           email: payload.email,
@@ -974,10 +986,6 @@ export default function RiwayatPemeliharaanMain() {
       userAuthority.isAuthorizedOfficer ||
       officers.some((off) => {
         if (!off.is_active) return false;
-        const matchesAsset =
-          off.maintenance_asset_id === assetInfo.id ||
-          !off.maintenance_asset_id;
-        if (!matchesAsset) return false;
 
         if (
           off.nip &&

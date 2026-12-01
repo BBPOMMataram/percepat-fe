@@ -8,7 +8,11 @@ import type {
   MaintenanceOfficer,
   MaintenanceRecord,
 } from "../types";
-import { formatDateDisplay, getActivityDynamicStatus } from "../helpers";
+import {
+  formatAssetKodeNupTipe,
+  formatDateDisplay,
+  getActivityDynamicStatus,
+} from "../helpers";
 
 interface AssetHeroCardProps {
   assetStatus: "loading" | "found" | "not_found";
@@ -69,7 +73,17 @@ export default function AssetHeroCard({
     if (!q) return availableAssets;
     const tokens = q.split(/\s+/).filter(Boolean);
     return availableAssets.filter((a) => {
-      const hay = [a.name, a.category, a.description]
+      const hay = [
+        formatAssetKodeNupTipe(a),
+        a.kode,
+        a.nup !== null && a.nup !== undefined ? String(a.nup) : "",
+        a.tipe,
+        a.merk,
+        a.name,
+        a.asset_code,
+        a.category,
+        a.description,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -160,7 +174,9 @@ export default function AssetHeroCard({
                 className="w-full sm:w-auto sm:max-w-[300px] inline-flex items-center justify-between gap-2 rounded-lg bg-white/15 hover:bg-white/20 border border-white/25 px-2.5 py-1.5 sm:py-1 text-[11px] font-semibold text-white focus:outline-none focus:ring-1 focus:ring-sky-300 transition"
                 title="Cari & ganti aset pemeliharaan yang ditampilkan"
               >
-                <span className="truncate text-left">{assetInfo.name}</span>
+                <span className="truncate text-left">
+                  {formatAssetKodeNupTipe(assetInfo)}
+                </span>
                 <Icon
                   icon={
                     isAssetDropdownOpen
@@ -184,7 +200,7 @@ export default function AssetHeroCard({
                         type="text"
                         value={assetSearchQuery}
                         onChange={(e) => setAssetSearchQuery(e.target.value)}
-                        placeholder="Cari nama atau merek aset..."
+                        placeholder="Cari kode, NUP, tipe, atau nama aset..."
                         className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:outline-none"
                       />
                       {assetSearchQuery && (
@@ -228,7 +244,9 @@ export default function AssetHeroCard({
                                 : "text-slate-700 hover:bg-slate-50"
                             }`}
                           >
-                            <span className="leading-snug">{a.name}</span>
+                            <span className="leading-snug">
+                              {formatAssetKodeNupTipe(a)}
+                            </span>
                             {isSelected && (
                               <Icon
                                 icon="solar:check-circle-bold"

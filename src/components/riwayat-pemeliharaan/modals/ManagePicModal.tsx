@@ -7,6 +7,7 @@ import type {
   MaintenanceOfficer,
   MasterBarangItem,
 } from "../types";
+import { formatAssetKodeNupTipe } from "../helpers";
 
 interface ManagePicModalProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ interface ManagePicModalProps {
   ) => Promise<boolean>;
   onDeleteAsset: (id: number, name: string) => Promise<void>;
   onAddOfficer: (payload: {
-    maintenance_asset_id: number;
+    maintenance_asset_id?: number | null;
     name: string;
     email: string;
     auth_user_id: string | number | null;
@@ -197,28 +198,41 @@ export default function ManagePicModal({
     }
   };
 
-  // Filter daftar pegawai: hanya tampilkan nama, sembunyikan yang sudah terdaftar di aset terpilih
+  // Filter daftar pegawai: dukung pencarian multi-kata (nama, call_name, email, NIP)
+  // 1 daftar petugas berlaku untuk seluruh aset; tandai yang sudah terdaftar agar tetap terlihat jelas
   const filteredAuthEmployees = useMemo(() => {
-    const existingNames = new Set(
-      officers
-        .filter(
-          (o) =>
-            !selectedAssetIdForOfficer ||
-            !o.maintenance_asset_id ||
-            o.maintenance_asset_id === selectedAssetIdForOfficer
-        )
-        .map((o) => (o.name || "").toLowerCase().trim())
+    const existingOfficerNames = new Set(
+      officers.map((o) => (o.name || "").toLowerCase().trim())
     );
 
-    return authEmployees.filter((emp) => {
-      const empName = (emp.name || "").toLowerCase().trim();
-      if (existingNames.has(empName)) return false;
+    const rawQ = searchEmployeeQuery.toLowerCase().trim();
+    const tokens = rawQ ? rawQ.split(/\s+/).filter(Boolean) : [];
 
-      if (!searchEmployeeQuery.trim()) return true;
-      const q = searchEmployeeQuery.toLowerCase().trim();
-      return empName.includes(q);
-    });
-  }, [authEmployees, officers, searchEmployeeQuery, selectedAssetIdForOfficer]);
+    return authEmployees
+      .filter((emp) => {
+        if (tokens.length === 0) return true;
+        const searchable = [
+          emp.name,
+          emp.call_name,
+          emp.email,
+          emp.employee?.nip,
+          emp.employee?.gelar_depan,
+          emp.employee?.gelar_belakang,
+          emp.employee?.jabatan,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return tokens.every((tok) => searchable.includes(tok));
+      })
+      .map((emp) => {
+        const key = (emp.name || "").toLowerCase().trim();
+        return {
+          ...emp,
+          _alreadyRegistered: existingOfficerNames.has(key),
+        };
+      });
+  }, [authEmployees, officers, searchEmployeeQuery]);
 
   if (!isOpen) return null;
 
@@ -241,7 +255,6 @@ export default function ManagePicModal({
 
   const handleSubmitOfficer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAssetIdForOfficer) return;
     const targetName = selectedEmployee
       ? selectedEmployee.name
       : searchEmployeeQuery.trim();
@@ -250,7 +263,7 @@ export default function ManagePicModal({
     setSavingOfficer(true);
     try {
       const ok = await onAddOfficer({
-        maintenance_asset_id: selectedAssetIdForOfficer,
+        maintenance_asset_id: null,
         name: targetName,
         email: selectedEmployee?.email || "",
         auth_user_id: selectedEmployee?.id || null,
@@ -484,12 +497,10 @@ export default function ManagePicModal({
                                               : "text-slate-900 group-hover:text-[#005baa]"
                                           }`}
                                         >
-                                          {item.display_name}
+                                          {formatAssetKodeNupTipe(item)}
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[10px] text-slate-500 mt-0.5 flex-wrap">
-                                          <span className="font-mono font-semibold text-[#005baa] bg-blue-50 px-1.5 py-0.2 rounded">
-                                            {item.asset_code}
-                                          </span>
+                                          <span>{item.nama}</span>
                                           {item.merk && item.merk !== "-" && (
                                             <>
                                               <span>&bull;</span>
@@ -560,12 +571,10 @@ export default function ManagePicModal({
                             >
                               <div className="min-w-0">
                                 <span className="font-semibold text-slate-900 block truncate text-[11px]">
-                                  {item.display_name}
+                                  {formatAssetKodeNupTipe(item)}
                                 </span>
                                 <div className="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-mono font-semibold text-[#005baa]">
-                                    {item.asset_code}
-                                  </span>
+                                  <span>{item.nama}</span>
                                   <span>&bull;</span>
                                   <span>{item.category}</span>
                                 </div>
@@ -638,11 +647,8 @@ export default function ManagePicModal({
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#005baa] border border-slate-200">
-                                  {asset.asset_code}
-                                </span>
                                 <span className="font-bold text-slate-900 text-xs truncate">
-                                  {asset.name}
+                                  {formatAssetKodeNupTipe(asset)}
                                 </span>
                                 {isCurrent && (
                                   <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold text-emerald-700">
@@ -651,8 +657,7 @@ export default function ManagePicModal({
                                 )}
                               </div>
                               <p className="text-[10px] text-slate-500 mt-0.5">
-                                Lokasi/Kategori: <strong>{asset.category}</strong>
-                                {asset.description ? ` • ${asset.description}` : ""}
+                                {asset.name} &bull; Lokasi/Kategori: <strong>{asset.category}</strong>
                               </p>
                             </div>
 
@@ -685,258 +690,241 @@ export default function ManagePicModal({
             </>
           ) : (
             <>
-              {/* TAB 2: FORM TAMBAH & DAFTAR PETUGAS PEMELIHARAAN */}
-              {availableAssets.length === 0 ? (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center space-y-2">
-                  <Icon
-                    icon="solar:Minimalistic-magnifer-bug-bold"
-                    width={28}
-                    className="mx-auto text-amber-600"
-                  />
-                  <h4 className="font-bold text-amber-950 text-xs">
-                    Belum Ada Aset Pemeliharaan
-                  </h4>
-                  <p className="text-[11px] text-amber-800">
-                    Silakan tambahkan aset terlebih dahulu pada tab{" "}
-                    <strong>1. Kelola Aset BMN</strong> sebelum menunjuk petugas pemeliharaan.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("assets")}
-                    className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-3.5 py-1.5 text-xs font-bold text-white"
-                  >
-                    <span>Ke Tab Kelola Aset BMN &rarr;</span>
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+              {/* TAB 2: FORM TAMBAH & DAFTAR PETUGAS PEMELIHARAAN (1 DAFTAR UNTUK SEMUA ASET) */}
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
                     <div className="flex items-center gap-2 text-indigo-900 font-bold text-xs">
                       <Icon icon="solar:user-plus-bold" width={16} />
-                      <span>Tambah Petugas Baru ke Aset</span>
+                      <span>Tambah Petugas Pemeliharaan (Semua Aset)</span>
+                    </div>
+                    <p className="text-[11px] text-indigo-700/80 mt-0.5">
+                      Petugas yang ditambahkan otomatis memiliki akses monitoring &amp; pencatatan untuk seluruh aset BMN.
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleSubmitOfficer} className="space-y-3">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-semibold text-slate-700">
+                        Pilih Pegawai dari Akun SSO BPOM{" "}
+                        <span className="text-rose-500">*</span>
+                      </label>
+                      {authEmployees.length > 0 && (
+                        <span className="text-[10px] text-slate-400">
+                          {searchEmployeeQuery.trim()
+                            ? `${filteredAuthEmployees.length} pegawai ditemukan`
+                            : `Total: ${authEmployees.length} pegawai`}
+                        </span>
+                      )}
                     </div>
 
-                    <form onSubmit={handleSubmitOfficer} className="space-y-3">
-                      <div>
-                        <label className="block font-semibold text-slate-700 mb-1">
-                          Pilih Aset Fisik BMN <span className="text-rose-500">*</span>
-                        </label>
-                        <select
-                          value={selectedAssetIdForOfficer}
-                          onChange={(e) =>
-                            setSelectedAssetIdForOfficer(Number(e.target.value))
-                          }
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 font-medium focus:border-indigo-600 focus:outline-none"
-                        >
-                          {availableAssets.map((asset) => (
-                            <option key={asset.id} value={asset.id}>
-                              [{asset.asset_code}] {asset.name} ({asset.category})
-                            </option>
-                          ))}
-                        </select>
+                    <div className="relative">
+                      <div className="relative">
+                        <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                          <Icon icon="solar:magnifer-linear" width={15} />
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Ketik nama pegawai, email, atau NIP untuk mencari..."
+                          value={searchEmployeeQuery}
+                          onFocus={() => setIsEmployeeDropdownOpen(true)}
+                          onChange={(e) => {
+                            setSearchEmployeeQuery(e.target.value);
+                            setSelectedEmployee(null);
+                            setIsEmployeeDropdownOpen(true);
+                          }}
+                          className="w-full rounded-xl border border-indigo-200 bg-white pl-9 pr-8 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-600 focus:outline-none transition shadow-2xs"
+                        />
+                        {searchEmployeeQuery && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchEmployeeQuery("");
+                              setSelectedEmployee(null);
+                              setIsEmployeeDropdownOpen(false);
+                            }}
+                            className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-600"
+                            title="Hapus pencarian"
+                          >
+                            <Icon icon="solar:close-circle-bold" width={15} />
+                          </button>
+                        )}
                       </div>
 
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block font-semibold text-slate-700">
-                            Pilih Pegawai dari Akun SSO BPOM{" "}
-                            <span className="text-rose-500">*</span>
-                          </label>
-                          {authEmployees.length > 0 && (
-                            <span className="text-[10px] text-slate-400">
-                              {searchEmployeeQuery.trim()
-                                ? `${filteredAuthEmployees.length} pegawai ditemukan`
-                                : `Total: ${authEmployees.length} pegawai`}
-                            </span>
+                      {/* Dropdown Hasil Pencarian Pegawai */}
+                      {isEmployeeDropdownOpen && (
+                        <div className="absolute left-0 right-0 top-full mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl z-50 divide-y divide-slate-100 animate-in fade-in zoom-in-95 duration-100">
+                          {loadingEmployees ? (
+                            <div className="p-3 text-center text-slate-400 text-xs">
+                              Memuat data pegawai dari SSO Auth BPOM...
+                            </div>
+                          ) : filteredAuthEmployees.length === 0 ? (
+                            <div className="p-3 text-center text-slate-400 text-xs">
+                              Pegawai tidak ditemukan pada akun aktif SSO BPOM.
+                            </div>
+                          ) : (
+                            filteredAuthEmployees.slice(0, 50).map((emp) => {
+                              const already = Boolean(emp._alreadyRegistered);
+                              return (
+                                <button
+                                  key={emp.id}
+                                  type="button"
+                                  disabled={already}
+                                  onClick={() => {
+                                    if (already) return;
+                                    setSelectedEmployee(emp);
+                                    setSearchEmployeeQuery(emp.name);
+                                    setIsEmployeeDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-3.5 py-2.5 transition flex items-center justify-between gap-2 text-xs group ${
+                                    already
+                                      ? "bg-slate-50/70 opacity-70 cursor-not-allowed"
+                                      : "hover:bg-indigo-50/80"
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <span className="font-semibold text-slate-800 group-hover:text-indigo-900 block truncate">
+                                      {emp.name}
+                                    </span>
+                                    {(emp.employee?.jabatan || emp.email) && (
+                                      <span className="text-[10px] text-slate-400 block truncate">
+                                        {emp.employee?.jabatan || emp.email}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {already ? (
+                                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded font-semibold shrink-0">
+                                      ✓ Sudah Terdaftar
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] text-indigo-600 font-semibold opacity-0 group-hover:opacity-100 transition shrink-0">
+                                      + Pilih
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })
                           )}
                         </div>
+                      )}
+                    </div>
 
-                        <div className="relative">
-                          <div className="relative">
-                            <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
-                              <Icon icon="solar:magnifer-linear" width={15} />
+                    {selectedEmployee && (
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-2.5 flex items-center justify-between text-xs text-indigo-950 mt-2">
+                        <div className="flex items-center gap-2">
+                          <Icon
+                            icon="solar:check-circle-bold"
+                            width={16}
+                            className="text-emerald-600 shrink-0"
+                          />
+                          <div>
+                            <span className="font-bold block leading-tight">
+                              {selectedEmployee.name}
                             </span>
-                            <input
-                              type="text"
-                              placeholder="Ketik nama pegawai untuk mencari..."
-                              value={searchEmployeeQuery}
-                              onFocus={() => setIsEmployeeDropdownOpen(true)}
-                              onChange={(e) => {
-                                setSearchEmployeeQuery(e.target.value);
-                                setSelectedEmployee(null);
-                                setIsEmployeeDropdownOpen(true);
-                              }}
-                              className="w-full rounded-xl border border-indigo-200 bg-white pl-9 pr-8 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-600 focus:outline-none transition shadow-2xs"
-                            />
-                            {searchEmployeeQuery && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setSearchEmployeeQuery("");
-                                  setSelectedEmployee(null);
-                                  setIsEmployeeDropdownOpen(false);
-                                }}
-                                className="absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 hover:text-slate-600"
-                                title="Hapus pencarian"
-                              >
-                                <Icon icon="solar:close-circle-bold" width={15} />
-                              </button>
-                            )}
+                            <span className="text-[10px] text-indigo-700 block">
+                              Siap diberi akses monitoring untuk seluruh aset BMN
+                            </span>
                           </div>
-
-                          {/* Dropdown Hasil Pencarian Langsung Muncul Saat Diketik (Hanya Nama, Tanpa NIP) */}
-                          {isEmployeeDropdownOpen &&
-                            searchEmployeeQuery.trim().length > 0 && (
-                              <div className="absolute left-0 right-0 top-full mt-1.5 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl z-50 divide-y divide-slate-100 animate-in fade-in zoom-in-95 duration-100">
-                                {loadingEmployees ? (
-                                  <div className="p-3 text-center text-slate-400 text-xs">
-                                    Memuat data pegawai dari SSO Auth BPOM...
-                                  </div>
-                                ) : filteredAuthEmployees.length === 0 ? (
-                                  <div className="p-3 text-center text-slate-400 text-xs">
-                                    Tidak ada pegawai yang cocok atau nama sudah terdaftar sebagai petugas.
-                                  </div>
-                                ) : (
-                                  filteredAuthEmployees.map((emp) => (
-                                    <button
-                                      key={emp.id}
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedEmployee(emp);
-                                        setSearchEmployeeQuery(emp.name);
-                                        setIsEmployeeDropdownOpen(false);
-                                      }}
-                                      className="w-full text-left px-3.5 py-2.5 hover:bg-indigo-50/80 transition flex items-center justify-between text-xs group"
-                                    >
-                                      <span className="font-semibold text-slate-800 group-hover:text-indigo-900">
-                                        {emp.name}
-                                      </span>
-                                      <span className="text-[10px] text-indigo-600 font-semibold opacity-0 group-hover:opacity-100 transition">
-                                        + Pilih
-                                      </span>
-                                    </button>
-                                  ))
-                                )}
-                              </div>
-                            )}
                         </div>
-
-                        {selectedEmployee && (
-                          <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-2.5 flex items-center justify-between text-xs text-indigo-950 mt-2">
-                            <div className="flex items-center gap-2">
-                              <Icon
-                                icon="solar:check-circle-bold"
-                                width={16}
-                                className="text-emerald-600 shrink-0"
-                              />
-                              <div>
-                                <span className="font-bold block leading-tight">
-                                  {selectedEmployee.name}
-                                </span>
-                                <span className="text-[10px] text-indigo-700 block">
-                                  Siap ditugaskan ke aset ini
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedEmployee(null);
-                                setSearchEmployeeQuery("");
-                              }}
-                              className="text-[10px] text-slate-400 hover:text-rose-600 underline font-medium"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex justify-end pt-1">
                         <button
-                          type="submit"
-                          disabled={savingOfficer}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-indigo-700 active:scale-95 transition disabled:opacity-50"
+                          type="button"
+                          onClick={() => {
+                            setSelectedEmployee(null);
+                            setSearchEmployeeQuery("");
+                          }}
+                          className="text-[10px] text-slate-400 hover:text-rose-600 underline font-medium"
                         >
-                          <Icon icon="solar:check-circle-bold" width={15} />
-                          <span>
-                            {savingOfficer
-                              ? "Menyimpan..."
-                              : "Beri Hak Akses Petugas"}
-                          </span>
+                          Batal
                         </button>
                       </div>
-                    </form>
+                    )}
                   </div>
 
-                  {/* Daftar Petugas Aktif */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                        <Icon
-                          icon="solar:shield-check-bold"
-                          width={15}
-                          className="text-emerald-600"
-                        />
-                        <span>Daftar Petugas yang Memiliki Hak Akses Saat Ini</span>
-                      </h4>
-                      <span className="text-[11px] font-semibold text-slate-400 font-mono">
-                        {officers.length} Petugas Terdaftar
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingOfficer || (!selectedEmployee && !searchEmployeeQuery.trim())}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-indigo-700 active:scale-95 transition disabled:opacity-50"
+                    >
+                      <Icon icon="solar:check-circle-bold" width={15} />
+                      <span>
+                        {savingOfficer
+                          ? "Menyimpan..."
+                          : "Beri Hak Akses Petugas"}
                       </span>
-                    </div>
-
-                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
-                      <div className="divide-y divide-slate-100">
-                        {officers.length === 0 ? (
-                          <div className="p-6 text-center text-slate-400">
-                            Belum ada petugas yang didaftarkan untuk aset ini.
-                          </div>
-                        ) : (
-                          officers.map((officer, idx) => (
-                            <div
-                              key={officer.id}
-                              className="p-3 sm:px-4 sm:py-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 text-xs shrink-0">
-                                  {idx + 1}
-                                </span>
-                                <div className="min-w-0">
-                                  <span className="font-bold text-slate-900 text-xs block truncate">
-                                    {officer.name}
-                                  </span>
-                                  <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-slate-400 flex-wrap">
-                                    <span className="bg-slate-100 px-1.5 py-0.2 rounded text-slate-600">
-                                      {officer.asset?.name || "Aset BMN"}
-                                    </span>
-                                    <span>&bull;</span>
-                                    <span>Ditunjuk oleh: {officer.added_by_name}</span>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onDeleteOfficer(officer.id, officer.name)
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition shrink-0"
-                                title="Cabut kewenangan teknisi ini"
-                              >
-                                <Icon
-                                  icon="solar:trash-bin-trash-bold"
-                                  width={13}
-                                />
-                                <span>Cabut Akses</span>
-                              </button>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
+                    </button>
                   </div>
-                </>
-              )}
+                </form>
+              </div>
+
+              {/* Daftar Petugas Aktif */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                    <Icon
+                      icon="solar:shield-check-bold"
+                      width={15}
+                      className="text-emerald-600"
+                    />
+                    <span>Daftar Petugas yang Memiliki Hak Akses Saat Ini</span>
+                  </h4>
+                  <span className="text-[11px] font-semibold text-slate-400 font-mono">
+                    {officers.length} Petugas Terdaftar
+                  </span>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+                  <div className="divide-y divide-slate-100">
+                    {officers.length === 0 ? (
+                      <div className="p-6 text-center text-slate-400">
+                        Belum ada petugas yang didaftarkan.
+                      </div>
+                    ) : (
+                      officers.map((officer, idx) => (
+                        <div
+                          key={officer.id}
+                          className="p-3 sm:px-4 sm:py-3 flex items-center justify-between gap-3 hover:bg-slate-50 transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 font-bold text-indigo-700 text-xs shrink-0">
+                              {idx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <span className="font-bold text-slate-900 text-xs block truncate">
+                                {officer.name}
+                              </span>
+                              <div className="flex items-center gap-1.5 mt-0.5 text-[9px] text-slate-400 flex-wrap">
+                                <span className="bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded text-emerald-700 font-semibold">
+                                  Semua Aset BMN
+                                </span>
+                                <span>&bull;</span>
+                                <span>Ditunjuk oleh: {officer.added_by_name}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onDeleteOfficer(officer.id, officer.name)
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition shrink-0"
+                            title="Cabut kewenangan teknisi ini"
+                          >
+                            <Icon
+                              icon="solar:trash-bin-trash-bold"
+                              width={13}
+                            />
+                            <span>Cabut Akses</span>
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
             </>
           )}
         </div>
