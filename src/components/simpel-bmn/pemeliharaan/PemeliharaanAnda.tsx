@@ -288,6 +288,17 @@ export default function PemeliharaanAndaSimpelBmn() {
 
     return (
         <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
+            {/* Baris Navigasi Kembali ke Beranda SIMPEL BMN */}
+            <div className="flex items-center justify-between gap-2">
+                <Link
+                    href="/simpel-bmn"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:border-[#005baa]/40 hover:bg-blue-50/60 hover:text-[#005baa] transition"
+                >
+                    <Icon icon="solar:arrow-left-linear" width={16} />
+                    <span>Kembali ke SIMPEL BMN</span>
+                </Link>
+            </div>
+
             {/* Hero Banner — Selaras dengan Tema Pemeliharaan Rutin */}
             <div className="relative rounded-2xl bg-gradient-to-r from-[#072448] via-[#0b3c68] to-[#005baa] p-4 sm:p-6 text-white shadow-md">
                 <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
