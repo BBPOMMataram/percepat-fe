@@ -67,16 +67,8 @@ export function buildOpeningText(isoDate: string, tempat: string): string {
   return `Pada hari ini ${NAMA_HARI[date.getDay()]}, tanggal ${terbilang(day)} ${NAMA_BULAN[month - 1]} Tahun ${terbilang(year)}, bertempat di ${tempat}, kami yang bertandatangan di bawah ini :`;
 }
 
-/**
- * Periode bawaan = triwulan terakhir yang sudah selesai, karena laporan evaluasi disusun setelah triwulan berakhir
- * (mis. Juli -> Triwulan II, Desember -> Triwulan III, Januari -> Triwulan IV tahun sebelumnya).
- */
-export function defaultReportPeriod(now: Date = new Date()): { year: number; quarter: string } {
-  const currentQuarter = Math.floor(now.getMonth() / 3) + 1;
-  return currentQuarter === 1
-    ? { year: now.getFullYear() - 1, quarter: "TW4" }
-    : { year: now.getFullYear(), quarter: `TW${currentQuarter - 1}` };
-}
+// Periode bawaan dipindah ke modul ringan agar halaman lain (mis. Tabel Efisiensi) tidak ikut memuat jsPDF
+export { defaultReportPeriod } from "./reportPeriod";
 
 // ==========================================
 // Penandatangan (dari bbpo_auth via backend)

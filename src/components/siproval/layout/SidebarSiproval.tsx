@@ -135,6 +135,13 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       active: "/siproval/tu/matriks-rekomendasi",
     },
     {
+      name: "Tabel Efisiensi",
+      description: "Monitoring efisiensi penggunaan anggaran berdasarkan capaian output dan realisasi input kegiatan.",
+      icon: "solar:chart-2-bold",
+      url: "/siproval/tu/tabel-efisiensi",
+      active: "/siproval/tu/tabel-efisiensi",
+    },
+    {
       name: "Eksport Laporan",
       description: "Berita Acara Evaluasi Internal gabungan Volume (Realisasi RO) dan Anggaran (Budget Mapping)",
       icon: "solar:printer-bold",

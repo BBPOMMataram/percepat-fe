@@ -3,50 +3,109 @@
 import React from "react";
 import {
   EFISIENSI_COLORS,
+  EFISIENSI_STATUS_BADGE,
   EFISIENSI_SUMMARY_KEYS,
   EFISIENSI_VALUE_KEYS,
   type EfisiensiCells,
   type EfisiensiData,
+  type EfisiensiRow,
+  type EfisiensiStatus,
   type EfisiensiSummary,
 } from "./efisiensiTypes";
 
-type Props = {
-  data: EfisiensiData | null;
-  sectionNumber: number;
-  sectionTitle: string;
+/**
+ * "report": tampilan dokumen resmi (pratinjau Ekspor Laporan TU).
+ * "web": tampilan menu Tabel Efisiensi (warna SIPROVAL, kesimpulan berlabel).
+ * Struktur kolom & isi sel sama persis; teks sel diambil apa adanya dari backend.
+ */
+export type EfisiensiTableVariant = "report" | "web";
+
+type TableStyle = {
+  table: string;
+  cell: string;
+  head: string;
+  headRowClass: string;
+  headRowStyle?: React.CSSProperties;
+  sasaranClass: string;
+  sasaranStyle?: React.CSSProperties;
+  totalClass: string;
+  totalStyle?: React.CSSProperties;
+  rowClass: string;
 };
 
-const CELL = "border border-black px-2 py-1.5 text-center align-middle";
-const HEAD = `${CELL} font-bold`;
+const REPORT_CELL = "border border-black px-2 py-1.5 text-center align-middle";
+const WEB_CELL = "border border-slate-200 px-3 py-2 text-center align-middle";
 
-function TableHead({ firstLabel }: { firstLabel: string }) {
+const TABLE_STYLES: Record<EfisiensiTableVariant, TableStyle> = {
+  report: {
+    table: "w-full border-collapse border border-black text-[11.5px] text-black",
+    cell: REPORT_CELL,
+    head: `${REPORT_CELL} font-bold`,
+    headRowClass: "",
+    headRowStyle: { backgroundColor: EFISIENSI_COLORS.headerHex },
+    sasaranClass: "font-bold",
+    sasaranStyle: { backgroundColor: EFISIENSI_COLORS.sasaranHex },
+    totalClass: "font-bold",
+    totalStyle: { backgroundColor: EFISIENSI_COLORS.totalHex },
+    rowClass: "",
+  },
+  web: {
+    table: "w-full border-collapse text-sm text-slate-800",
+    cell: WEB_CELL,
+    head: `${WEB_CELL} font-semibold`,
+    headRowClass: "bg-[#014083]/5 text-[#014083]",
+    sasaranClass: "bg-slate-100 font-semibold text-slate-900",
+    totalClass: "bg-[#014083]/10 font-bold text-slate-900",
+    rowClass: "hover:bg-slate-50",
+  },
+};
+
+function TableHead({ firstLabel, style }: { firstLabel: string; style: TableStyle }) {
   return (
     <thead>
-      <tr style={{ backgroundColor: EFISIENSI_COLORS.headerHex }}>
-        <th rowSpan={2} className={`${HEAD} w-10`}>No</th>
-        <th rowSpan={2} className={HEAD}>{firstLabel}</th>
-        <th colSpan={3} className={HEAD}>Output</th>
-        <th colSpan={3} className={HEAD}>Input (anggaran)</th>
-        <th rowSpan={2} className={HEAD}>IE</th>
-        <th rowSpan={2} className={HEAD}>TE</th>
-        <th rowSpan={2} className={HEAD}>Capaian TE</th>
-        <th rowSpan={2} className={HEAD}>Kesimpulan</th>
+      <tr className={style.headRowClass || undefined} style={style.headRowStyle}>
+        <th rowSpan={2} className={`${style.head} w-10`}>No</th>
+        <th rowSpan={2} className={style.head}>{firstLabel}</th>
+        <th colSpan={3} className={style.head}>Output</th>
+        <th colSpan={3} className={style.head}>Input (anggaran)</th>
+        <th rowSpan={2} className={style.head}>IE</th>
+        <th rowSpan={2} className={style.head}>TE</th>
+        <th rowSpan={2} className={style.head}>Capaian TE</th>
+        <th rowSpan={2} className={style.head}>Kesimpulan</th>
       </tr>
-      <tr style={{ backgroundColor: EFISIENSI_COLORS.headerHex }}>
+      <tr className={style.headRowClass || undefined} style={style.headRowStyle}>
         {["T", "R", "%", "T", "R", "%"].map((label, idx) => (
-          <th key={idx} className={HEAD}>{label}</th>
+          <th key={idx} className={style.head}>{label}</th>
         ))}
       </tr>
     </thead>
   );
 }
 
-function ValueCells({ cells, keys }: { cells: EfisiensiCells; keys: ReadonlyArray<keyof EfisiensiCells> }) {
+function ValueCells({
+  cells,
+  keys,
+  status,
+  variant,
+  style,
+}: {
+  cells: EfisiensiCells;
+  keys: ReadonlyArray<keyof EfisiensiCells>;
+  status: EfisiensiStatus;
+  variant: EfisiensiTableVariant;
+  style: TableStyle;
+}) {
   return (
     <>
       {keys.map((key) => (
-        <td key={key} className={`${CELL} whitespace-nowrap`}>
-          {cells[key]}
+        <td key={key} className={`${style.cell} whitespace-nowrap`}>
+          {variant === "web" && key === "kesimpulan" ? (
+            <span className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold ${EFISIENSI_STATUS_BADGE[status]}`}>
+              {cells[key]}
+            </span>
+          ) : (
+            cells[key]
+          )}
         </td>
       ))}
     </>
@@ -54,11 +113,25 @@ function ValueCells({ cells, keys }: { cells: EfisiensiCells; keys: ReadonlyArra
 }
 
 /** Baris sasaran / TOTAL: label melebar sampai kolom realisasi output (format laporan resmi). */
-function SummaryRow({ label, summary, background }: { label: string; summary: EfisiensiSummary; background: string }) {
+function SummaryRow({
+  label,
+  summary,
+  rowClass,
+  rowStyle,
+  variant,
+  style,
+}: {
+  label: string;
+  summary: EfisiensiSummary;
+  rowClass: string;
+  rowStyle?: React.CSSProperties;
+  variant: EfisiensiTableVariant;
+  style: TableStyle;
+}) {
   return (
-    <tr className="font-bold" style={{ backgroundColor: background }}>
-      <td colSpan={4} className={`${CELL} text-left`}>{label}</td>
-      <ValueCells cells={summary.cells} keys={EFISIENSI_SUMMARY_KEYS} />
+    <tr className={rowClass} style={rowStyle}>
+      <td colSpan={4} className={`${style.cell} text-left`}>{label}</td>
+      <ValueCells cells={summary.cells} keys={EFISIENSI_SUMMARY_KEYS} status={summary.status} variant={variant} style={style} />
     </tr>
   );
 }
@@ -71,6 +144,103 @@ function TableTitle({ title, periode }: { title: string; periode: string }) {
     </div>
   );
 }
+
+/** Tabel Efisiensi Kegiatan (per RO). */
+export function EfisiensiKegiatanTable({
+  data,
+  variant = "report",
+}: {
+  data: EfisiensiData;
+  variant?: EfisiensiTableVariant;
+}) {
+  const style = TABLE_STYLES[variant];
+  return (
+    <div className="overflow-x-auto">
+      <table className={style.table}>
+        <TableHead firstLabel="KRO" style={style} />
+        <tbody>
+          {data.kegiatan.rows.map((row: EfisiensiRow) => (
+            <tr key={`${row.no}-${row.kode}`} className={style.rowClass || undefined}>
+              <td className={style.cell}>{row.no}</td>
+              {variant === "web" ? (
+                <td className={`${style.cell} min-w-[220px] text-left`}>
+                  <span className="block font-semibold text-slate-900">{row.kode}</span>
+                  {row.nama && row.nama !== row.kode && (
+                    <span className="block text-xs text-slate-500">{row.nama}</span>
+                  )}
+                </td>
+              ) : (
+                <td className={style.cell} title={row.nama}>{row.kode}</td>
+              )}
+              <ValueCells cells={row.cells} keys={EFISIENSI_VALUE_KEYS} status={row.status} variant={variant} style={style} />
+            </tr>
+          ))}
+          <SummaryRow
+            label="TOTAL"
+            summary={data.kegiatan.total}
+            rowClass={style.totalClass}
+            rowStyle={style.totalStyle}
+            variant={variant}
+            style={style}
+          />
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Tabel Efisiensi Indikator Kinerja (per IKSK, dikelompokkan per sasaran kegiatan). */
+export function EfisiensiIkskTable({
+  data,
+  variant = "report",
+}: {
+  data: EfisiensiData;
+  variant?: EfisiensiTableVariant;
+}) {
+  const style = TABLE_STYLES[variant];
+  return (
+    <div className="overflow-x-auto">
+      <table className={style.table}>
+        <TableHead firstLabel="Indikator" style={style} />
+        <tbody>
+          {data.iksk.groups.map((group) => (
+            <React.Fragment key={group.no}>
+              <SummaryRow
+                label={group.sasaran}
+                summary={group.summary}
+                rowClass={style.sasaranClass}
+                rowStyle={style.sasaranStyle}
+                variant={variant}
+                style={style}
+              />
+              {group.rows.map((row) => (
+                <tr key={row.no} className={style.rowClass || undefined}>
+                  <td className={style.cell}>{row.no}</td>
+                  <td className={`${style.cell} min-w-[260px] text-left`}>{row.nama}</td>
+                  <ValueCells cells={row.cells} keys={EFISIENSI_VALUE_KEYS} status={row.status} variant={variant} style={style} />
+                </tr>
+              ))}
+            </React.Fragment>
+          ))}
+          <SummaryRow
+            label="TOTAL"
+            summary={data.iksk.total}
+            rowClass={style.totalClass}
+            rowStyle={style.totalStyle}
+            variant={variant}
+            style={style}
+          />
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+type Props = {
+  data: EfisiensiData | null;
+  sectionNumber: number;
+  sectionTitle: string;
+};
 
 /** Pratinjau Tabel Efisiensi Kegiatan (per RO) dan Indikator Kinerja (per IKSK). Angka apa adanya dari backend. */
 export default function EfisiensiTables({ data, sectionNumber, sectionTitle }: Props) {
@@ -97,45 +267,12 @@ export default function EfisiensiTables({ data, sectionNumber, sectionTitle }: P
 
           <div className="space-y-2">
             <TableTitle title={data.kegiatan.title} periode={data.periode_label} />
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse border border-black text-[11.5px] text-black">
-                <TableHead firstLabel="KRO" />
-                <tbody>
-                  {data.kegiatan.rows.map((row) => (
-                    <tr key={`${row.no}-${row.kode}`}>
-                      <td className={CELL}>{row.no}</td>
-                      <td className={CELL} title={row.nama}>{row.kode}</td>
-                      <ValueCells cells={row.cells} keys={EFISIENSI_VALUE_KEYS} />
-                    </tr>
-                  ))}
-                  <SummaryRow label="TOTAL" summary={data.kegiatan.total} background={EFISIENSI_COLORS.totalHex} />
-                </tbody>
-              </table>
-            </div>
+            <EfisiensiKegiatanTable data={data} />
           </div>
 
           <div className="space-y-2 print:break-before-page">
             <TableTitle title={data.iksk.title} periode={data.periode_label} />
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse border border-black text-[11.5px] text-black">
-                <TableHead firstLabel="Indikator" />
-                <tbody>
-                  {data.iksk.groups.map((group) => (
-                    <React.Fragment key={group.no}>
-                      <SummaryRow label={group.sasaran} summary={group.summary} background={EFISIENSI_COLORS.sasaranHex} />
-                      {group.rows.map((row) => (
-                        <tr key={row.no}>
-                          <td className={CELL}>{row.no}</td>
-                          <td className={`${CELL} min-w-[260px] text-left`}>{row.nama}</td>
-                          <ValueCells cells={row.cells} keys={EFISIENSI_VALUE_KEYS} />
-                        </tr>
-                      ))}
-                    </React.Fragment>
-                  ))}
-                  <SummaryRow label="TOTAL" summary={data.iksk.total} background={EFISIENSI_COLORS.totalHex} />
-                </tbody>
-              </table>
-            </div>
+            <EfisiensiIkskTable data={data} />
           </div>
 
           {data.notes.length > 0 && (

@@ -61,7 +61,6 @@ export default function BudgetMapping() {
   const thisYear = new Date().getFullYear();
   const { user } = useSelector((state: RootState) => state.auth);
   const [years, setYears] = useState<BudgetYear[]>([]);
-  const [spreadsheetName, setSpreadsheetName] = useState<string>("Spreadsheet Terintegrasi");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -127,10 +126,6 @@ export default function BudgetMapping() {
       setYears(normalized);
       setError("");
 
-      const sName = raw?.spreadsheet?.name || raw?.data?.spreadsheet?.name;
-      if (sName) {
-        setSpreadsheetName(sName);
-      }
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } };
       setError(e.response?.data?.message || "Gagal memuat daftar tahun mapping anggaran.");
@@ -248,50 +243,6 @@ export default function BudgetMapping() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Total Tahun
-              </p>
-              <p className="mt-1 text-xl font-bold text-slate-900">
-                {loading ? "..." : years.length}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Mapping Anggaran
-              </p>
-              <p className="mt-1 text-sm font-bold text-slate-900">Per Tahun</p>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                Data alokasi anggaran dan serapan
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Sumber Data
-              </p>
-              <p className="mt-1 text-sm font-bold text-slate-900">Database Lokal Mandiri</p>
-              <p className="mt-0.5 text-[11px] text-slate-500 truncate max-w-44" title={spreadsheetName}>
-                {spreadsheetName}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Header section with Action Buttons */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
