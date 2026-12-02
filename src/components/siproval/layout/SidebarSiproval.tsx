@@ -138,7 +138,7 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       name: "Eksport Laporan",
       description: "Berita Acara Evaluasi Internal gabungan Volume (Realisasi RO) dan Anggaran (Budget Mapping)",
       icon: "solar:printer-bold",
-      url: "/siproval/tu/laporan-evaluasi?quarter=TW2",
+      url: "/siproval/tu/laporan-evaluasi",
       active: "/siproval/tu/laporan-evaluasi",
     },
   ],
