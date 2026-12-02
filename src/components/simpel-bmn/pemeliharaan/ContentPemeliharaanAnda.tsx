@@ -1,5 +1,6 @@
 import { showAlert } from "@/features/alertSlice";
 import api from "@/utils/api";
+import { Icon } from "@iconify/react";
 import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
@@ -306,184 +307,241 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
     }
 
     return (
-        <>
-            <h2 className="mb-10 font-bold text-lg lg:text-3xl font-serif">Data Pemeliharaan Anda</h2>
+        <div className="space-y-4">
+            {/* Toolbar Filter — Selaras dengan Pemeliharaan Rutin */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                    <select
+                        value={statusFilter}
+                        onChange={handleStatusFilterChange}
+                        className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                    >
+                        <option value="all">Semua Status</option>
+                        <option value="open">Status: Open</option>
+                        <option value="closed">Status: Closed</option>
+                    </select>
 
-            {/* Filter Controls */}
-            <div className="flex flex-wrap items-center gap-1.5 p-2 mb-1 bg-base-200 rounded-xl border border-base-300">
-                {/* Tampilkan */}
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">
-                        Tampilkan
-                    </span>
-                    <select value={perPage} onChange={handlePerPageChange} className="join-item select select-bordered select-sm w-16 text-xs">
-                        <option value="5">5</option>
-                        <option value="10">10</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
+                    <select
+                        value={perPage}
+                        onChange={handlePerPageChange}
+                        className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                        title="Tampilkan per halaman"
+                    >
+                        <option value="5">5 / hal</option>
+                        <option value="10">10 / hal</option>
+                        <option value="25">25 / hal</option>
+                        <option value="50">50 / hal</option>
                     </select>
                 </div>
-                <div className="w-px h-5 bg-base-300" />
-                {/* Status */}
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">
-                        Status
-                    </span>
-                    <select value={statusFilter} onChange={handleStatusFilterChange} className="join-item select select-bordered select-sm w-24 text-xs">
-                        <option value="all">Semua</option>
-                        <option value="open">Open</option>
-                        <option value="closed">Closed</option>
-                    </select>
-                </div>
+
+                <span className="text-xs text-slate-500">
+                    Total Laporan Anda: <strong className="text-slate-800">{totalItems}</strong>
+                </span>
             </div>
 
-            <div className="overflow-x-auto rounded-2xl shadow-sm border border-gray-200 bg-white">
-                <table className="table table-zebra">
-                    <thead className="bg-primary text-primary-content uppercase text-xs">
-                        <tr>
-                            <th className="px-4 py-3 text-left">#</th>
-                            <th className="px-4 py-3 text-left">Kode</th>
-                            <th className="px-4 py-3 text-left">Status</th>
-                            <th className="px-4 py-3 text-left">Tipe Barang</th>
-                            <th className="px-4 py-3 text-left">Kode Barang / NUP</th>
-                            <th className="px-4 py-3 text-left">Tanggal Lapor</th>
-                            <th className="px-4 py-3 text-left">Pelapor</th>
-                            <th className="px-4 py-3 text-left">Rating</th>
-                            <th className="px-4 py-3 text-center">##</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {displayData.length === 0 ? (
-                            <tr>
-                                <td colSpan={8} className="text-center py-6 text-gray-500">
-                                    {statusFilter !== "all"
-                                        ? `Tidak ada data pemeliharaan dengan status "${statusFilter}"`
-                                        : "Belum ada data pemeliharaan"}
-                                </td>
+            {/* Tabel Pemeliharaan Anda — Selaras dengan Pemeliharaan Rutin */}
+            <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-700 font-semibold text-[11px] uppercase tracking-wider">
+                                <th className="px-3.5 py-3 text-center w-12">NO</th>
+                                <th className="px-3.5 py-3">KODE</th>
+                                <th className="px-3.5 py-3 text-center">STATUS</th>
+                                <th className="px-3.5 py-3">TIPE BARANG</th>
+                                <th className="px-3.5 py-3">KODE BARANG / NUP</th>
+                                <th className="px-3.5 py-3 whitespace-nowrap">TANGGAL LAPOR</th>
+                                <th className="px-3.5 py-3">PELAPOR</th>
+                                <th className="px-3.5 py-3 text-center">RATING</th>
+                                <th className="px-3.5 py-3 text-center">AKSI</th>
                             </tr>
-                        ) : (
-                            displayData.map((item, index) => (
-                                <tr
-                                    key={item.id}
-                                    className={`border-t transition`}
-                                >
-                                    <td className="px-4 py-3 font-medium">{getStartingNumber() + index}</td>
-                                    <td className="px-4 py-3 font-semibold capitalize">
-                                        {item.code}
-                                    </td>
-                                    <td className={`px-4 py-3 font-semibold ${item.status === 'open' ? 'text-bpom-green' : 'text-red-500'}`}>{item.status}</td>
-                                    <td className={`px-4 py-3 uppercase`}>{item.tipe}</td>
-                                    <td className="px-4 py-3 text-sm">
-                                        {item.barang_new_pemeliharaan?.length > 0 ? (
-                                            <div className="flex flex-col gap-1">
-                                                {item.barang_new_pemeliharaan.map((b: any) => (
-                                                    b.barang ? (
-                                                        <span key={b.id} className="badge badge-ghost badge-sm font-mono whitespace-nowrap">
-                                                            {b.barang.kode} / {b.barang.nup}
-                                                        </span>
-                                                    ) : null
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <span className="text-gray-400">-</span>
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3 text-sm ">
-                                        {dayjs(item.created_at).format("DD MMM YYYY")}
-                                        <br />
-                                        {dayjs(item.created_at).format("HH:mm:ss")}
-                                    </td>
-                                    <td className={`px-4 py-3 uppercase`}>{item.pelapor?.auth_user?.call_name || item.pelapor?.auth_user?.name}</td>
-                                    <td className="px-4 py-3 text-center">
-                                        {(() => {
-                                            const dr = getDisplayedRating(item.code, item);
-                                            if (!dr) return '-';
-                                            const rounded = Math.round(Number(dr.rating));
-                                            return (
-                                                <div className="flex items-center justify-center gap-2">
-                                                    <div className="text-yellow-400 font-semibold">{Array.from({ length: 5 }, (_, i) => i < rounded ? '★' : '☆').join('')}</div>
-                                                    <div className="text-sm">{rounded}/5</div>
-                                                    {dr.comment && <button className="btn btn-ghost btn-xs tooltip" data-tip={dr.comment}>i</button>}
-                                                </div>
-                                            );
-                                        })()}
-                                    </td>
-                                    <td className="px-4 py-3 text-center">
-                                        <div className="flex items-center justify-center gap-2">
-                                            <button
-                                                onClick={() => handleOpenDetail(item.code)}
-                                                className="btn btn-sm btn-accent btn-soft"
-                                            >
-                                                <span className="hidden lg:block">Detail</span>
-                                                <span className="material-symbols-outlined">
-                                                    visibility
-                                                </span>
-                                            </button>
-
-                                            {/* Show Rate button only for items reported by current user and not already rated locally */}
-                                            {String(item.pelapor?.external_user_id) === String(currentUserId) && (
-                                                <button
-                                                    onClick={() => handleOpenRating(item.code)}
-                                                    className="btn btn-sm btn-primary btn-soft"
-                                                    disabled={Boolean(ratedCodes[item.code]) || Boolean(item.rating) || item.status !== 'closed'}
-                                                    title={
-                                                        (Boolean(ratedCodes[item.code]) || Boolean(item.rating))
-                                                            ? 'Sudah dirating'
-                                                            : item.status !== 'closed'
-                                                                ? 'Pemeliharaan belum closed'
-                                                                : 'Beri rating'
-                                                    }
-                                                >
-                                                    <span className="hidden lg:block">Rate</span>
-                                                    <span className="material-symbols-outlined">star</span>
-                                                </button>
-                                            )}
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-slate-700">
+                            {displayData.length === 0 ? (
+                                <tr>
+                                    <td colSpan={9} className="py-12 text-center text-slate-400">
+                                        <div className="flex flex-col items-center gap-1.5">
+                                            <Icon icon="solar:inbox-line-linear" width={28} className="text-slate-300" />
+                                            <span className="font-semibold text-xs">
+                                                {statusFilter !== "all"
+                                                    ? `Tidak ada data pemeliharaan dengan status "${statusFilter}"`
+                                                    : "Belum ada data pemeliharaan"}
+                                            </span>
                                         </div>
                                     </td>
                                 </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
+                            ) : (
+                                displayData.map((item, index) => (
+                                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                                        <td className="px-3.5 py-3 text-center font-mono text-slate-500">
+                                            {getStartingNumber() + index}
+                                        </td>
+                                        <td className="px-3.5 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                                            {item.code}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-center">
+                                            {item.status === "open" ? (
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200/80">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                                    Open
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200/80">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                                                    {item.status === "closed" ? "Closed" : item.status}
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3.5 py-3">
+                                            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-700 border border-slate-200/70 whitespace-nowrap">
+                                                {item.tipe}
+                                            </span>
+                                        </td>
+                                        <td className="px-3.5 py-3">
+                                            {item.barang_new_pemeliharaan?.length > 0 ? (
+                                                <div className="flex flex-col gap-1">
+                                                    {item.barang_new_pemeliharaan.map((b: any) =>
+                                                        b.barang ? (
+                                                            <span
+                                                                key={b.id}
+                                                                className="inline-flex w-fit rounded-md bg-blue-50/70 px-2 py-0.5 text-[11px] font-mono font-medium text-[#005baa] border border-blue-100 whitespace-nowrap"
+                                                            >
+                                                                {b.barang.kode} / {b.barang.nup}
+                                                            </span>
+                                                        ) : null
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-slate-300">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-3.5 py-3 whitespace-nowrap">
+                                            <div className="font-semibold text-slate-800">
+                                                {dayjs(item.created_at).format("DD MMM YYYY")}
+                                            </div>
+                                            <div className="text-[11px] font-mono text-slate-400">
+                                                {dayjs(item.created_at).format("HH:mm:ss")}
+                                            </div>
+                                        </td>
+                                        <td className="px-3.5 py-3 font-medium text-slate-800 uppercase">
+                                            {item.pelapor?.auth_user?.call_name || item.pelapor?.auth_user?.name || "-"}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-center">
+                                            {(() => {
+                                                const dr = getDisplayedRating(item.code, item);
+                                                if (!dr) return <span className="text-slate-300">-</span>;
+                                                const rounded = Math.round(Number(dr.rating));
+                                                return (
+                                                    <div className="inline-flex items-center justify-center gap-1.5">
+                                                        <span className="text-amber-400 text-xs tracking-tight">
+                                                            {Array.from({ length: 5 }, (_, i) => (i < rounded ? "★" : "☆")).join("")}
+                                                        </span>
+                                                        <span className="text-[11px] font-semibold text-slate-600">{rounded}/5</span>
+                                                        {dr.comment && (
+                                                            <button
+                                                                type="button"
+                                                                className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-500 tooltip"
+                                                                data-tip={dr.comment}
+                                                            >
+                                                                i
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-center">
+                                            <div className="flex items-center justify-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenDetail(item.code)}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#005baa]/40 hover:bg-blue-50/60 hover:text-[#005baa] transition"
+                                                >
+                                                    <Icon icon="solar:eye-linear" width={15} />
+                                                    <span className="hidden lg:inline">Detail</span>
+                                                </button>
+
+                                                {/* Show Rate button only for items reported by current user and not already rated locally */}
+                                                {String(item.pelapor?.external_user_id) === String(currentUserId) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenRating(item.code)}
+                                                        className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                                                        disabled={Boolean(ratedCodes[item.code]) || Boolean(item.rating) || item.status !== "closed"}
+                                                        title={
+                                                            Boolean(ratedCodes[item.code]) || Boolean(item.rating)
+                                                                ? "Sudah dirating"
+                                                                : item.status !== "closed"
+                                                                ? "Pemeliharaan belum closed"
+                                                                : "Beri rating"
+                                                        }
+                                                    >
+                                                        <Icon icon="solar:star-bold" width={14} />
+                                                        <span className="hidden lg:inline">Rate</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
 
                 {/* Pagination */}
                 {hasPagination ? (
-                    <div className="flex justify-end items-center m-4 gap-4">
-                        <div className="btn-group">
-                            {
-                                dataAnda?.links?.map((link: any, index: number) =>
-                                    <button
-                                        key={index}
-                                        className={`btn ${link.active && 'btn-active'} ${!link.url && 'btn-disabled'} mr-1`}
-                                        onClick={() => {
-                                            if (link.url) {
-                                                const url = new URL(link.url, window.location.origin);
-                                                url.searchParams.set('per_page', perPage);
-                                                if (statusFilter !== "all") {
-                                                    url.searchParams.set('status', statusFilter);
-                                                }
-                                                setIsloading(true);
-                                                api.get(url.toString())
-                                                    .then(res => {
-                                                        setDataAnda(res.data);
-                                                        setIsloading(false);
-                                                    })
-                                                    .catch(() => setIsloading(false));
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3">
+                        <span className="text-xs text-slate-500">
+                            Menampilkan <strong className="text-slate-700">{displayData.length}</strong> dari{" "}
+                            <strong className="text-slate-700">{totalItems}</strong> data
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                            {dataAnda?.links?.map((link: any, index: number) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    disabled={!link.url}
+                                    className={`h-8 min-w-[32px] px-2.5 rounded-lg text-xs font-semibold transition ${
+                                        link.active
+                                            ? "bg-[#005baa] text-white shadow-2xs"
+                                            : link.url
+                                            ? "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                            : "border border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
+                                    }`}
+                                    onClick={() => {
+                                        if (link.url) {
+                                            const url = new URL(link.url, window.location.origin);
+                                            url.searchParams.set("per_page", perPage);
+                                            if (statusFilter !== "all") {
+                                                url.searchParams.set("status", statusFilter);
                                             }
-                                        }}
-                                    >
-                                        <span dangerouslySetInnerHTML={{ __html: link.label }}></span>
-                                    </button>
-                                )
-                            }
+                                            setIsloading(true);
+                                            api.get(url.toString())
+                                                .then(res => {
+                                                    setDataAnda(res.data);
+                                                    setIsloading(false);
+                                                })
+                                                .catch(() => setIsloading(false));
+                                        }
+                                    }}
+                                >
+                                    <span dangerouslySetInnerHTML={{ __html: link.label }} />
+                                </button>
+                            ))}
                         </div>
                     </div>
                 ) : (
                     totalPages > 1 && (
-                        <div className="flex justify-end items-center m-4 gap-4">
-                            <div className="btn-group">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3">
+                            <span className="text-xs text-slate-500">
+                                Halaman <strong className="text-slate-700">{currentPage}</strong> dari {totalPages}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1">
                                 <button
-                                    className={`btn ${currentPage === 1 && 'btn-disabled'} mr-1`}
+                                    type="button"
+                                    disabled={currentPage === 1}
+                                    className="h-8 min-w-[32px] px-2.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
                                     onClick={() => handlePageChange(currentPage - 1)}
                                 >
                                     «
@@ -491,14 +549,24 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
                                 {getPageNumbers().map((page, index) => (
                                     <button
                                         key={index}
-                                        className={`btn ${page === currentPage ? 'btn-active' : ''} ${page === '...' ? 'btn-disabled' : ''} mr-1`}
-                                        onClick={() => typeof page === 'number' && handlePageChange(page)}
+                                        type="button"
+                                        disabled={page === "..."}
+                                        className={`h-8 min-w-[32px] px-2.5 rounded-lg text-xs font-semibold transition ${
+                                            page === currentPage
+                                                ? "bg-[#005baa] text-white shadow-2xs"
+                                                : page === "..."
+                                                ? "text-slate-400 cursor-default"
+                                                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                        }`}
+                                        onClick={() => typeof page === "number" && handlePageChange(page)}
                                     >
                                         {page}
                                     </button>
                                 ))}
                                 <button
-                                    className={`btn ${currentPage === totalPages && 'btn-disabled'} mr-1`}
+                                    type="button"
+                                    disabled={currentPage === totalPages}
+                                    className="h-8 min-w-[32px] px-2.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
                                     onClick={() => handlePageChange(currentPage + 1)}
                                 >
                                     »
@@ -511,39 +579,57 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
 
             {/* Rating Modal */}
             {showRatingModal && ratingCode && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-                    <div className="bg-white rounded-lg shadow-lg w-full max-w-md p-4">
-                        <h3 className="text-lg font-semibold mb-2">Rating untuk {ratingCode}</h3>
-                        <div className="flex items-center gap-2 mb-3">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
+                    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4">
+                        <div>
+                            <h3 className="text-base font-bold text-slate-900">Beri Rating Pemeliharaan</h3>
+                            <p className="text-xs text-slate-500 mt-0.5">Kode Laporan: <span className="font-mono font-semibold text-[#005baa]">{ratingCode}</span></p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
                             {[1, 2, 3, 4, 5].map((v) => (
                                 <button
                                     key={v}
+                                    type="button"
                                     onClick={() => setRatingValue(v)}
-                                    className={`btn btn-ghost btn-sm ${v <= ratingValue ? 'text-yellow-400' : 'text-gray-400'}`}
+                                    className={`h-9 w-9 rounded-xl text-lg transition ${
+                                        v <= ratingValue ? "bg-amber-50 text-amber-400 border border-amber-200" : "bg-slate-50 text-slate-300 border border-slate-200"
+                                    }`}
                                     aria-label={`Set rating ${v}`}
                                 >
-                                    {v <= ratingValue ? '★' : '☆'}
+                                    {v <= ratingValue ? "★" : "☆"}
                                 </button>
                             ))}
-                            <div className="text-sm text-gray-600">{ratingValue} / 5</div>
+                            <span className="ml-2 text-xs font-semibold text-slate-600">{ratingValue} / 5</span>
                         </div>
                         <textarea
                             value={ratingComment}
                             onChange={(e) => setRatingComment(e.target.value)}
                             placeholder="Tambahkan komentar (opsional)"
-                            className="textarea textarea-bordered w-full mb-3"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
                             rows={3}
                         />
 
                         <div className="flex justify-end gap-2">
-                            <button className="btn btn-sm btn-ghost" onClick={handleCloseRating} disabled={submittingRating}>Batal</button>
-                            <button className="btn btn-sm btn-primary" onClick={handleSubmitRating} disabled={submittingRating}>
-                                {submittingRating ? 'Mengirim...' : 'Kirim Rating'}
+                            <button
+                                type="button"
+                                className="h-9 rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                                onClick={handleCloseRating}
+                                disabled={submittingRating}
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="button"
+                                className="h-9 rounded-xl bg-[#005baa] px-4 text-xs font-semibold text-white hover:bg-[#00448a] disabled:opacity-50 transition"
+                                onClick={handleSubmitRating}
+                                disabled={submittingRating}
+                            >
+                                {submittingRating ? "Mengirim..." : "Kirim Rating"}
                             </button>
                         </div>
                     </div>
                 </div>
             )}
-        </>
-    )
+        </div>
+    );
 }

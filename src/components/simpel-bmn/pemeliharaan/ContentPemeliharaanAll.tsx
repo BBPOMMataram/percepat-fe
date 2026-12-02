@@ -1,4 +1,5 @@
 import api from "@/utils/api";
+import { Icon } from "@iconify/react";
 import dayjs from "dayjs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -247,158 +248,358 @@ export default function ContentPemeliharaanAll({
     };
 
     return (
-        <>
-            <h2 className="mb-5 font-bold text-lg lg:text-3xl font-serif">Data Pemeliharaan</h2>
-            <div className="flex flex-wrap items-center gap-1.5 p-2 mb-1 bg-base-200 rounded-xl border border-base-300">
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">Tampilkan</span>
-                    <select value={perPage} onChange={handlePerPageChange} className="join-item select select-bordered select-sm w-16 text-xs">
-                        <option value="5">5</option><option value="10">10</option><option value="25">25</option><option value="50">50</option>
-                    </select>
-                </div>
-                <div className="w-px h-5 bg-base-300" />
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">Status</span>
-                    <select value={statusFilter} onChange={handleStatusFilterChange} className="join-item select select-bordered select-sm w-24 text-xs">
-                        <option value="all">Semua</option><option value="open">Open</option><option value="closed">Closed</option>
-                    </select>
-                </div>
-                <div className="w-px h-5 bg-base-300" />
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">Petugas</span>
-                    <select value={petugasFilter} onChange={handlePetugasFilterChange} className="join-item select select-bordered select-sm w-28 text-xs">
-                        <option value="all">Semua</option>
-                        {listPetugasBmn?.map((item: any) => (
-                            <option key={item.user?.id} value={item.user?.id}>{item.user?.call_name || item.user?.name}</option>
-                        ))}
-                    </select>
-                </div>
-                <div className="w-px h-5 bg-base-300" />
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">Bulan</span>
-                    <select value={monthMode} onChange={handleMonthModeChange} className="join-item select select-bordered select-sm w-24 text-xs">
-                        <option value="none">Semua</option><option value="single">Tertentu</option><option value="range">Range</option>
-                    </select>
-                    {monthMode === "single" && <input type="month" value={singleMonth} onChange={handleSingleMonthChange} className="join-item input input-bordered input-sm text-xs w-36" />}
-                    {monthMode === "range" && (
-                        <>
-                            <input type="month" value={monthFrom} onChange={handleMonthFromChange} className="join-item input input-bordered input-sm text-xs w-32" />
-                            <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border-y border-base-300">s/d</span>
-                            <input type="month" value={monthTo} onChange={handleMonthToChange} min={monthFrom || undefined} className="join-item input input-bordered input-sm text-xs w-32" />
-                        </>
-                    )}
-                </div>
-                <div className="w-px h-5 bg-base-300" />
-                <div className="join">
-                    <span className="join-item flex items-center px-2 text-xs text-gray-500 bg-base-100 border border-base-300">Kode Barang</span>
-                    <input type="text" value={searchKodeBarangInput} onChange={handleSearchKodeBarangChange} onKeyDown={handleSearchKodeBarangKeyDown} placeholder="cari..." className="join-item input input-bordered input-sm text-xs w-32" />
-                    {searchKodeBarangInput && (
-                        <button onClick={handleClearSearchKodeBarang} className="join-item btn btn-sm btn-ghost px-2">
-                            <span className="material-symbols-outlined text-sm">close</span>
-                        </button>
-                    )}
-                    <button onClick={handleSearchKodeBarangSubmit} className="join-item btn btn-sm btn-ghost px-2">
-                        <span className="material-symbols-outlined text-sm">search</span>
-                    </button>
-                </div>
-                <button onClick={handleDownloadPdf} disabled={isLoading} className="btn btn-sm btn-error btn-soft gap-1 ml-auto">
-                    {isLoading ? <span className="loading loading-spinner loading-xs" /> : <span className="material-symbols-outlined text-sm">picture_as_pdf</span>}
-                    PDF
-                </button>
-            </div>
-
-            {(statusFilter !== "all" || petugasFilter !== "all" || monthMode !== "none" || searchKodeBarang) && (
-                <div className="flex flex-wrap gap-1.5 mb-3 px-1">
-                    {statusFilter !== "all" && <span className="badge badge-info badge-sm gap-1">Status: {statusFilter}<button onClick={() => handleStatusFilterChange({ target: { value: "all" } } as any)}><span className="material-symbols-outlined !text-sm">close</span></button></span>}
-                    {petugasFilter !== "all" && <span className="badge badge-info badge-sm gap-1">Petugas: {listPetugasBmn.find(p => String(p.user?.id) === petugasFilter)?.user?.call_name || listPetugasBmn.find(p => String(p.user?.id) === petugasFilter)?.user?.name || petugasFilter}<button onClick={() => handlePetugasFilterChange({ target: { value: "all" } } as any)}><span className="material-symbols-outlined !text-sm">close</span></button></span>}
-                    {monthMode === "single" && singleMonth && <span className="badge badge-info badge-sm gap-1">Bulan: {singleMonth}<button onClick={() => { setSingleMonth(""); handleMonthModeChange({ target: { value: "none" } } as any); }}><span className="material-symbols-outlined !text-sm">close</span></button></span>}
-                    {monthMode === "range" && monthFrom && monthTo && <span className="badge badge-info badge-sm gap-1">Range: {monthFrom} s/d {monthTo}<button onClick={() => handleMonthModeChange({ target: { value: "none" } } as any)}><span className="material-symbols-outlined !text-sm">close</span></button></span>}
-                    {searchKodeBarang && <span className="badge badge-info badge-sm gap-1">Kode: {searchKodeBarang}<button onClick={handleClearSearchKodeBarang}><span className="material-symbols-outlined !text-sm">close</span></button></span>}
-                </div>
-            )}
-
-            <div className="overflow-x-auto rounded-2xl shadow-sm border border-gray-200 bg-white">
-                <table className="table table-zebra">
-                    <thead className="bg-primary text-primary-content uppercase text-xs">
-                        <tr>
-                            <th className="px-4 py-3 text-left">#</th>
-                            <th className="px-4 py-3 text-left">Kode</th>
-                            <th className="px-4 py-3 text-left">Status</th>
-                            <th className="px-4 py-3 text-left">Tipe Barang</th>
-                            <th className="px-4 py-3 text-left">Kode Barang / NUP</th>
-                            <th className="px-4 py-3 text-left">Tanggal Lapor</th>
-                            <th className="px-4 py-3 text-left">Pelapor</th>
-                            <th className="px-4 py-3 text-left">Petugas</th>
-                            <th className="px-4 py-3 text-left">Rating</th>
-                            <th className="px-4 py-3 text-center">##</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {localMerged?.length === 0 ? (
-                            <tr><td colSpan={10} className="text-center py-6 text-gray-500">Belum ada data pemeliharaan</td></tr>
-                        ) : (
-                            localMerged?.map((item: any, index: number) => (
-                                <tr key={item.id} className="border-t transition">
-                                    <td className="px-4 py-3 font-medium">{getStartingNumber() + index}</td>
-                                    <td className="px-4 py-3 font-semibold capitalize">{item.code}</td>
-                                    <td className={`px-4 py-3 font-semibold ${item.status === 'open' ? 'text-bpom-green' : 'text-red-500'}`}>{item.status}</td>
-                                    <td className="px-4 py-3 uppercase">{item.tipe}</td>
-                                    <td className="px-4 py-3 text-sm">
-                                        {item.barang_new_pemeliharaan?.length > 0 ? (
-                                            <div className="flex flex-col gap-1">
-                                                {item.barang_new_pemeliharaan.map((b: any) => b.barang ? <span key={b.id} className="badge badge-ghost badge-sm font-mono whitespace-nowrap">{b.barang.kode} / {b.barang.nup}</span> : null)}
-                                            </div>
-                                        ) : <span className="text-gray-400">-</span>}
-                                    </td>
-                                    <td className="px-4 py-3 text-sm">{dayjs(item.created_at).format("DD MMM YYYY")}<br />{dayjs(item.created_at).format("HH:mm:ss")}</td>
-                                    <td className="px-4 py-3 uppercase">{item.pelapor?.auth_user?.call_name || item.pelapor?.auth_user?.name}</td>
-                                    <td className="px-4 py-3 uppercase">{item.petugas?.auth_user?.call_name || item.petugas?.auth_user?.name || '-'}</td>
-                                    <td className="px-4 py-3 text-center">
-                                        {(() => {
-                                            const rVal = item.rating?.rating ?? item.rating ?? null;
-                                            const rComment = item.rating?.comment ?? item.rating_comment ?? null;
-                                            if (!rVal) return '-';
-                                            const rounded = Math.round(Number(rVal));
-                                            return (
-                                                <div className="flex items-center justify-center gap-2">
-                                                    <div className="text-yellow-400 font-semibold">{Array.from({ length: 5 }, (_, i) => i < rounded ? '★' : '☆').join('')}</div>
-                                                    <div className="text-sm">{rounded}/5</div>
-                                                    {rComment && <button className="btn btn-ghost btn-xs tooltip" data-tip={rComment}>i</button>}
-                                                </div>
-                                            );
-                                        })()}
-                                    </td>
-                                    <td className="px-4 py-3 text-center">
-                                        <button onClick={() => handleOpenDetail(item.code)} className="btn btn-sm btn-accent btn-soft">
-                                            <span className="hidden lg:block">Detail</span>
-                                            <span className="material-symbols-outlined">visibility</span>
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))
-                        )}
-                    </tbody>
-                </table>
-                <div className="flex justify-end items-center m-4 gap-4">
-                    <div className="btn-group">
-                        {dataAll?.links?.map((link: any, index: number) =>
-                            <button key={index} className={`btn ${link.active && 'btn-active'} ${!link.url && 'btn-disabled'} mr-1`}
-                                onClick={() => {
-                                    if (link.url) {
-                                        const url = new URL(link.url, window.location.origin);
-                                        url.searchParams.set('per_page', perPage);
-                                        if (statusFilter !== "all") url.searchParams.set('status', statusFilter);
-                                        if (petugasFilter !== "all") url.searchParams.set('petugas_id', petugasFilter);
-                                        appendMonthParams(url, monthMode, singleMonth, monthFrom, monthTo);
-                                        fetchData(url.toString());
-                                    }
-                                }}>
-                                <span dangerouslySetInnerHTML={{ __html: link.label }}></span>
+        <div className="space-y-4">
+            {/* Toolbar Filter & Pencarian — Selaras dengan Pemeliharaan Rutin */}
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    {/* Pencarian Kode Barang */}
+                    <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+                        <Icon
+                            icon="solar:magnifer-linear"
+                            width={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                            type="text"
+                            value={searchKodeBarangInput}
+                            onChange={handleSearchKodeBarangChange}
+                            onKeyDown={handleSearchKodeBarangKeyDown}
+                            placeholder="Cari kode barang..."
+                            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-14 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                        />
+                        {searchKodeBarangInput && (
+                            <button
+                                type="button"
+                                onClick={handleClearSearchKodeBarang}
+                                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                                title="Bersihkan"
+                            >
+                                <Icon icon="solar:close-circle-bold" width={14} />
                             </button>
                         )}
+                        <button
+                            type="button"
+                            onClick={handleSearchKodeBarangSubmit}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-[#005baa]/10 px-2 py-1 text-[11px] font-semibold text-[#005baa] hover:bg-[#005baa] hover:text-white transition"
+                            title="Cari"
+                        >
+                            Cari
+                        </button>
                     </div>
+
+                    {/* Filter Status */}
+                    <select
+                        value={statusFilter}
+                        onChange={handleStatusFilterChange}
+                        className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                    >
+                        <option value="all">Semua Status</option>
+                        <option value="open">Status: Open</option>
+                        <option value="closed">Status: Closed</option>
+                    </select>
+
+                    {/* Filter Petugas */}
+                    <select
+                        value={petugasFilter}
+                        onChange={handlePetugasFilterChange}
+                        className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition max-w-[180px]"
+                    >
+                        <option value="all">Semua Petugas</option>
+                        {listPetugasBmn?.map((item: any) => (
+                            <option key={item.user?.id} value={item.user?.id}>
+                                {item.user?.call_name || item.user?.name}
+                            </option>
+                        ))}
+                    </select>
+
+                    {/* Filter Bulan */}
+                    <select
+                        value={monthMode}
+                        onChange={handleMonthModeChange}
+                        className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                    >
+                        <option value="none">Semua Bulan</option>
+                        <option value="single">Bulan Tertentu</option>
+                        <option value="range">Rentang Bulan</option>
+                    </select>
+
+                    {monthMode === "single" && (
+                        <input
+                            type="month"
+                            value={singleMonth}
+                            onChange={handleSingleMonthChange}
+                            className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                        />
+                    )}
+                    {monthMode === "range" && (
+                        <div className="inline-flex items-center gap-1.5">
+                            <input
+                                type="month"
+                                value={monthFrom}
+                                onChange={handleMonthFromChange}
+                                className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                            />
+                            <span className="text-[11px] font-medium text-slate-400">s/d</span>
+                            <input
+                                type="month"
+                                value={monthTo}
+                                onChange={handleMonthToChange}
+                                min={monthFrom || undefined}
+                                className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                            />
+                        </div>
+                    )}
+
+                    {/* Per Halaman */}
+                    <select
+                        value={perPage}
+                        onChange={handlePerPageChange}
+                        className="h-9 rounded-xl border border-slate-200 bg-slate-50/50 px-2.5 text-xs text-slate-700 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                        title="Tampilkan per halaman"
+                    >
+                        <option value="5">5 / hal</option>
+                        <option value="10">10 / hal</option>
+                        <option value="25">25 / hal</option>
+                        <option value="50">50 / hal</option>
+                    </select>
+
+                    {/* Tombol PDF */}
+                    <button
+                        type="button"
+                        onClick={handleDownloadPdf}
+                        disabled={isLoading}
+                        className="ml-auto h-9 inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition"
+                    >
+                        <Icon
+                            icon={isLoading ? "solar:refresh-circle-bold" : "solar:document-text-bold"}
+                            width={15}
+                            className={isLoading ? "animate-spin" : ""}
+                        />
+                        <span>Cetak PDF</span>
+                    </button>
                 </div>
+
+                {/* Active Filter Pills */}
+                {(statusFilter !== "all" || petugasFilter !== "all" || monthMode !== "none" || searchKodeBarang) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
+                        <span className="text-[11px] text-slate-400 mr-1">Filter aktif:</span>
+                        {statusFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
+                                Status: {statusFilter}
+                                <button type="button" onClick={() => handleStatusFilterChange({ target: { value: "all" } } as any)} className="hover:text-rose-600">
+                                    <Icon icon="solar:close-circle-bold" width={13} />
+                                </button>
+                            </span>
+                        )}
+                        {petugasFilter !== "all" && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
+                                Petugas: {listPetugasBmn.find(p => String(p.user?.id) === petugasFilter)?.user?.call_name || listPetugasBmn.find(p => String(p.user?.id) === petugasFilter)?.user?.name || petugasFilter}
+                                <button type="button" onClick={() => handlePetugasFilterChange({ target: { value: "all" } } as any)} className="hover:text-rose-600">
+                                    <Icon icon="solar:close-circle-bold" width={13} />
+                                </button>
+                            </span>
+                        )}
+                        {monthMode === "single" && singleMonth && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
+                                Bulan: {singleMonth}
+                                <button type="button" onClick={() => { setSingleMonth(""); handleMonthModeChange({ target: { value: "none" } } as any); }} className="hover:text-rose-600">
+                                    <Icon icon="solar:close-circle-bold" width={13} />
+                                </button>
+                            </span>
+                        )}
+                        {monthMode === "range" && monthFrom && monthTo && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
+                                Range: {monthFrom} s/d {monthTo}
+                                <button type="button" onClick={() => handleMonthModeChange({ target: { value: "none" } } as any)} className="hover:text-rose-600">
+                                    <Icon icon="solar:close-circle-bold" width={13} />
+                                </button>
+                            </span>
+                        )}
+                        {searchKodeBarang && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
+                                Kode: {searchKodeBarang}
+                                <button type="button" onClick={handleClearSearchKodeBarang} className="hover:text-rose-600">
+                                    <Icon icon="solar:close-circle-bold" width={13} />
+                                </button>
+                            </span>
+                        )}
+                    </div>
+                )}
             </div>
-        </>
-    )
+
+            {/* Tabel Data Pemeliharaan — Selaras dengan Pemeliharaan Rutin */}
+            <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-700 font-semibold text-[11px] uppercase tracking-wider">
+                                <th className="px-3.5 py-3 text-center w-12">NO</th>
+                                <th className="px-3.5 py-3">KODE</th>
+                                <th className="px-3.5 py-3 text-center">STATUS</th>
+                                <th className="px-3.5 py-3">TIPE BARANG</th>
+                                <th className="px-3.5 py-3">KODE BARANG / NUP</th>
+                                <th className="px-3.5 py-3 whitespace-nowrap">TANGGAL LAPOR</th>
+                                <th className="px-3.5 py-3">PELAPOR</th>
+                                <th className="px-3.5 py-3">PETUGAS</th>
+                                <th className="px-3.5 py-3 text-center">RATING</th>
+                                <th className="px-3.5 py-3 text-center">AKSI</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-slate-700">
+                            {localMerged?.length === 0 ? (
+                                <tr>
+                                    <td colSpan={10} className="py-12 text-center text-slate-400">
+                                        <div className="flex flex-col items-center gap-1.5">
+                                            <Icon icon="solar:inbox-line-linear" width={28} className="text-slate-300" />
+                                            <span className="font-semibold text-xs">Belum ada data pemeliharaan</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ) : (
+                                localMerged?.map((item: any, index: number) => (
+                                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                                        <td className="px-3.5 py-3 text-center font-mono text-slate-500">
+                                            {getStartingNumber() + index}
+                                        </td>
+                                        <td className="px-3.5 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                                            {item.code}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-center">
+                                            {item.status === "open" ? (
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 border border-emerald-200/80">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                                    Open
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 border border-rose-200/80">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                                                    {item.status === "closed" ? "Closed" : item.status}
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3.5 py-3">
+                                            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase text-slate-700 border border-slate-200/70 whitespace-nowrap">
+                                                {item.tipe}
+                                            </span>
+                                        </td>
+                                        <td className="px-3.5 py-3">
+                                            {item.barang_new_pemeliharaan?.length > 0 ? (
+                                                <div className="flex flex-col gap-1">
+                                                    {item.barang_new_pemeliharaan.map((b: any) =>
+                                                        b.barang ? (
+                                                            <span
+                                                                key={b.id}
+                                                                className="inline-flex w-fit rounded-md bg-blue-50/70 px-2 py-0.5 text-[11px] font-mono font-medium text-[#005baa] border border-blue-100 whitespace-nowrap"
+                                                            >
+                                                                {b.barang.kode} / {b.barang.nup}
+                                                            </span>
+                                                        ) : null
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-slate-300">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-3.5 py-3 whitespace-nowrap">
+                                            <div className="font-semibold text-slate-800">
+                                                {dayjs(item.created_at).format("DD MMM YYYY")}
+                                            </div>
+                                            <div className="text-[11px] font-mono text-slate-400">
+                                                {dayjs(item.created_at).format("HH:mm:ss")}
+                                            </div>
+                                        </td>
+                                        <td className="px-3.5 py-3 font-medium text-slate-800 uppercase">
+                                            {item.pelapor?.auth_user?.call_name || item.pelapor?.auth_user?.name || "-"}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-slate-600 uppercase">
+                                            {item.petugas?.auth_user?.call_name || item.petugas?.auth_user?.name || (
+                                                <span className="text-slate-300">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-center">
+                                            {(() => {
+                                                const rVal = item.rating?.rating ?? item.rating ?? null;
+                                                const rComment = item.rating?.comment ?? item.rating_comment ?? null;
+                                                if (!rVal) return <span className="text-slate-300">-</span>;
+                                                const rounded = Math.round(Number(rVal));
+                                                return (
+                                                    <div className="inline-flex items-center justify-center gap-1.5">
+                                                        <span className="text-amber-400 text-xs tracking-tight">
+                                                            {Array.from({ length: 5 }, (_, i) => (i < rounded ? "★" : "☆")).join("")}
+                                                        </span>
+                                                        <span className="text-[11px] font-semibold text-slate-600">{rounded}/5</span>
+                                                        {rComment && (
+                                                            <button
+                                                                type="button"
+                                                                className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-500 tooltip"
+                                                                data-tip={rComment}
+                                                            >
+                                                                i
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })()}
+                                        </td>
+                                        <td className="px-3.5 py-3 text-center">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOpenDetail(item.code)}
+                                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#005baa]/40 hover:bg-blue-50/60 hover:text-[#005baa] transition"
+                                            >
+                                                <Icon icon="solar:eye-linear" width={15} />
+                                                <span className="hidden lg:inline">Detail</span>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Pagination Footer */}
+                {dataAll?.links?.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-4 py-3">
+                        <span className="text-xs text-slate-500">
+                            Menampilkan <strong className="text-slate-700">{localMerged?.length ?? 0}</strong>
+                            {typeof dataAll?.total === "number" ? (
+                                <> dari <strong className="text-slate-700">{dataAll.total}</strong> data</>
+                            ) : (
+                                " data"
+                            )}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                            {dataAll?.links?.map((link: any, index: number) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    disabled={!link.url}
+                                    className={`h-8 min-w-[32px] px-2.5 rounded-lg text-xs font-semibold transition ${
+                                        link.active
+                                            ? "bg-[#005baa] text-white shadow-2xs"
+                                            : link.url
+                                            ? "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                            : "border border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed"
+                                    }`}
+                                    onClick={() => {
+                                        if (link.url) {
+                                            const url = new URL(link.url, window.location.origin);
+                                            url.searchParams.set("per_page", perPage);
+                                            if (statusFilter !== "all") url.searchParams.set("status", statusFilter);
+                                            if (petugasFilter !== "all") url.searchParams.set("petugas_id", petugasFilter);
+                                            appendMonthParams(url, monthMode, singleMonth, monthFrom, monthTo);
+                                            fetchData(url.toString());
+                                        }
+                                    }}
+                                >
+                                    <span dangerouslySetInnerHTML={{ __html: link.label }} />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
 }

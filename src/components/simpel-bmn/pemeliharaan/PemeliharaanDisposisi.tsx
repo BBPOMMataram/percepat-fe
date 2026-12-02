@@ -3,6 +3,7 @@
 import LoadingWithoutText from "@/components/main/loading/LoadingWithoutText"
 import { RootState } from "@/redux/store"
 import api from "@/utils/api"
+import { Icon } from "@iconify/react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { useSelector } from "react-redux"
@@ -286,36 +287,63 @@ export default function PemeliharaanDisposisiSimpelBmn() {
     }
 
     return (
-        <div>
-            {/* name of each tab group should be unique */}
-            <div className="tabs tabs-lift">
+        <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
+            {/* Hero Banner — Selaras dengan Tema Pemeliharaan Rutin */}
+            <div className="relative rounded-2xl bg-gradient-to-r from-[#072448] via-[#0b3c68] to-[#005baa] p-4 sm:p-6 text-white shadow-md">
+                <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+                    <div className="absolute -right-12 -top-12 h-56 w-56 rounded-full bg-blue-400/10 blur-2xl" />
+                    <div className="absolute right-24 bottom-0 h-40 w-40 rounded-full bg-sky-300/10 blur-xl" />
+                </div>
 
-                <label className="tab indicator">
-                    <input type="radio" name="my_tabs_4" defaultChecked />
-                    <span className="material-symbols-outlined">
-                        assignment_turned_in
-                    </span>
-                    Disposisi
-                    {jumlahDisposisi > 0 && <span className="indicator-item badge badge-error animate-pulse badge-xs">{jumlahDisposisi}</span>}
-                </label>
-                <div className="tab-content bg-base-100 border-base-300 p-6 relative">
-                    {isLoading && (
-                        <div className="absolute inset-0 z-10 bg-white/50 flex items-center justify-center">
-                            <LoadingWithoutText />
+                <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200 border border-emerald-300/30">
+                                <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
+                                SIMPEL BMN
+                            </span>
+                            {jumlahDisposisi > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[11px] font-bold text-white animate-pulse">
+                                    {jumlahDisposisi} Menunggu Tindak Lanjut
+                                </span>
+                            )}
                         </div>
-                    )}
-                    <ContentDisposisi dataDisposisi={mergedDisposisi} setDataDisposisi={setMergedDisposisi} handleOpenDetail={handleOpenDetail} updateDataDisposisi={handleUpdateDataDisposisi} isLoading={isLoading} setIsloading={setIsLoading} statusFilter={statusFilterDisposisi} setStatusFilter={setStatusFilterDisposisi} />
+                        <h1 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white">
+                            DISPOSISI PEMELIHARAAN
+                        </h1>
+                        <p className="text-xs sm:text-sm text-blue-100/85 max-w-2xl">
+                            Daftar disposisi pemeliharaan yang ditujukan kepada Anda untuk ditindaklanjuti atau dipantau.
+                        </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        <Link
+                            href="/simpel-bmn/pemeliharaan/form"
+                            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-[#005baa] shadow-sm hover:bg-blue-50 active:scale-[0.99] transition"
+                        >
+                            <Icon icon="solar:add-circle-bold" width={18} />
+                            <span>Buat Laporan Baru</span>
+                        </Link>
+                    </div>
                 </div>
             </div>
 
-            <div className="fixed bottom-4 lg:bottom-8 right-4 lg:right-8 tooltip tooltip-left" data-tip="Create New">
-                <Link
-                    href="/simpel-bmn/pemeliharaan/form"
-                    className="btn btn-primary btn-floating btn-circle hover:scale-110 hover:rotate-90 transition-all duration-200 ease-in-out" >
-                    <span className="material-symbols-outlined">
-                        add
-                    </span>
-                </Link>
+            <div className="relative">
+                {isLoading && (
+                    <div className="absolute inset-0 z-20 rounded-2xl bg-white/60 backdrop-blur-[1px] flex items-center justify-center">
+                        <LoadingWithoutText />
+                    </div>
+                )}
+                <ContentDisposisi
+                    dataDisposisi={mergedDisposisi}
+                    setDataDisposisi={setMergedDisposisi}
+                    handleOpenDetail={handleOpenDetail}
+                    updateDataDisposisi={handleUpdateDataDisposisi}
+                    isLoading={isLoading}
+                    setIsloading={setIsLoading}
+                    statusFilter={statusFilterDisposisi}
+                    setStatusFilter={setStatusFilterDisposisi}
+                />
             </div>
 
             <ModalDetailPemeliharaan
