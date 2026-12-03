@@ -19,6 +19,55 @@ import {
   efisiensiSectionTitle,
   type EfisiensiData,
 } from "./efisiensi/efisiensiTypes";
+import {
+  buildAutoCoverLines,
+  buildAutoCoverPdf,
+  buildOpeningText,
+  coverLineTopPercent,
+  defaultReportPeriod,
+  readStoredSignatories,
+  storeSignatories,
+  toIsoDate,
+  type CoverMode,
+  type Penandatangan,
+  type PenandatanganData,
+} from "./laporan/laporanEvaluasiDefaults";
+
+/** Tempat pelaksanaan pada kalimat pembuka Berita Acara. */
+const TEMPAT_BERITA_ACARA = "Balai Besar POM di Mataram";
+/** Peran Pihak Kedua pada Berita Acara (bukan nama orang; bisa diubah di Pengaturan Dokumen). */
+const JABATAN_PIHAK_KEDUA = "Ketua Tim Evaluasi Internal";
+
+type SettingsTab = "teks" | "cover" | "lampiran";
+
+const SETTINGS_TABS: { key: SettingsTab; label: string }[] = [
+  { key: "teks", label: "Teks & Penandatangan" },
+  { key: "cover", label: "Cover" },
+  { key: "lampiran", label: "Lampiran" },
+];
+
+const SIGNATORY_SLOTS: { slot: 1 | 2; title: string }[] = [
+  { slot: 1, title: "Pihak Kesatu" },
+  { slot: 2, title: "Pihak Kedua" },
+];
+
+const COVER_OPTIONS: { mode: "auto" | "file" | "none"; label: string; hint: string }[] = [
+  {
+    mode: "auto",
+    label: "Cover otomatis",
+    hint: "Judul dan periode terisi sendiri sesuai tahun dan triwulan yang dipilih.",
+  },
+  {
+    mode: "file",
+    label: "Cover dari file sendiri",
+    hint: "Pilih gambar (JPG/PNG) atau PDF. Dipakai pada file PDF; file Word tetap memakai cover otomatis.",
+  },
+  {
+    mode: "none",
+    label: "Tanpa cover",
+    hint: "Laporan langsung dimulai dari Berita Acara.",
+  },
+];
 
 const getFormattedTitle = (title: string, index: number): string => {
   const trimmed = title.trim();
@@ -215,13 +264,6 @@ type QuarterOption = {
   section_title: string;
 };
 
-type ReportSources = {
-  volume_spreadsheet: string;
-  volume_tab: string;
-  anggaran_spreadsheet: string;
-  anggaran_tab: string;
-};
-
 const buildQuartersForYear = (year: number): QuarterOption[] => [
   {
     key: "TW1",
@@ -284,6 +326,9 @@ export default function LaporanEvaluasiTu() {
   const paramQuarter = searchParams.get("quarter")?.toUpperCase();
   const paramMonth = searchParams.get("month")?.toUpperCase();
 
+  // Periode bawaan dihitung dari tanggal hari ini (triwulan dari bulan lalu), bukan nilai tetap
+  const defaultPeriod = defaultReportPeriod();
+
   const resolveInitialQuarter = () => {
     if (paramQuarter && ["TW1", "TW2", "TW3", "TW4"].includes(paramQuarter)) {
       return paramQuarter;
@@ -295,10 +340,13 @@ export default function LaporanEvaluasiTu() {
       if (["OKTOBER", "NOVEMBER", "DESEMBER"].includes(paramMonth))
         return "TW4";
     }
-    return "TW2";
+    return defaultPeriod.quarter;
   };
 
-  const initialYear = paramYear && !Number.isNaN(Number(paramYear)) ? Number(paramYear) : 2026;
+  const initialYear =
+    paramYear && !Number.isNaN(Number(paramYear))
+      ? Number(paramYear)
+      : defaultPeriod.year;
   const initialQuarter = resolveInitialQuarter();
   const initialQuarterInfo = getQuarterInfo(initialQuarter, initialYear);
 
@@ -313,20 +361,18 @@ export default function LaporanEvaluasiTu() {
   };
 
   const [selectedYear, setSelectedYear] = useState<number>(initialYear);
-  const availableYears = [2026, 2025];
+  // Daftar tahun dari data Budget Mapping (backend); awalnya hanya tahun terpilih
+  const [availableYears, setAvailableYears] = useState<number[]>([initialYear]);
 
   // ==========================================
   // 1. COVER LAPORAN (Terpisah dari Lampiran)
   // ==========================================
-  const DEFAULT_COVER_IMAGE =
-    "/assets/images/siproval/cover-laporan-evaluasi-tw2.png";
-  const [showCoverConfig, setShowCoverConfig] = useState<boolean>(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
+  const toggleSettings = (tab: SettingsTab) =>
+    setSettingsTab((prev) => (prev === tab ? null : tab));
   const [coverFile, setCoverFile] = useState<File | null>(null);
-  const [coverFileType, setCoverFileType] = useState<"image" | "pdf" | "none">(
-    "image",
-  );
-  const [coverPreviewUrl, setCoverPreviewUrl] =
-    useState<string>(DEFAULT_COVER_IMAGE);
+  const [coverFileType, setCoverFileType] = useState<CoverMode>("auto");
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string>("");
   const [coverTitle, setCoverTitle] = useState<string>(
     "LAPORAN EVALUASI INTERNAL",
   );
@@ -354,10 +400,10 @@ export default function LaporanEvaluasiTu() {
     setCoverPreviewUrl(URL.createObjectURL(file));
   };
 
-  const handleResetDefaultCover = () => {
+  const handleUseAutoCover = () => {
     setCoverFile(null);
-    setCoverFileType("image");
-    setCoverPreviewUrl(DEFAULT_COVER_IMAGE);
+    setCoverFileType("auto");
+    setCoverPreviewUrl("");
   };
 
   const handleRemoveCover = () => {
@@ -370,7 +416,6 @@ export default function LaporanEvaluasiTu() {
   // 2. LAMPIRAN (Gambar & Dokumen PDF)
   // ==========================================
   const [lampiranList, setLampiranList] = useState<LampiranItem[]>([]);
-  const [showLampiranConfig, setShowLampiranConfig] = useState<boolean>(false);
   const [newLampiranTitle, setNewLampiranTitle] = useState<string>("");
   const [newLampiranFile, setNewLampiranFile] = useState<File | null>(null);
 
@@ -445,34 +490,78 @@ export default function LaporanEvaluasiTu() {
     `Matriks Rekomendasi ${initialQuarterInfo.name} ${initialYear}`,
   );
   const [summary, setSummary] = useState<ReportSummary | null>(null);
-  const [sources, setSources] = useState<ReportSources>({
-    volume_spreadsheet: `Realisasi RO ${initialYear}`,
-    volume_tab: "Realisasi RO (Tab 155)",
-    anggaran_spreadsheet: `Maping Anggaran ${initialYear}`,
-    anggaran_tab: "April, Mei, Juni 2026",
-  });
   const [loading, setLoading] = useState<boolean>(true);
   const [exportingPdf, setExportingPdf] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
-  const [showConfig, setShowConfig] = useState<boolean>(false);
 
   // Editable Berita Acara Metadata matching the template screenshot
   const [baHeaderMonthYear, setBaHeaderMonthYear] = useState(
     initialQuarterInfo.header_month_year,
   );
-  const [baOpeningText, setBaOpeningText] = useState(
-    "Pada hari ini rabu, tanggal Lima Belas Juli Tahun Dua Ribu Dua Puluh Enam, bertempat di Balai Besar POM di Mataram, kami yang bertandatangan dibawah ini :",
+  // Tanggal Berita Acara bawaan = hari ini; kalimat pembuka dibentuk dari tanggal tsb (bisa diubah)
+  const [baDate, setBaDate] = useState<string>(() => toIsoDate(new Date()));
+  const [baOpeningText, setBaOpeningText] = useState(() =>
+    buildOpeningText(toIsoDate(new Date()), TEMPAT_BERITA_ACARA),
   );
-  const [pihak1Nama, setPihak1Nama] = useState("Yogi Abaso Mataram, S.Si, Apt");
-  const [pihak1Nip, setPihak1Nip] = useState("19810124 200912 1 002");
-  const [pihak1Jabatan, setPihak1Jabatan] = useState(
-    "Kepala Balai Besar POM di Mataram",
-  );
-  const [pihak2Nama, setPihak2Nama] = useState("Basuki Murdi Hartono, SH");
-  const [pihak2Nip, setPihak2Nip] = useState("19790405 200501 1 002");
-  const [pihak2Jabatan, setPihak2Jabatan] = useState(
-    "Ketua Tim Evaluasi Internal",
-  );
+  const handleChangeBaDate = (isoDate: string) => {
+    setBaDate(isoDate);
+    const text = buildOpeningText(isoDate, TEMPAT_BERITA_ACARA);
+    if (text) setBaOpeningText(text);
+  };
+
+  // Penandatangan diambil dari bbpo_auth (Kepala Balai & Kepala Tata Usaha), bisa dipilih ulang
+  const [kandidatTtd, setKandidatTtd] = useState<Penandatangan[]>([]);
+  const [pihak1Id, setPihak1Id] = useState<string>("");
+  const [pihak2Id, setPihak2Id] = useState<string>("");
+  const [pihak1Nama, setPihak1Nama] = useState("");
+  const [pihak1Nip, setPihak1Nip] = useState("");
+  const [pihak1Jabatan, setPihak1Jabatan] = useState("");
+  const [pihak2Nama, setPihak2Nama] = useState("");
+  const [pihak2Nip, setPihak2Nip] = useState("");
+  const [pihak2Jabatan, setPihak2Jabatan] = useState(JABATAN_PIHAK_KEDUA);
+  const signatoriesReadyRef = useRef<boolean>(false);
+
+  const selectPihak = (
+    slot: 1 | 2,
+    id: string,
+    kandidat: Penandatangan[] = kandidatTtd,
+  ) => {
+    const person = kandidat.find((k) => k.id === id);
+    if (slot === 1) {
+      setPihak1Id(id);
+      if (person) {
+        setPihak1Nama(person.nama);
+        setPihak1Nip(person.nip);
+        setPihak1Jabatan(person.jabatan);
+      }
+    } else {
+      setPihak2Id(id);
+      if (person) {
+        setPihak2Nama(person.nama);
+        setPihak2Nip(person.nip);
+      }
+    }
+  };
+
+  const handleSelectPihak = (slot: 1 | 2, id: string) => {
+    selectPihak(slot, id);
+    storeSignatories(
+      slot === 1 ? { pihak1: id, pihak2: pihak2Id } : { pihak1: pihak1Id, pihak2: id },
+    );
+  };
+
+  const applyDefaultSignatories = (data: PenandatanganData) => {
+    const kandidat = Array.isArray(data.kandidat) ? data.kandidat : [];
+    setKandidatTtd(kandidat);
+    if (signatoriesReadyRef.current) return;
+    signatoriesReadyRef.current = true;
+    const stored = readStoredSignatories();
+    const exists = (id?: string | null) => !!id && kandidat.some((k) => k.id === id);
+    const id1 = exists(stored.pihak1) ? stored.pihak1! : data.pihak1_id;
+    const id2 = exists(stored.pihak2) ? stored.pihak2! : data.pihak2_id;
+    if (id1) selectPihak(1, id1, kandidat);
+    if (id2) selectPihak(2, id2, kandidat);
+  };
   const [periodeText, setPeriodeText] = useState(
     initialQuarterInfo.periode_text,
   );
@@ -544,8 +633,12 @@ export default function LaporanEvaluasiTu() {
           setSummary(d.summary);
         }
 
-        if (d.sources) {
-          setSources(d.sources);
+        if (Array.isArray(d.available_years) && d.available_years.length > 0) {
+          setAvailableYears(d.available_years);
+        }
+
+        if (d.penandatangan) {
+          applyDefaultSignatories(d.penandatangan as PenandatanganData);
         }
 
         // Sinkronisasi teks berita acara dengan data backend
@@ -659,6 +752,16 @@ export default function LaporanEvaluasiTu() {
       { scroll: false },
     );
   };
+
+  const exportDisabled = loading || exportingPdf || monthsData.length === 0;
+
+  // Cover otomatis: teks mengikuti periode terpilih (dipakai pratinjau & PDF)
+  const autoCoverLines = buildAutoCoverLines({
+    title: coverTitle,
+    subtitle: coverSubtitle,
+    periode: periodeText,
+    dateLine: coverDate,
+  });
 
   const efisiensiSectionNumber = (rapkMonthsData.length > 0 ? 3 : 2) + 1;
   const efisiensiTitle = efisiensiSectionTitle(
@@ -899,7 +1002,7 @@ export default function LaporanEvaluasiTu() {
       </head>
       <body>
         ${
-          !forExcel
+          !forExcel && coverFileType !== "none"
             ? `
         <div style="text-align:center; padding: 50px 20px 70px 20px; font-family:Calibri,Arial,sans-serif;">
           <div style="font-size:12pt; font-weight:bold; letter-spacing:1px; margin-bottom:4px; text-transform:uppercase;">
@@ -1041,21 +1144,6 @@ export default function LaporanEvaluasiTu() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `Berita_Acara_Evaluasi_Internal_${selectedQuarter}_${selectedYear}.doc`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleExportExcel = () => {
-    const html = buildDocumentHtml(true);
-    const blob = new Blob(["\ufeff", html], {
-      type: "application/vnd.ms-excel;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `Laporan_Evaluasi_Internal_TU_${selectedQuarter}_${selectedYear}.xls`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1234,7 +1322,7 @@ export default function LaporanEvaluasiTu() {
             ],
             [
               {
-                content: "Target 2026",
+                content: `Target ${selectedYear}`,
                 styles: { halign: "center", valign: "middle" },
               },
               {
@@ -1499,7 +1587,7 @@ export default function LaporanEvaluasiTu() {
                   styles: { halign: "center", valign: "middle" },
                 },
                 {
-                  content: "Target 2026",
+                  content: `Target ${selectedYear}`,
                   styles: { halign: "center", valign: "middle" },
                 },
                 {
@@ -1515,7 +1603,7 @@ export default function LaporanEvaluasiTu() {
                   styles: { halign: "center", valign: "middle" },
                 },
                 {
-                  content: "Capaian (%)/\ntarget 2026",
+                  content: `Capaian (%)/\ntarget ${selectedYear}`,
                   styles: { halign: "center", valign: "middle" },
                 },
                 {
@@ -1737,7 +1825,18 @@ export default function LaporanEvaluasiTu() {
       const basePdfBytes = doc.output("arraybuffer");
       const mergedPdf = await PDFDocument.load(basePdfBytes);
 
-      const hasCover = coverFileType !== "none" && !!coverPreviewUrl;
+      if (coverFileType === "auto") {
+        try {
+          const autoCoverDoc = await PDFDocument.load(buildAutoCoverPdf(autoCoverLines));
+          const [autoCoverPage] = await mergedPdf.copyPages(autoCoverDoc, [0]);
+          mergedPdf.insertPage(0, autoCoverPage);
+        } catch (e) {
+          console.error("Gagal membuat cover otomatis:", e);
+        }
+      }
+
+      const hasCover =
+        (coverFileType === "image" || coverFileType === "pdf") && !!coverPreviewUrl;
       if (hasCover) {
         if (coverFileType === "pdf" && (coverFile || coverPreviewUrl)) {
           try {
@@ -1872,10 +1971,6 @@ export default function LaporanEvaluasiTu() {
     }
   };
 
-  const handlePrintPdf = () => {
-    window.print();
-  };
-
   return (
     <div className="space-y-6">
       {/* Print-only styling */}
@@ -1927,200 +2022,222 @@ export default function LaporanEvaluasiTu() {
         }
       `}</style>
 
-      {/* Top Toolbar (Hidden when printing) */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs print:hidden">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-              <Link href="/siproval/tu" className="hover:text-[#005baa]">
-                Dashboard TU
-              </Link>
-              <span>/</span>
-              <span className="font-semibold text-slate-800">
-                Eksport Laporan Evaluasi Internal
-              </span>
+      {/* Panel atas: pilih periode, unduh laporan, pengaturan dokumen (tidak ikut tercetak) */}
+      <div className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs print:hidden">
+        <div>
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Link href="/siproval/tu" className="hover:text-[#005baa]">
+              Dashboard TU
+            </Link>
+            <span>/</span>
+            <span className="font-semibold text-slate-800">Eksport Laporan</span>
+          </div>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900">
+            Eksport Laporan Evaluasi Internal
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Pilih tahun dan triwulan, periksa pratinjau di bawah, lalu unduh
+            laporannya.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Langkah 1: periode */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p className="text-sm font-bold text-slate-800">1. Pilih periode</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                Tahun
+                <select
+                  value={selectedYear}
+                  onChange={(e) => handleSelectYear(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
+                >
+                  {availableYears.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                Triwulan
+                <select
+                  value={selectedQuarter}
+                  onChange={(e) => handleSelectQuarter(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
+                >
+                  {availableQuarters.map((q) => (
+                    <option key={q.key} value={q.key}>
+                      {q.short}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-            <h1 className="mt-1 text-xl font-bold text-slate-900">
-              Eksport Berita Acara Evaluasi Internal (TU)
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Menyatukan <strong>Bagian 1: Realisasi RAPK Triwulan</strong>{" "}
-              (Volume RO & Anggaran) dan{" "}
-              <strong>Bagian 2: Matriks Rekomendasi & Kendala Triwulan</strong>.
-            </p>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setShowCoverConfig((prev) => !prev);
-                setShowLampiranConfig(false);
-              }}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                showCoverConfig
-                  ? "border-[#005baa] bg-blue-50 text-[#005baa]"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <Icon
-                icon="solar:folder-with-files-bold"
-                width={16}
-                className="text-[#005baa]"
-              />
-              <span>
-                {coverFile ? "Cover Kustom Terpasang" : "Upload Cover"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowLampiranConfig((prev) => !prev);
-                setShowCoverConfig(false);
-              }}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                showLampiranConfig
-                  ? "border-[#005baa] bg-blue-50 text-[#005baa]"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <Icon
-                icon="solar:paperclip-bold"
-                width={16}
-                className="text-[#005baa]"
-              />
-              <span>Upload Lampiran ({lampiranList.length})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowConfig((prev) => !prev)}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-            >
-              <Icon icon="solar:pen-new-square-linear" width={16} />
-              {showConfig ? "Tutup Pengaturan Teks" : "Edit Teks Berita Acara"}
-            </button>
-
-            <Link
-              href={`/siproval/tu/matriks-rekomendasi?year=${selectedYear}&quarter=${selectedQuarter}`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#005baa]/30 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-[#005baa] transition hover:bg-blue-100"
-            >
-              <Icon icon="solar:clipboard-list-bold" width={16} />
-              Kelola Matriks Rekomendasi
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              disabled={loading || exportingPdf || monthsData.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
-            >
-              {exportingPdf ? (
-                <>
-                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-r-transparent" />
-                  <span>Mengekspor PDF...</span>
-                </>
-              ) : (
-                <>
-                  <Icon icon="solar:file-download-bold" width={16} />
-                  <span>Eksport PDF (.pdf)</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportWord}
-              disabled={loading || exportingPdf || monthsData.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#004b8d] disabled:opacity-50"
-            >
-              <Icon icon="solar:file-text-bold" width={16} />
-              Eksport Word (.doc)
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              disabled={loading || exportingPdf || monthsData.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#00a651] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#008c44] disabled:opacity-50"
-            >
-              <Icon icon="solar:file-smile-bold" width={16} />
-              Eksport Excel (.xls)
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePrintPdf}
-              disabled={loading || exportingPdf || monthsData.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#005baa]/20 bg-blue-50 px-4 py-2 text-xs font-bold text-[#005baa] transition hover:bg-blue-100 disabled:opacity-50"
-            >
-              <Icon icon="solar:printer-bold" width={16} />
-              Cetak
-            </button>
+          {/* Langkah 2: unduh */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            <p className="text-sm font-bold text-slate-800">2. Unduh laporan</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                disabled={exportDisabled}
+                className="inline-flex min-w-[140px] items-center justify-center gap-2 rounded-lg bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-50"
+              >
+                {exportingPdf ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
+                    Menyiapkan PDF...
+                  </>
+                ) : (
+                  "Unduh PDF"
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleExportWord}
+                disabled={exportDisabled}
+                className="inline-flex min-w-[140px] items-center justify-center rounded-lg bg-[#005baa] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#004b8d] disabled:opacity-50"
+              >
+                Unduh Word
+              </button>
+            </div>
+            {!loading && monthsData.length === 0 && (
+              <p className="mt-2 text-sm text-amber-700">
+                Data triwulan ini belum tersedia, jadi laporan belum bisa
+                diunduh.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Quarter Selector & Source Badges */}
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5 mr-2">
-              <span className="text-xs font-bold text-slate-700">Tahun:</span>
-              <select
-                value={selectedYear}
-                onChange={(e) => handleSelectYear(Number(e.target.value))}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs focus:border-[#005baa] focus:outline-none"
+        {/* Pengaturan dokumen (opsional) */}
+        <div className="border-t border-slate-100 pt-4">
+          <p className="text-sm text-slate-600">
+            Perlu mengubah teks, penandatangan, cover, atau menambah lampiran?
+            Buka salah satu pengaturan berikut (opsional):
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {SETTINGS_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => toggleSettings(tab.key)}
+                className={`rounded-lg border px-4 py-2 text-sm font-semibold transition ${
+                  settingsTab === tab.key
+                    ? "border-[#005baa] bg-[#005baa] text-white"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
               >
-                {availableYears.map((y) => (
-                  <option key={y} value={y}>
-                    Tahun {y}
-                  </option>
-                ))}
-              </select>
+                {tab.key === "lampiran" && lampiranList.length > 0
+                  ? `${tab.label} (${lampiranList.length})`
+                  : tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Pengaturan: Teks & Penandatangan */}
+        {settingsTab === "teks" && (
+          <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm md:grid-cols-2">
+            <div>
+              <label className="block font-semibold text-slate-700">
+                Tanggal Berita Acara
+              </label>
+              <input
+                type="date"
+                value={baDate}
+                onChange={(e) => handleChangeBaDate(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Kalimat pembuka di bawah ikut menyesuaikan tanggal ini.
+              </p>
             </div>
 
-            <span className="mr-1 text-xs font-bold text-slate-700">
-              Pilih Periode Triwulan:
-            </span>
-            {availableQuarters.map((q) => {
-              const active = selectedQuarter === q.key;
+            <div>
+              <label className="block font-semibold text-slate-700">
+                Periode Evaluasi
+              </label>
+              <input
+                type="text"
+                value={periodeText}
+                onChange={(e) => setPeriodeText(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block font-semibold text-slate-700">
+                Kalimat Pembuka Berita Acara
+              </label>
+              <textarea
+                rows={2}
+                value={baOpeningText}
+                onChange={(e) => setBaOpeningText(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
+              />
+            </div>
+
+            {kandidatTtd.length === 0 && (
+              <p className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
+                Data pejabat penandatangan belum ditemukan di data pegawai. Isi
+                nama, NIP, dan jabatan secara manual.
+              </p>
+            )}
+
+            {SIGNATORY_SLOTS.map((slot) => {
+              const pihak = slot.slot === 1
+                ? { id: pihak1Id, nama: pihak1Nama, nip: pihak1Nip, jabatan: pihak1Jabatan, setNama: setPihak1Nama, setNip: setPihak1Nip, setJabatan: setPihak1Jabatan }
+                : { id: pihak2Id, nama: pihak2Nama, nip: pihak2Nip, jabatan: pihak2Jabatan, setNama: setPihak2Nama, setNip: setPihak2Nip, setJabatan: setPihak2Jabatan };
               return (
-                <button
-                  key={q.key}
-                  type="button"
-                  onClick={() => handleSelectQuarter(q.key)}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
-                    active
-                      ? "bg-[#005baa] text-white shadow-xs ring-2 ring-[#005baa]/20"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
+                <div
+                  key={slot.slot}
+                  className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
                 >
-                  {q.short}
-                </button>
+                  <p className="font-bold text-slate-800">{slot.title}</p>
+                  {kandidatTtd.length > 0 && (
+                    <select
+                      value={pihak.id}
+                      onChange={(e) => handleSelectPihak(slot.slot, e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-slate-800"
+                    >
+                      <option value="">Pilih pejabat...</option>
+                      {kandidatTtd.map((k) => (
+                        <option key={k.id} value={k.id}>
+                          {k.nama} ({k.jabatan})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <input
+                    type="text"
+                    value={pihak.nama}
+                    onChange={(e) => pihak.setNama(e.target.value)}
+                    placeholder="Nama"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <input
+                    type="text"
+                    value={pihak.nip}
+                    onChange={(e) => pihak.setNip(e.target.value)}
+                    placeholder="NIP"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                  <input
+                    type="text"
+                    value={pihak.jabatan}
+                    onChange={(e) => pihak.setJabatan(e.target.value)}
+                    placeholder="Jabatan"
+                    className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
+                  />
+                </div>
               );
             })}
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 font-medium text-[#005baa]">
-              <span className="h-2 w-2 rounded-full bg-[#005baa]" />
-              Volume: {sources.volume_tab}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 font-medium text-[#00a651]">
-              <span className="h-2 w-2 rounded-full bg-[#00a651]" />
-              Anggaran: {sources.anggaran_tab}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
-              <span className="h-2 w-2 rounded-full bg-amber-600" />
-              Matriks: {matriksRekomendasi.length} Indikator
-            </span>
-          </div>
-        </div>
-
-        {/* Editable Header Fields */}
-        {showConfig && (
-          <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs md:grid-cols-2">
             <div>
               <label className="block font-semibold text-slate-700">
                 Subjudul Bulan/Tahun Berita Acara
@@ -2129,448 +2246,246 @@ export default function LaporanEvaluasiTu() {
                 type="text"
                 value={baHeaderMonthYear}
                 onChange={(e) => setBaHeaderMonthYear(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-800"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
               />
             </div>
 
             <div>
               <label className="block font-semibold text-slate-700">
-                Periode Evaluasi Internal
-              </label>
-              <input
-                type="text"
-                value={periodeText}
-                onChange={(e) => setPeriodeText(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-800"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block font-semibold text-slate-700">
-                Kalimat Pembuka Berita Acara
-              </label>
-              <input
-                type="text"
-                value={baOpeningText}
-                onChange={(e) => setBaOpeningText(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-800"
-              />
-            </div>
-
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-              <p className="font-bold text-slate-800">
-                Pihak Kesatu (Kepala Balai)
-              </p>
-              <input
-                type="text"
-                value={pihak1Nama}
-                onChange={(e) => setPihak1Nama(e.target.value)}
-                placeholder="Nama"
-                className="w-full rounded border border-slate-200 px-2.5 py-1"
-              />
-              <input
-                type="text"
-                value={pihak1Nip}
-                onChange={(e) => setPihak1Nip(e.target.value)}
-                placeholder="NIP"
-                className="w-full rounded border border-slate-200 px-2.5 py-1"
-              />
-              <input
-                type="text"
-                value={pihak1Jabatan}
-                onChange={(e) => setPihak1Jabatan(e.target.value)}
-                placeholder="Jabatan"
-                className="w-full rounded border border-slate-200 px-2.5 py-1"
-              />
-            </div>
-
-            <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-              <p className="font-bold text-slate-800">
-                Pihak Kedua (Ketua Tim Evaluasi Internal)
-              </p>
-              <input
-                type="text"
-                value={pihak2Nama}
-                onChange={(e) => setPihak2Nama(e.target.value)}
-                placeholder="Nama"
-                className="w-full rounded border border-slate-200 px-2.5 py-1"
-              />
-              <input
-                type="text"
-                value={pihak2Nip}
-                onChange={(e) => setPihak2Nip(e.target.value)}
-                placeholder="NIP"
-                className="w-full rounded border border-slate-200 px-2.5 py-1"
-              />
-              <input
-                type="text"
-                value={pihak2Jabatan}
-                onChange={(e) => setPihak2Jabatan(e.target.value)}
-                placeholder="Jabatan"
-                className="w-full rounded border border-slate-200 px-2.5 py-1"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block font-semibold text-slate-700">
-                Judul Poin 1 (Tabel Realisasi RO & Anggaran per Output)
+                Judul Bagian 1 (Realisasi RO & Anggaran)
               </label>
               <input
                 type="text"
                 value={sectionTitle}
                 onChange={(e) => setSectionTitle(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-800"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div>
               <label className="block font-semibold text-slate-700">
-                Judul Poin 2 (Tabel Realisasi RAPK & Anggaran per Sasaran)
+                Judul Bagian 2 (Realisasi RAPK & Anggaran)
               </label>
               <input
                 type="text"
                 value={rapkSectionTitle}
                 onChange={(e) => setRapkSectionTitle(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-800"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div>
               <label className="block font-semibold text-slate-700">
-                Judul Poin 3 (Matriks Rekomendasi Triwulan)
+                Judul Bagian 3 (Matriks Rekomendasi)
               </label>
               <input
                 type="text"
                 value={matriksTitle}
                 onChange={(e) => setMatriksTitle(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-slate-800"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800"
               />
             </div>
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* PANEL 1: UPLOAD & PENGATURAN COVER (Halaman Depan Laporan) */}
-        {/* ========================================================= */}
-        {showCoverConfig && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 print:hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Upload & Pengaturan Cover Laporan (Halaman Depan)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Unggah file cover khusus (Gambar/PDF) atau gunakan cover resmi bawaan BBPOM.
-                  Cover akan digabungkan sebagai Halaman 1 (Portrait A4), sedangkan tabel laporan tetap berorientasi Landscape A4.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {coverPreviewUrl !== DEFAULT_COVER_IMAGE && (
-                  <button
-                    type="button"
-                    onClick={handleResetDefaultCover}
-                    className="rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#005baa] hover:bg-blue-100 transition"
-                  >
-                    Gunakan Cover Bawaan
-                  </button>
-                )}
-                {coverFileType !== "none" && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveCover}
-                    className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100 transition"
-                  >
-                    Tanpa Gambar Cover
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Dropzone Unggah Cover */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">
-                  Unggah Berkas Cover (Gambar JPG/PNG atau PDF):
-                </label>
-                <div
-                  onClick={() =>
-                    document.getElementById("tu-cover-file-input")?.click()
-                  }
-                  className="rounded-xl border-2 border-dashed border-slate-300 hover:border-[#005baa] bg-slate-50/60 hover:bg-blue-50/30 p-5 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[140px]"
+        {/* Pengaturan: Cover */}
+        {settingsTab === "cover" && (
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
+            <p className="font-bold text-slate-800">Pilih cover laporan</p>
+            <input
+              id="tu-cover-file-input"
+              type="file"
+              accept="image/*,application/pdf"
+              onChange={(e) => {
+                if (e.target.files && e.target.files[0]) {
+                  handleCoverUpload(e.target.files[0]);
+                }
+                e.target.value = "";
+              }}
+              className="hidden"
+            />
+            {COVER_OPTIONS.map((option) => {
+              const checked =
+                option.mode === "file"
+                  ? coverFileType === "image" || coverFileType === "pdf"
+                  : coverFileType === option.mode;
+              return (
+                <label
+                  key={option.mode}
+                  className={`flex cursor-pointer items-start gap-3 rounded-lg border bg-white p-3 transition ${
+                    checked ? "border-[#005baa] ring-1 ring-[#005baa]" : "border-slate-200 hover:border-slate-300"
+                  }`}
                 >
                   <input
-                    id="tu-cover-file-input"
-                    type="file"
-                    accept="image/*,application/pdf"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        handleCoverUpload(e.target.files[0]);
-                      }
+                    type="radio"
+                    name="tu-cover-mode"
+                    checked={checked}
+                    onChange={() => {
+                      if (option.mode === "auto") handleUseAutoCover();
+                      else if (option.mode === "none") handleRemoveCover();
+                      else document.getElementById("tu-cover-file-input")?.click();
                     }}
-                    className="hidden"
+                    className="mt-1 h-4 w-4 accent-[#005baa]"
                   />
-                  <div className="w-10 h-10 rounded-xl bg-blue-100/70 text-[#005baa] flex items-center justify-center mb-2">
-                    <Icon icon="solar:folder-with-files-bold" width={22} />
-                  </div>
-                  <p className="text-xs font-bold text-slate-800">
-                    Pilih File Cover Laporan
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Mendukung Gambar (JPG, PNG, WEBP) atau PDF
-                  </p>
-                  {coverFile && (
-                    <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                      <Icon icon="solar:check-circle-bold" width={14} />
-                      File: {coverFile.name}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Pratinjau & Pengelolaan Status Cover */}
-              <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-4 text-xs">
-                <div>
-                  <p className="font-bold text-slate-800">
-                    Status Berkas Cover Laporan:
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Cover ini akan menjadi Halaman 1 berorientasi Portrait A4 yang digabungkan sebelum tabel laporan (Landscape A4).
-                  </p>
-
-                  <div className="mt-3 flex items-center gap-3">
-                    {coverPreviewUrl && coverFileType === "image" ? (
-                      <div className="h-20 w-16 overflow-hidden rounded-lg border border-slate-300 bg-white shadow-2xs shrink-0">
-                        <img
-                          src={coverPreviewUrl}
-                          alt="Cover Thumbnail"
-                          className="h-full w-full object-cover"
-                        />
-                      </div>
-                    ) : coverPreviewUrl && coverFileType === "pdf" ? (
-                      <div className="h-20 w-16 rounded-lg border border-rose-200 bg-rose-50 flex flex-col items-center justify-center text-rose-600 shadow-2xs shrink-0">
-                        <Icon icon="solar:document-text-bold" width={24} />
-                        <span className="text-[9px] font-bold mt-1">PDF</span>
-                      </div>
-                    ) : (
-                      <div className="h-20 w-16 rounded-lg border border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400 shrink-0">
-                        <Icon icon="solar:close-circle-bold" width={20} />
-                        <span className="text-[9px] mt-0.5">Kosong</span>
-                      </div>
-                    )}
-
-                    <div className="space-y-1 min-w-0">
-                      <p className="font-bold text-slate-800 truncate">
-                        {coverFile
-                          ? coverFile.name
-                          : coverPreviewUrl === DEFAULT_COVER_IMAGE
-                            ? "Cover Resmi BBPOM (Triwulan II 2026)"
-                            : "Tanpa Gambar Cover"}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Tipe:{" "}
-                        <span className="font-semibold text-slate-700 uppercase">
-                          {coverFileType === "none"
-                            ? "Tidak Aktif"
-                            : coverFileType}
-                        </span>
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
-                  {coverPreviewUrl && (
-                    <button
-                      type="button"
-                      onClick={handleRemoveCover}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100 transition shadow-2xs"
-                      title="Hapus cover jika salah"
-                    >
-                      <Icon icon="solar:trash-bin-trash-bold" width={14} />
-                      Hapus Cover
-                    </button>
-                  )}
-                  {coverPreviewUrl !== DEFAULT_COVER_IMAGE && (
-                    <button
-                      type="button"
-                      onClick={handleResetDefaultCover}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
-                    >
-                      <Icon icon="solar:restart-bold" width={14} />
-                      Gunakan Cover Bawaan
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+                  <span>
+                    <span className="block font-semibold text-slate-800">
+                      {option.label}
+                    </span>
+                    <span className="block text-slate-500">
+                      {option.mode === "file" && coverFile
+                        ? `File terpilih: ${coverFile.name}`
+                        : option.hint}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+            {(coverFileType === "image" || coverFileType === "pdf") && (
+              <button
+                type="button"
+                onClick={() => document.getElementById("tu-cover-file-input")?.click()}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Ganti File Cover
+              </button>
+            )}
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* PANEL 2: UPLOAD LAMPIRAN (Terpisah dari Cover)             */}
-        {/* Berisi: Judul Lampiran & Unggah File (Gambar / PDF)       */}
-        {/* ========================================================= */}
-        {showLampiranConfig && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 print:hidden">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Upload Lampiran Evaluasi Internal (Gambar & PDF)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Lampiran ditempatkan di halaman akhir dokumen setelah Tabel Efisiensi.
-                </p>
+        {/* Pengaturan: Lampiran */}
+        {settingsTab === "lampiran" && (
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm">
+            <div>
+              <p className="font-bold text-slate-800">Tambah lampiran</p>
+              <p className="text-slate-500">
+                Lampiran (gambar atau PDF) ditaruh di halaman paling akhir,
+                setelah Tabel Efisiensi.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-12">
+              <div className="space-y-1 md:col-span-5">
+                <label className="block font-semibold text-slate-700">
+                  Judul Lampiran
+                </label>
+                <input
+                  type="text"
+                  value={newLampiranTitle}
+                  onChange={(e) => setNewLampiranTitle(e.target.value)}
+                  placeholder="Contoh: Dokumentasi rapat evaluasi internal"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-800 focus:border-[#005baa] focus:outline-none"
+                />
               </div>
-              {lampiranList.length > 0 && (
+              <div className="space-y-1 md:col-span-5">
+                <label className="block font-semibold text-slate-700">
+                  File (gambar JPG/PNG atau PDF)
+                </label>
+                <input
+                  id="lampiran-file-input"
+                  type="file"
+                  accept="image/*,application/pdf"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files[0]) {
+                      const f = e.target.files[0];
+                      setNewLampiranFile(f);
+                      if (!newLampiranTitle) {
+                        setNewLampiranTitle(f.name.replace(/\.[^/.]+$/, ""));
+                      }
+                    }
+                  }}
+                  className="w-full cursor-pointer text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#005baa] hover:file:bg-blue-100"
+                />
+              </div>
+              <div className="md:col-span-2">
                 <button
                   type="button"
-                  onClick={() => setLampiranList([])}
-                  className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-100 transition"
+                  onClick={handleAddFormLampiran}
+                  disabled={!newLampiranFile}
+                  className="w-full rounded-lg bg-[#005baa] px-4 py-2 font-semibold text-white hover:bg-[#004b8d] disabled:opacity-50"
                 >
-                  Hapus Semua ({lampiranList.length})
+                  Tambah
                 </button>
-              )}
-            </div>
-
-            {/* Form Input: Judul Lampiran & Unggah File */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
-              <p className="text-xs font-bold text-slate-800 mb-2.5">
-                Form Tambah Lampiran:
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                {/* 1. Judul Lampiran */}
-                <div className="md:col-span-5 space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 block">
-                    Judul Lampiran <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={newLampiranTitle}
-                    onChange={(e) => setNewLampiranTitle(e.target.value)}
-                    placeholder="Contoh: Dokumentasi Pertemuan Evaluasi Internal TW II"
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#005baa] focus:outline-none"
-                  />
-                </div>
-
-                {/* 2. Unggah File */}
-                <div className="md:col-span-5 space-y-1">
-                  <label className="text-xs font-semibold text-slate-700 block">
-                    Unggah File (Gambar JPG/PNG atau PDF){" "}
-                    <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="lampiran-file-input"
-                    type="file"
-                    accept="image/*,application/pdf"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        const f = e.target.files[0];
-                        setNewLampiranFile(f);
-                        if (!newLampiranTitle) {
-                          setNewLampiranTitle(f.name.replace(/\.[^/.]+$/, ""));
-                        }
-                      }
-                    }}
-                    className="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#005baa] hover:file:bg-blue-100 cursor-pointer"
-                  />
-                </div>
-
-                {/* 3. Tombol Tambah */}
-                <div className="md:col-span-2">
-                  <button
-                    type="button"
-                    onClick={handleAddFormLampiran}
-                    disabled={!newLampiranFile}
-                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#004b8d] disabled:opacity-50 transition"
-                  >
-                    <Icon icon="solar:add-circle-bold" width={16} />
-                    Tambah
-                  </button>
-                </div>
               </div>
             </div>
 
-            {/* List Lampiran Terunggah */}
             {lampiranList.length > 0 ? (
-              <div className="space-y-2.5 pt-1">
-                <p className="text-xs font-bold text-slate-700">
-                  Daftar Lampiran Terlampir ({lampiranList.length} berkas):
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-slate-700">
+                    Lampiran terpasang ({lampiranList.length})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setLampiranList([])}
+                    className="font-semibold text-red-600 hover:underline"
+                  >
+                    Hapus semua
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
                   {lampiranList.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 relative group shadow-2xs"
+                      className="space-y-2 rounded-lg border border-slate-200 bg-white p-3"
                     >
                       {item.fileType === "image" ? (
-                        <div className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-slate-100 border border-slate-200">
+                        <div className="aspect-[4/3] w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-100">
                           <img
                             src={item.previewUrl}
                             alt={item.title}
-                            className="w-full h-full object-cover"
+                            className="h-full w-full object-cover"
                           />
                         </div>
                       ) : (
-                        <div className="aspect-[4/3] w-full rounded-lg bg-rose-50 border border-rose-200 flex flex-col items-center justify-center p-3 text-center">
-                          <Icon
-                            icon="solar:document-text-bold"
-                            width={32}
-                            className="text-rose-600 mb-1"
-                          />
-                          <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded uppercase">
+                        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center rounded-lg border border-rose-200 bg-rose-50 p-3 text-center">
+                          <span className="rounded bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-700">
                             PDF
                           </span>
-                          <p className="text-[11px] font-semibold text-slate-800 mt-1 truncate max-w-full">
+                          <p className="mt-1 max-w-full truncate text-xs font-semibold text-slate-800">
                             {item.fileName}
                           </p>
                         </div>
                       )}
-
-                      <div className="space-y-1">
-                        <label className="text-[11px] font-bold text-slate-600 block">
-                          Judul Lampiran {idx + 1}:
-                        </label>
-                        <input
-                          type="text"
-                          value={item.title}
-                          onChange={(e) =>
-                            handleUpdateLampiranTitle(item.id, e.target.value)
-                          }
-                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none"
-                        />
-                        <div className="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
-                          <span>
-                            {item.fileType.toUpperCase()} &bull;{" "}
-                            {item.fileSizeFormatted}
-                          </span>
+                      <label className="block text-xs font-bold text-slate-600">
+                        Judul Lampiran {idx + 1}
+                      </label>
+                      <input
+                        type="text"
+                        value={item.title}
+                        onChange={(e) =>
+                          handleUpdateLampiranTitle(item.id, e.target.value)
+                        }
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none"
+                      />
+                      <div className="flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          {item.fileType.toUpperCase()} &bull; {item.fileSizeFormatted}
+                        </span>
+                        <span className="flex gap-3">
                           <a
                             href={item.previewUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[#005baa] hover:underline font-semibold"
+                            className="font-semibold text-[#005baa] hover:underline"
                           >
-                            Buka Berkas
+                            Buka
                           </a>
-                        </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLampiran(item.id)}
+                            className="font-semibold text-red-600 hover:underline"
+                          >
+                            Hapus
+                          </button>
+                        </span>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveLampiran(item.id)}
-                        className="absolute top-4 right-4 rounded-full bg-red-600 p-1 text-white opacity-80 hover:opacity-100 shadow-md transition"
-                        title="Hapus lampiran ini"
-                      >
-                        <Icon icon="solar:trash-bin-trash-bold" width={14} />
-                      </button>
                     </div>
                   ))}
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-                Belum ada berkas lampiran. Masukkan judul lampiran dan pilih
-                file gambar atau PDF di atas.
-              </div>
+              <p className="rounded-lg border border-dashed border-slate-300 bg-white p-3 text-center text-slate-500">
+                Belum ada lampiran.
+              </p>
             )}
           </div>
         )}
@@ -2645,94 +2560,83 @@ export default function LaporanEvaluasiTu() {
           {/* ======================================================== */}
           {/* 1. COVER LAPORAN EVALUASI INTERNAL (HALAMAN 1)          */}
           {/* ======================================================== */}
-          {coverPreviewUrl && coverFileType !== "none" && (
+          {coverFileType !== "none" && (coverFileType === "auto" || coverPreviewUrl) && (
             <div className="cover-page-section">
-              {/* Header Info Cover di Tampilan Layar */}
-              <div className="print:hidden flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-[#005baa] border border-blue-200">
-                    <Icon icon="solar:document-bold" width={15} />
-                    Halaman 1: Cover Dokumen (Format Portrait A4)
-                  </span>
-                  <span className="text-xs text-slate-500 hidden sm:inline">
-                    Ukuran A4 Portrait (210 × 297 mm) • Berita acara & tabel di bawah tetap format Landscape A4
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowCoverConfig(true);
-                      setShowLampiranConfig(false);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#005baa] shadow-2xs transition"
-                  >
-                    <Icon icon="solar:pen-bold" width={13} />
-                    Ganti Cover
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveCover}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 shadow-2xs transition"
-                    title="Hapus cover ini"
-                  >
-                    <Icon icon="solar:trash-bin-trash-bold" width={13} />
-                    Hapus Cover
-                  </button>
-                </div>
+              {/* Keterangan cover di layar */}
+              <div className="print:hidden mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 text-sm">
+                <span className="font-semibold text-slate-700">
+                  Halaman 1: Cover (kertas A4 tegak)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSettingsTab("cover")}
+                  className="font-semibold text-[#005baa] hover:underline"
+                >
+                  Atur cover
+                </button>
               </div>
 
-              {/* Tampilan Lembar Portrait Cover */}
-              <div className="cover-portrait-sheet flex flex-col items-center justify-center print:w-full print:h-full">
-                {coverFileType === "image" ? (
-                  <div className="flex flex-col items-center justify-center w-full py-2">
-                    {/* Frame Lembar A4 Portrait */}
-                    <div className="relative w-full max-w-[420px] aspect-[210/297] rounded-xl shadow-lg border border-slate-300 overflow-hidden bg-slate-900/5 group print:shadow-none print:border-none print:max-w-none print:aspect-auto print:w-full print:h-full flex items-center justify-center">
+              <div className="cover-portrait-sheet flex flex-col items-center justify-center print:h-full print:w-full">
+                {coverFileType === "auto" ? (
+                  <div className="relative my-2 aspect-[210/297] w-full max-w-[420px] overflow-hidden rounded-xl border border-slate-300 bg-white shadow-lg">
+                    {autoCoverLines.map((line, idx) => (
+                      <p
+                        key={idx}
+                        className="absolute inset-x-6 -translate-y-full text-center leading-tight"
+                        style={{
+                          top: coverLineTopPercent(line),
+                          fontSize: `${(line.fontSize * 0.75).toFixed(1)}px`,
+                          fontWeight: line.bold ? 700 : 400,
+                          color: line.color ? `rgb(${line.color.join(",")})` : "#000",
+                        }}
+                      >
+                        {line.text}
+                      </p>
+                    ))}
+                  </div>
+                ) : coverFileType === "image" ? (
+                  <div className="flex w-full flex-col items-center justify-center py-2">
+                    <div className="relative flex aspect-[210/297] w-full max-w-[420px] items-center justify-center overflow-hidden rounded-xl border border-slate-300 bg-slate-900/5 shadow-lg print:aspect-auto print:h-full print:w-full print:max-w-none print:border-none print:shadow-none">
                       <img
                         src={coverPreviewUrl}
                         alt="Cover Laporan"
-                        className="w-full h-full object-fill print:object-contain"
+                        className="h-full w-full object-fill print:object-contain"
                       />
                     </div>
-                    <p className="mt-2.5 text-xs text-slate-500 font-medium print:hidden text-center">
-                      Cover Terpasang: <strong className="text-slate-700">{coverFile?.name || "Cover Resmi BBPOM"}</strong> (Format Portrait A4)
+                    <p className="mt-2.5 text-center text-sm text-slate-500 print:hidden">
+                      Cover dari file: <strong className="text-slate-700">{coverFile?.name}</strong>
                     </p>
                   </div>
                 ) : (
-                  <div className="w-full max-w-[420px] aspect-[210/297] rounded-xl shadow-md border-2 border-dashed border-rose-300 bg-rose-50/40 p-6 flex flex-col items-center justify-center text-center my-2">
-                    <div className="w-16 h-16 rounded-2xl bg-white border border-rose-200 flex items-center justify-center text-rose-600 shadow-sm mb-4">
-                      <Icon icon="solar:document-text-bold" width={36} />
-                    </div>
-                    <span className="rounded bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-800 uppercase tracking-wide">
-                      Cover Berkas PDF (A4 Portrait)
+                  <div className="my-2 flex aspect-[210/297] w-full max-w-[420px] flex-col items-center justify-center rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/40 p-6 text-center">
+                    <span className="rounded bg-rose-100 px-2.5 py-1 text-xs font-bold uppercase text-rose-800">
+                      Cover PDF
                     </span>
-                    <h3 className="text-sm font-bold text-slate-800 mt-3 max-w-[300px] truncate">
-                      {coverFile?.name || "Dokumen Cover PDF"}
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Halaman cover ini akan disisipkan sebagai halaman pertama berorientasi Portrait.
+                    <p className="mt-3 max-w-[300px] truncate text-sm font-bold text-slate-800">
+                      {coverFile?.name}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Halaman pertama file ini dipasang sebagai cover pada PDF.
                     </p>
                     <a
                       href={coverPreviewUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-4 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700 print:hidden"
+                      className="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 print:hidden"
                     >
-                      <Icon icon="solar:eye-bold" width={16} />
-                      Buka Berkas Cover PDF
+                      Buka File Cover
                     </a>
                   </div>
                 )}
               </div>
 
-              {/* Garis Pemisah Antar Halaman (Portrait ke Landscape) */}
+              {/* Pemisah halaman cover (tegak) dan isi laporan (mendatar) */}
               <div className="print:hidden relative my-8 flex items-center justify-center">
                 <div className="absolute inset-0 flex items-center">
                   <div className="w-full border-t-2 border-dashed border-slate-300" />
                 </div>
-                <div className="relative flex items-center gap-2 rounded-full bg-slate-100 px-4 py-1.5 text-xs font-bold text-slate-700 shadow-xs border border-slate-200">
-                  <Icon icon="solar:document-text-bold" width={15} className="text-[#005baa]" />
-                  Halaman 2 dst: Berita Acara & Rincian Capaian (Format Landscape A4)
+                <div className="relative rounded-full border border-slate-200 bg-slate-100 px-4 py-1.5 text-sm font-semibold text-slate-700">
+                  Halaman berikutnya: Berita Acara &amp; tabel (kertas A4 mendatar)
                 </div>
               </div>
             </div>
@@ -2854,7 +2758,7 @@ export default function LaporanEvaluasiTu() {
                         </tr>
                         <tr className="bg-[#bdd7ee] font-bold text-black">
                           <th className="w-24 border border-black px-2 py-1.5 text-center align-middle">
-                            Target 2026
+                            Target {selectedYear}
                           </th>
                           <th className="w-24 border border-black px-2 py-1.5 text-center align-middle">
                             Realisasi
@@ -3120,7 +3024,7 @@ export default function LaporanEvaluasiTu() {
                               Target 2029
                             </th>
                             <th className="w-16 border border-black px-1.5 py-1 text-center align-middle">
-                              Target 2026
+                              Target {selectedYear}
                             </th>
                             <th className="w-16 border border-black px-1.5 py-1 text-center align-middle">
                               Target {rm.month_label.replace(/.*Bulan\s+/i, "")}
@@ -3134,7 +3038,7 @@ export default function LaporanEvaluasiTu() {
                             </th>
                             <th className="w-20 border border-black px-1.5 py-1 text-center align-middle leading-tight">
                               Capaian (%) /<br />
-                              target 2026
+                              target {selectedYear}
                             </th>
                             <th className="w-20 border border-black px-1.5 py-1 text-center align-middle leading-tight">
                               Capaian (%) /<br />

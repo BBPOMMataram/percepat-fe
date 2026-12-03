@@ -27,11 +27,14 @@ import type {
   PeriodItem,
 } from "../types";
 import { ImportPreview } from "../upload/import-preview";
+import { useSimanrisActor } from "../context/SimanrisActorContext";
 import { ChartLoadingState } from "../shared/ChartLoadingState";
 
 export function DataExcelView() {
   const searchParams = useSearchParams();
   const initialBatchParam = searchParams.get("batch_id");
+  const { can } = useSimanrisActor();
+  const canManageImport = can("import.manage");
 
   const [options, setOptions] = useState<MasterOptionsData | null>(null);
 
@@ -303,113 +306,123 @@ export function DataExcelView() {
           </div>
         )}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitUpload(false);
-          }}
-          className="space-y-4"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-            <div className="md:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Tahun <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
-              >
-                {[2024, 2025, 2026, 2027, 2028].map((y) => (
-                  <option key={y} value={y}>
-                    Tahun {y}
-                  </option>
-                ))}
-              </select>
+        {canManageImport ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitUpload(false);
+            }}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="md:col-span-3">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Tahun <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
+                >
+                  {[2024, 2025, 2026, 2027, 2028].map((y) => (
+                    <option key={y} value={y}>
+                      Tahun {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="md:col-span-3">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Semester <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={semester}
+                  onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
+                >
+                  <option value={1}>Semester I (Januari – Juni)</option>
+                  <option value={2}>Semester II (Juli – Desember)</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-6">
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Keterangan / Catatan Versi (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Contoh: Pembaruan hasil reviu kompilasi akhir Semester II..."
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#005baa] focus:outline-none"
+                />
+              </div>
             </div>
 
-            <div className="md:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Semester <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={semester}
-                onChange={(e) => setSemester(Number(e.target.value) as 1 | 2)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
-              >
-                <option value={1}>Semester I (Januari – Juni)</option>
-                <option value={2}>Semester II (Juli – Desember)</option>
-              </select>
-            </div>
-
-            <div className="md:col-span-6">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Keterangan / Catatan Versi (Opsional)
-              </label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Contoh: Pembaruan hasil reviu kompilasi akhir Semester II..."
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#005baa] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-            <div className="lg:col-span-8">
-              <label className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-4 cursor-pointer hover:border-[#005baa] hover:bg-blue-50/30 transition-colors">
-                <div className="flex items-center gap-3 min-w-0">
-                  <FileSpreadsheet className="h-8 w-8 text-[#005baa] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-800 truncate">
-                      {file
-                        ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)`
-                        : "Pilih File Workbook Excel (.xlsx atau .xls)"}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      Seluruh sheet/tab di dalam file akan dibaca dan disimpan secara utuh di server.
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+              <div className="lg:col-span-8">
+                <label className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-4 py-4 cursor-pointer hover:border-[#005baa] hover:bg-blue-50/30 transition-colors">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileSpreadsheet className="h-8 w-8 text-[#005baa] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-800 truncate">
+                        {file
+                          ? `${file.name} (${(file.size / 1024).toFixed(1)} KB)`
+                          : "Pilih File Workbook Excel (.xlsx atau .xls)"}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Seluruh sheet/tab di dalam file akan dibaca dan disimpan secara utuh di server.
+                      </div>
                     </div>
                   </div>
-                </div>
-                <span className="shrink-0 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs">
-                  Telusuri File
-                </span>
-                <input
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={(e) => setFile(e.target.files?.[0] || null)}
-                  className="hidden"
-                />
-              </label>
-            </div>
+                  <span className="shrink-0 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs">
+                    Telusuri File
+                  </span>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={(e) => setFile(e.target.files?.[0] || null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
-            <div className="lg:col-span-4 flex flex-col gap-2.5">
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoPublish}
-                  onChange={(e) => setAutoPublish(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-[#005baa]"
-                />
-                <span>Langsung publikasikan &amp; aktifkan bila valid</span>
-              </label>
+              <div className="lg:col-span-4 flex flex-col gap-2.5">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={autoPublish}
+                    onChange={(e) => setAutoPublish(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#005baa]"
+                  />
+                  <span>Langsung publikasikan &amp; aktifkan bila valid</span>
+                </label>
 
-              <button
-                type="submit"
-                disabled={uploading || !file}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#005baa] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#004281] disabled:opacity-50 transition-colors"
-              >
-                <FileUp className="h-4 w-4" />
-                {uploading
-                  ? `Mengunggah & Memproses (${uploadProgress}%)...`
-                  : existingActiveBatch
-                    ? `Unggah & Perbarui Semester ${semester === 1 ? "I" : "II"} ${year}`
-                    : "Unggah Data Excel"}
-              </button>
+                <button
+                  type="submit"
+                  disabled={uploading || !file}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#005baa] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#004281] disabled:opacity-50 transition-colors"
+                >
+                  <FileUp className="h-4 w-4" />
+                  {uploading
+                    ? `Mengunggah & Memproses (${uploadProgress}%)...`
+                    : existingActiveBatch
+                      ? `Unggah & Perbarui Semester ${semester === 1 ? "I" : "II"} ${year}`
+                      : "Unggah Data Excel"}
+                </button>
+              </div>
             </div>
+          </form>
+        ) : (
+          <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-[#004281]">
+            <Eye className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Mode lihat. Unggah, publikasi, dan aktivasi dataset Excel hanya dapat dilakukan oleh Admin MR.
+              Anda tetap dapat melihat riwayat dan mengunduh file.
+            </span>
           </div>
-        </form>
+        )}
       </section>
 
       {/* PANEL PREVIEW MULTI-TAB (Muncul saat user mengunggah atau mengklik Preview pada tabel riwayat) */}
@@ -672,7 +685,8 @@ export function DataExcelView() {
                             <Eye className="h-3.5 w-3.5" /> Preview Tab
                           </button>
 
-                          {!b.is_active &&
+                          {canManageImport &&
+                            !b.is_active &&
                             (b.status === "published" ||
                               b.status === "ready_to_publish") &&
                             b.error_rows === 0 && (

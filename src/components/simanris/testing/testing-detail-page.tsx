@@ -225,7 +225,7 @@ export function TestingDetailPage() {
       "jpeg",
       "webp",
     ];
-    const maxSizeBytes = 15 * 1024 * 1024; // 15MB
+    const maxSizeBytes = 10 * 1024 * 1024; // 10 MB, sama dengan batas backend
 
     const filesToUpload: File[] = [];
     for (let i = 0; i < files.length; i++) {
@@ -241,7 +241,7 @@ export function TestingDetailPage() {
 
       if (file.size > maxSizeBytes) {
         setUploadError(
-          `Ukuran berkas "${file.name}" melebihi batas maksimal 15 MB.`,
+          `Ukuran berkas "${file.name}" melebihi batas maksimal 10 MB.`,
         );
         return;
       }
@@ -249,11 +249,13 @@ export function TestingDetailPage() {
       filesToUpload.push(file);
     }
 
+    if (!riskRecordId) return;
+
     setIsUploading(true);
     try {
       const uploadedResults: TestingAttachmentItem[] = [];
       for (const file of filesToUpload) {
-        const item = await simanrisApi.uploadTestingAttachment(file);
+        const item = await simanrisApi.uploadTestingAttachment(file, riskRecordId);
         uploadedResults.push(item);
       }
 

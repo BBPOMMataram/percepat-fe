@@ -4,11 +4,11 @@
  * sehingga pratinjau, PDF, Word, dan Excel menampilkan isi yang sama persis.
  */
 
+/** "data_belum_tersedia" hanya untuk baris TOTAL tabel yang sama sekali belum punya data sumber. */
 export type EfisiensiStatus =
   | "efisien"
   | "tidak_efisien"
-  | "data_belum_tersedia"
-  | "tidak_dapat_dihitung";
+  | "data_belum_tersedia";
 
 export type EfisiensiCells = {
   output_target: string;
@@ -81,3 +81,48 @@ export const EFISIENSI_COLORS = {
 
 export const efisiensiSectionTitle = (quarterName: string, year: number) =>
   `Tabel Efisiensi Kegiatan dan Indikator Kinerja s.d. ${quarterName} Tahun ${year}`;
+
+/** Warna label kesimpulan pada menu Tabel Efisiensi (status dari backend, bukan dihitung di sini). */
+export const EFISIENSI_STATUS_BADGE: Record<EfisiensiStatus, string> = {
+  efisien: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  tidak_efisien: "border-red-200 bg-red-50 text-red-700",
+  data_belum_tersedia: "border-slate-200 bg-slate-50 text-slate-600",
+};
+
+export const EFISIENSI_STATUS_LABEL: Record<EfisiensiStatus, string> = {
+  efisien: "Efisien",
+  tidak_efisien: "Tidak Efisien",
+  data_belum_tersedia: "Data belum tersedia",
+};
+
+/** Respons GET /api/tu/tabel-efisiensi/{year}?quarter=TW1..TW4 (menu mandiri Tabel Efisiensi). */
+export type TabelEfisiensiResponse = {
+  year: number;
+  quarter_key: string;
+  quarter_name: string;
+  quarter_label: string;
+  available_quarters: { key: string; name: string; label: string }[];
+  available_years: number[];
+  sources: {
+    ro_tab: string | null;
+    budget_tab: string | null;
+    end_month_label: string;
+    /** Tab rekap triwulan Budget Mapping sumber target anggaran per IKSK; null = pagu DIPA. */
+    iksk_target_tab: string | null;
+  };
+  generated_at: string;
+  efisiensi: EfisiensiData;
+};
+
+/** Jumlah baris per status (validasi dari backend) untuk ringkasan kelengkapan data. */
+export function countEfisiensiStatus(rows: ReadonlyArray<{ status: EfisiensiStatus }>): Record<EfisiensiStatus, number> {
+  const counts: Record<EfisiensiStatus, number> = {
+    efisien: 0,
+    tidak_efisien: 0,
+    data_belum_tersedia: 0,
+  };
+  rows.forEach((row) => {
+    counts[row.status] += 1;
+  });
+  return counts;
+}

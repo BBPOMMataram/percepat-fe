@@ -1173,23 +1173,24 @@ export default function TestLocalTablePic() {
 
   return (
     <div className="space-y-6">
-      {/* Header Clean & Minimal */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Judul halaman */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
             Kelola Akses RHPK
           </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Pilih tahun, dokumen, dan tab. Lalu atur siapa yang boleh mengisi setiap kolom.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowUploadCard((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004b8d]"
-          >
-            <span>{showUploadCard ? "Tutup Form Unggah" : "Unggah Dokumen Excel"}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowUploadCard((prev) => !prev)}
+          className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[#014083] bg-white px-4 py-2.5 text-sm font-semibold text-[#014083] transition hover:bg-[#014083]/5"
+        >
+          {showUploadCard ? "Tutup Form Unggah" : "Unggah Dokumen Excel"}
+        </button>
       </div>
 
       {/* Alerts */}
@@ -1247,8 +1248,8 @@ export default function TestLocalTablePic() {
               }}
               className={`rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition cursor-pointer ${
                 isDragging
-                  ? "border-[#005baa] bg-blue-50/50"
-                  : "border-slate-200 hover:border-[#005baa]/60 hover:bg-slate-50/50"
+                  ? "border-[#014083] bg-[#014083]/5"
+                  : "border-slate-200 hover:border-[#014083]/60 hover:bg-slate-50/50"
               }`}
             >
               <input
@@ -1267,7 +1268,7 @@ export default function TestLocalTablePic() {
               {/* 3 Glyph Badges (Persis Sesuai Gambar Referensi) */}
               <div className="flex items-center justify-center gap-3 mb-3">
                 {/* Excel Glyph */}
-                <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shadow-2xs">
+                <div className="w-11 h-11 rounded-xl bg-[#014083]/5 border border-[#014083]/20 flex items-center justify-center text-[#014083] shadow-2xs">
                   <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
                     <polyline strokeLinecap="round" strokeLinejoin="round" points="14 2 14 8 20 8"></polyline>
@@ -1275,7 +1276,7 @@ export default function TestLocalTablePic() {
                   </svg>
                 </div>
                 {/* PDF Glyph */}
-                <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shadow-2xs">
+                <div className="w-11 h-11 rounded-xl bg-[#014083]/5 border border-[#014083]/20 flex items-center justify-center text-[#014083] shadow-2xs">
                   <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"></path>
                     <polyline strokeLinecap="round" strokeLinejoin="round" points="14 2 14 8 20 8"></polyline>
@@ -1283,7 +1284,7 @@ export default function TestLocalTablePic() {
                   </svg>
                 </div>
                 {/* CSV Glyph */}
-                <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-[#005baa] shadow-2xs">
+                <div className="w-11 h-11 rounded-xl bg-[#014083]/5 border border-[#014083]/20 flex items-center justify-center text-[#014083] shadow-2xs">
                   <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                   </svg>
@@ -1327,7 +1328,7 @@ export default function TestLocalTablePic() {
                         className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs transition hover:bg-slate-50"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#014083]/10 text-[#014083] font-bold text-[10px]">
                             XLS
                           </span>
                           <div className="min-w-0">
@@ -1367,7 +1368,7 @@ export default function TestLocalTablePic() {
               <button
                 type="submit"
                 disabled={uploading || uploadFiles.length === 0}
-                className="inline-flex items-center justify-center rounded-xl bg-[#005baa] px-6 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#004887] disabled:opacity-50 transition"
+                className="inline-flex items-center justify-center rounded-xl bg-[#014083] px-6 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#01346b] disabled:opacity-50 transition"
               >
                 {uploading ? "Memproses Data Excel..." : "Proses & Generate Tabel RHPK"}
               </button>
@@ -1376,18 +1377,18 @@ export default function TestLocalTablePic() {
         </section>
       )}
 
-      {/* Selector Dokumen & Tab */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
-        {/* Row 1: Toolbar Tahun & Duplikasi Format */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
-              Tahun Anggaran RHPK:
+      {/* Pilih tahun, dokumen, dan tab */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
+        {/* Langkah 1: tahun & dokumen */}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              1. Tahun
             </label>
             <select
               value={selectedYear}
               onChange={(e) => handleSelectYear(Number(e.target.value))}
-              className="rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-1.5 text-xs font-bold text-[#005baa] focus:border-[#005baa] focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#014083] focus:outline-none focus:ring-1 focus:ring-[#014083]"
             >
               {years.map((y) => (
                 <option key={y.id} value={y.year_number}>
@@ -1395,48 +1396,43 @@ export default function TestLocalTablePic() {
                 </option>
               ))}
             </select>
-
-            <button
-              type="button"
-              onClick={() => {
-                setNewYearNumber(selectedYear + 1);
-                setNewYearDesc(`Tahun Anggaran RHPK ${selectedYear + 1}`);
-                setAddYearModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
-              title="Tambah Tahun Baru"
-            >
-              <span>+ Tambah Tahun</span>
-            </button>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewYearNumber(selectedYear + 1);
+                  setNewYearDesc(`Tahun Anggaran RHPK ${selectedYear + 1}`);
+                  setAddYearModalOpen(true);
+                }}
+                className="font-semibold text-[#014083] hover:underline"
+                title="Tambah Tahun Baru"
+              >
+                + Tambah tahun
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  // Cari tahun sebelumnya
+                  const prev = years.find((y) => y.year_number < selectedYear);
+                  setDuplicateSourceYear(prev ? prev.year_number : 2026);
+                  setDuplicateModalOpen(true);
+                }}
+                className="font-semibold text-[#014083] hover:underline"
+                title="Salin seluruh format, rumus, dan hak akses kolom Katim dari tahun lalu"
+              >
+                Salin format tahun lalu
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                // Cari tahun sebelumnya
-                const prev = years.find((y) => y.year_number < selectedYear);
-                setDuplicateSourceYear(prev ? prev.year_number : 2026);
-                setDuplicateModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-800 transition hover:bg-amber-100 shadow-2xs"
-              title="Salin seluruh format, rumus, dan hak akses kolom Katim dari tahun lalu"
-            >
-              <span>Duplikat dari Tahun Lalu</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 2: Selector Dokumen & Aksi */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
-              Pilih Dokumen:
+          <div className="min-w-0">
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              2. Dokumen
             </label>
             <select
               value={selectedSpId ?? ""}
               onChange={(e) => handleSelectSpreadsheet(Number(e.target.value))}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none max-w-xs md:max-w-md truncate"
+              className="w-full truncate rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 focus:border-[#014083] focus:outline-none focus:ring-1 focus:ring-[#014083]"
             >
               {spreadsheets.length === 0 && (
                 <option value="">Belum ada dokumen di tahun {selectedYear} (Klik Unggah Excel atau Duplikat)</option>
@@ -1448,247 +1444,169 @@ export default function TestLocalTablePic() {
               ))}
             </select>
           </div>
-
-          {selectedSpId && (
-            <div className="flex items-center gap-2">
-              {activeSpreadsheet && (
-                <Link
-                  href={`/siproval/admin/entry-data-rhpk?iksk_id=${activeSpreadsheet.iksk_id || ""}&spreadsheet_id=${selectedSpId}&tab_id=${selectedTabId || ""}`}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
-                  title="Buka form input untuk memasukkan angka target dan data capaian RHPK"
-                >
-                  <Icon icon="solar:pen-new-square-bold" width={16} />
-                  <span>Isi Data & Target RHPK</span>
-                </Link>
-              )}
-              {activeSpreadsheet && (
-                <div className="relative inline-block text-left">
-                  <button
-                    type="button"
-                    onClick={() => setShowExportDropdown((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800 shadow-xs transition hover:bg-emerald-100"
-                    title="Unduh file Excel RHPK dengan Tanda Tangan Kabalai"
-                  >
-                    <Icon icon="ri:file-excel-2-fill" width={16} className="text-emerald-700" />
-                    <span>Unduh Excel (RHPK)</span>
-                    <Icon icon="solar:alt-arrow-down-linear" width={14} className="text-emerald-700" />
-                  </button>
-
-                  {showExportDropdown && (
-                    <div className="absolute right-0 z-50 mt-1.5 w-64 origin-top-right rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl ring-1 ring-black/5 animate-in fade-in zoom-in-95">
-                      <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400 border-b border-slate-100">
-                        PILIH PERIODE UNDUH (RHPK)
-                      </div>
-                      <a
-                        href={`${baseUrl}/api/test-local-table/spreadsheet/${activeSpreadsheet.id}/export?mode=locked`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setShowExportDropdown(false)}
-                        className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 rounded-lg flex flex-col gap-0.5 transition block"
-                      >
-                        <div className="font-bold flex items-center gap-1.5">
-                          <Icon icon="solar:lock-keyhole-bold" width={13} className="text-amber-500" />
-                          <span>Bulan Terkunci (Final)</span>
-                        </div>
-                        <span className="text-[10px] text-slate-500">
-                          Khusus bulan final terkunci + Tanda Tangan Kabalai
-                        </span>
-                      </a>
-                      <a
-                        href={`${baseUrl}/api/test-local-table/spreadsheet/${activeSpreadsheet.id}/export?mode=all`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => setShowExportDropdown(false)}
-                        className="w-full text-left px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-blue-800 rounded-lg flex flex-col gap-0.5 transition block"
-                      >
-                        <div className="font-bold flex items-center gap-1.5">
-                          <Icon icon="solar:calendar-bold" width={13} className="text-blue-500" />
-                          <span>Semua Bulan (1 - 12)</span>
-                        </div>
-                        <span className="text-[10px] text-slate-500">
-                          Unduh seluruh 12 bulan + Tanda Tangan Kabalai
-                        </span>
-                      </a>
-                    </div>
-                  )}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={handleOpenColModal}
-                disabled={!activeTab}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-1.5 text-xs font-bold text-[#005baa] transition hover:bg-blue-100 disabled:opacity-50"
-              >
-                <Icon icon="solar:shield-user-bold" width={16} />
-                Atur Hak Akses Kolom (Enkapsulasi)
-              </button>
-              {activeTab && (
-                <button
-                  type="button"
-                  onClick={() => handleDeleteTab(activeTab.id, activeTab.title)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
-                  title={`Hapus Tab "${activeTab.title}"`}
-                >
-                  <Icon icon="solar:trash-bin-trash-bold" width={14} />
-                  Hapus Tab
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => handleDeleteSpreadsheet(selectedSpId)}
-                className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100"
-                title="Hapus seluruh dokumen spreadsheet beserta semua tab-nya"
-              >
-                <Icon icon="solar:trash-bin-trash-bold" width={14} />
-                Hapus Dokumen
-              </button>
-            </div>
-          )}
         </div>
 
-        {/* Tab Buttons (Pills Style Sesuai Standar TU) */}
+        {/* Langkah 2: tab */}
         {selectedSpId && (
-          <div className="pt-2.5 border-t border-slate-100">
-            <div className="mb-2 text-xs font-semibold text-slate-500">
-              Daftar Sheet / Tab ({spreadsheets.find((s) => s.id === selectedSpId)?.tabs?.length || 0} Tab):
-            </div>
+          <div className="border-t border-slate-100 pt-4">
+            <p className="mb-2 text-sm font-semibold text-slate-700">
+              3. Tab ({spreadsheets.find((s) => s.id === selectedSpId)?.tabs?.length || 0})
+            </p>
             <div className="flex flex-wrap gap-2">
               {spreadsheets
                 .find((s) => s.id === selectedSpId)
                 ?.tabs?.map((t) => {
                   const isSelected = selectedTabId === t.id;
                   return (
-                    <div key={t.id} className="inline-flex items-center group relative">
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTab(t.id)}
-                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-                          isSelected
-                            ? "bg-[#005baa] text-white shadow-xs font-bold ring-2 ring-[#005baa]/20 pr-8"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900 pr-7"
-                        }`}
-                      >
-                        <Icon
-                          icon={isSelected ? "solar:document-bold" : "solar:document-linear"}
-                          width={14}
-                        />
-                        <span>{t.title}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteTab(t.id, t.title);
-                        }}
-                        className={`absolute right-1.5 p-1 rounded-lg transition opacity-60 hover:opacity-100 cursor-pointer ${
-                          isSelected
-                            ? "text-white/80 hover:text-white hover:bg-white/20"
-                            : "text-slate-400 hover:text-rose-600 hover:bg-rose-100"
-                        }`}
-                        title={`Hapus Tab "${t.title}"`}
-                      >
-                        <Icon icon="solar:trash-bin-trash-bold" width={12} />
-                      </button>
-                    </div>
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSelectTab(t.id)}
+                      className={`rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
+                        isSelected
+                          ? "border-[#014083] bg-[#014083] text-white"
+                          : "border-slate-300 bg-white text-slate-700 hover:border-[#014083]/50 hover:bg-[#014083]/5"
+                      }`}
+                    >
+                      {t.title}
+                    </button>
                   );
                 })}
             </div>
           </div>
         )}
-      </div>
 
-      {/* ============================================================ */}
-      {/* TU-STYLE HEADER & KPI SUMMARY BAR (SEPERTI REKAPITULASI TU)   */}
-      {/* ============================================================ */}
-      {activeTab && (
-        <div className="space-y-4">
-          {/* Breadcrumbs & Document Info */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <span>RHPK</span>
-                <span>/</span>
-                <span>Tahun {selectedYear}</span>
-                {activeSpreadsheet && (
-                  <>
-                    <span>/</span>
-                    <span className="font-semibold text-slate-700 truncate max-w-xs">{activeSpreadsheet.name}</span>
-                  </>
+        {/* Aksi untuk dokumen/tab terpilih */}
+        {selectedSpId && (
+          <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={handleOpenColModal}
+              disabled={!activeTab}
+              className="inline-flex items-center justify-center rounded-xl bg-[#014083] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#01346b] disabled:opacity-50"
+            >
+              Atur Hak Akses Kolom
+            </button>
+            {activeSpreadsheet && (
+              <Link
+                href={`/siproval/admin/entry-data-rhpk?iksk_id=${activeSpreadsheet.iksk_id || ""}&spreadsheet_id=${selectedSpId}&tab_id=${selectedTabId || ""}`}
+                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                title="Buka form input untuk memasukkan angka target dan data capaian RHPK"
+              >
+                Isi Data &amp; Target
+              </Link>
+            )}
+            {activeSpreadsheet && (
+              <div className="relative inline-block text-left">
+                <button
+                  type="button"
+                  onClick={() => setShowExportDropdown((prev) => !prev)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  title="Unduh file Excel RHPK dengan Tanda Tangan Kabalai"
+                >
+                  <span>Unduh Excel</span>
+                  <span aria-hidden="true">▾</span>
+                </button>
+
+                {showExportDropdown && (
+                  <div className="absolute left-0 z-50 mt-1.5 w-72 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                    <a
+                      href={`${baseUrl}/api/test-local-table/spreadsheet/${activeSpreadsheet.id}/export?mode=locked`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setShowExportDropdown(false)}
+                      className="block rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-[#014083]/5"
+                    >
+                      <span className="block font-semibold text-slate-900">Bulan yang sudah dikunci (final)</span>
+                      <span className="block text-xs text-slate-500">Dengan tanda tangan Kabalai</span>
+                    </a>
+                    <a
+                      href={`${baseUrl}/api/test-local-table/spreadsheet/${activeSpreadsheet.id}/export?mode=all`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setShowExportDropdown(false)}
+                      className="block rounded-lg px-3 py-2.5 text-sm text-slate-700 transition hover:bg-[#014083]/5"
+                    >
+                      <span className="block font-semibold text-slate-900">Semua bulan (Januari–Desember)</span>
+                      <span className="block text-xs text-slate-500">Dengan tanda tangan Kabalai</span>
+                    </a>
+                  </div>
                 )}
-                <span>/</span>
-                <span className="font-bold text-[#005baa]">{activeTab.title}</span>
               </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                  {activeTab.title}
-                </h2>
-                <span className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-[#005baa]">
-                  Tahun Anggaran {selectedYear}
-                </span>
-              </div>
-            </div>
+            )}
 
-            <div className="flex items-center gap-2">
+            {/* Hapus: jarang dipakai, dibuat tidak mencolok */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm sm:ml-auto">
+              {activeTab && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteTab(activeTab.id, activeTab.title)}
+                  className="font-semibold text-red-600 hover:underline"
+                  title={`Hapus Tab "${activeTab.title}"`}
+                >
+                  Hapus tab ini
+                </button>
+              )}
               <button
                 type="button"
-                onClick={handleOpenColModal}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004887]"
+                onClick={() => handleDeleteSpreadsheet(selectedSpId)}
+                className="font-semibold text-red-600 hover:underline"
+                title="Hapus seluruh dokumen spreadsheet beserta semua tab-nya"
               >
-                <Icon icon="solar:shield-user-bold" width={16} />
-                <span>Atur Hak Akses Kolom (Enkapsulasi)</span>
+                Hapus dokumen
               </button>
             </div>
           </div>
+        )}
+      </div>
 
-          {/* Main KPI Summary Bar: 4 Clear Stat Cards (Sesuai Layout TU) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs">
-            <div className="grid grid-cols-2 gap-4 divide-y divide-slate-100 sm:grid-cols-4 sm:divide-y-0 sm:divide-x">
+      {/* Judul tab terpilih & ringkasan kolom */}
+      {activeTab && (
+        <div className="space-y-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+              <span>Tahun {selectedYear}</span>
+              {activeSpreadsheet && (
+                <>
+                  <span>/</span>
+                  <span className="truncate max-w-md">{activeSpreadsheet.name}</span>
+                </>
+              )}
+            </div>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+              {activeTab.title}
+            </h2>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:divide-x sm:divide-slate-100">
               <div className="sm:px-4 first:pl-0">
-                <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Total Kolom Tab
-                </span>
+                <span className="block text-sm text-slate-600">Jumlah kolom</span>
                 <span className="mt-1 block text-2xl font-bold text-slate-900">
                   {activeTab.columns_schema?.length || 0}
                 </span>
-                <span className="text-[11px] text-slate-400">
-                  Struktur kolom tabel
-                </span>
               </div>
 
-              <div className="pt-3 sm:pt-0 sm:px-4">
-                <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Kolom Editable (PIC)
-                </span>
-                <span className="mt-1 block text-2xl font-bold text-emerald-600">
+              <div className="sm:px-4">
+                <span className="block text-sm text-slate-600">Kolom isian (diisi Ketua Tim)</span>
+                <span className="mt-1 block text-2xl font-bold text-[#014083]">
                   {activeTab.columns_schema?.filter((c) => c.type === "editable").length || 0}
                 </span>
-                <span className="text-[11px] text-emerald-700 font-medium">
-                  Dapat diisi Ketua Tim
-                </span>
               </div>
 
-              <div className="pt-3 sm:pt-0 sm:px-4">
-                <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Kolom Formula
-                </span>
-                <span className="mt-1 block text-2xl font-bold text-purple-700">
+              <div className="sm:px-4">
+                <span className="block text-sm text-slate-600">Kolom rumus (otomatis)</span>
+                <span className="mt-1 block text-2xl font-bold text-slate-900">
                   {activeTab.columns_schema?.filter((c) => c.type === "formula").length || 0}
                 </span>
-                <span className="text-[11px] text-purple-700 font-medium">
-                  Kalkulasi otomatis
-                </span>
               </div>
 
-              <div className="pt-3 sm:pt-0 sm:px-4">
-                <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Periode Isian
-                </span>
-                <span className="mt-1 block text-2xl font-bold text-[#005baa]">
+              <div className="sm:px-4">
+                <span className="block text-sm text-slate-600">Periode isian</span>
+                <span className="mt-1 block text-2xl font-bold text-slate-900">
                   12 Bulan
                 </span>
-                <span className="text-[11px] text-slate-500">
-                  Januari s.d. Desember
-                </span>
+                <span className="text-xs text-slate-500">Januari s.d. Desember</span>
               </div>
             </div>
           </div>
@@ -1705,7 +1623,7 @@ export default function TestLocalTablePic() {
           {availableMonths.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1 flex items-center gap-1">
-                <Icon icon="solar:calendar-bold" width={14} className="text-[#005baa]" />
+                <Icon icon="solar:calendar-bold" width={14} className="text-[#014083]" />
                 Filter Bulan:
               </span>
               <button
@@ -1716,7 +1634,7 @@ export default function TestLocalTablePic() {
                 }}
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold transition shadow-2xs ${
                   selectedMonthFilter === "all"
-                    ? "bg-[#005baa] text-white shadow-blue-600/20"
+                    ? "bg-[#014083] text-white"
                     : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
                 }`}
               >
@@ -1735,7 +1653,7 @@ export default function TestLocalTablePic() {
                     }}
                     className={`rounded-lg px-2.5 py-1 text-xs font-bold transition shadow-2xs ${
                       isSelected
-                        ? "bg-[#005baa] text-white shadow-blue-600/20"
+                        ? "bg-[#014083] text-white"
                         : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
                     }`}
                   >
@@ -1762,7 +1680,7 @@ export default function TestLocalTablePic() {
                   setCurrentPage(1);
                 }}
                 placeholder="Cari bulan atau data sel pada tabel..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-9 pr-8 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#005baa] focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-9 pr-8 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#014083] focus:outline-none"
               />
               {tableSearch && (
                 <button
@@ -1788,7 +1706,7 @@ export default function TestLocalTablePic() {
                   dari{" "}
                   <strong className="text-slate-800">{totalRows}</strong> baris
                   {selectedMonthFilter !== "all" && (
-                    <span className="ml-1 text-[#005baa] font-semibold">
+                    <span className="ml-1 text-[#014083] font-semibold">
                       ({selectedMonthFilter})
                     </span>
                   )}
@@ -1803,7 +1721,7 @@ export default function TestLocalTablePic() {
                         setPageSize(Number(e.target.value));
                         setCurrentPage(1);
                       }}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-2xs focus:border-[#005baa] focus:outline-none cursor-pointer"
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-2xs focus:border-[#014083] focus:outline-none cursor-pointer"
                     >
                       {PAGE_SIZE_OPTIONS.map((size) => (
                         <option key={size} value={size}>
@@ -1869,7 +1787,7 @@ export default function TestLocalTablePic() {
 
         {loading ? (
           <div className="p-16 text-center">
-            <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#005baa] border-r-transparent" />
+            <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-solid border-[#014083] border-r-transparent" />
             <p className="mt-2 text-xs text-slate-500">Memuat tabel data...</p>
           </div>
         ) : !activeTab ? (
@@ -1880,15 +1798,15 @@ export default function TestLocalTablePic() {
           <>
             {/* Banner Mode Multi-Indikator: Memungkinkan isolasi fokus pada IKSK yang dipilih tanpa terganggu 13 indikator lainnya */}
             {isMultiIndicatorSheet && (
-              <div className="mx-6 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50/90 to-indigo-50/60 p-3.5 text-xs shadow-2xs">
+              <div className="mx-6 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#014083]/20 bg-[#014083]/5 p-3.5 text-xs shadow-2xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="flex size-8 items-center justify-center rounded-xl bg-[#005baa] text-white shrink-0 shadow-xs">
+                  <div className="flex size-8 items-center justify-center rounded-xl bg-[#014083] text-white shrink-0 shadow-xs">
                     <Icon icon="solar:filter-bold-duotone" width={18} />
                   </div>
                   <div>
                     <div className="font-bold text-slate-800 flex items-center gap-2">
                       <span>Dokumen Gabungan RHPK Balai (13 Indikator Terpadu)</span>
-                      <span className="text-[10px] bg-blue-100 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] bg-[#014083]/10 text-[#014083] font-semibold px-2 py-0.5 rounded-full">
                         61 Kolom
                       </span>
                     </div>
@@ -1900,7 +1818,7 @@ export default function TestLocalTablePic() {
                           setOverrideIndicatorParent(e.target.value);
                           setFocusSelectedIksk(true);
                         }}
-                        className="rounded-lg border border-blue-300 bg-white px-2 py-1 text-xs font-semibold text-[#005baa] shadow-2xs focus:border-[#005baa] focus:outline-hidden"
+                        className="rounded-lg border border-[#014083]/30 bg-white px-2 py-1 text-xs font-semibold text-[#014083] shadow-2xs focus:border-[#014083] focus:outline-hidden"
                       >
                         {headerGroups
                           ?.map((g) => g.parent)
@@ -1926,7 +1844,7 @@ export default function TestLocalTablePic() {
                     onClick={() => setFocusSelectedIksk(true)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition text-xs shadow-2xs ${
                       focusSelectedIksk
-                        ? "bg-[#005baa] text-white ring-2 ring-blue-300"
+                        ? "bg-[#014083] text-white ring-2 ring-[#014083]/30"
                         : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
                     }`}
                   >
@@ -1938,7 +1856,7 @@ export default function TestLocalTablePic() {
                     onClick={() => setFocusSelectedIksk(false)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold transition text-xs shadow-2xs ${
                       !focusSelectedIksk
-                        ? "bg-[#005baa] text-white ring-2 ring-blue-300"
+                        ? "bg-[#014083] text-white ring-2 ring-[#014083]/30"
                         : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
                     }`}
                   >
@@ -2066,7 +1984,7 @@ export default function TestLocalTablePic() {
                                     col.type === "editable"
                                       ? "bg-emerald-100 text-emerald-800"
                                       : col.type === "formula"
-                                      ? "bg-purple-100 text-purple-800"
+                                      ? "bg-slate-200 text-slate-700"
                                       : "bg-slate-200 text-slate-700"
                                   }`}
                                 >
@@ -2079,7 +1997,7 @@ export default function TestLocalTablePic() {
                               {col.type === "formula" && col.formula && (
                                 <div
                                   title={`Rumus: ${col.formula}`}
-                                  className="mt-1 font-mono text-[9px] text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200 truncate"
+                                  className="mt-1 font-mono text-[9px] text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 truncate"
                                 >
                                   fx {col.formula}
                                 </div>
@@ -2089,7 +2007,7 @@ export default function TestLocalTablePic() {
                                   {katimNames.length > 0 ? (
                                     <div
                                       title={`Hak isi: ${katimNames.join(", ")}`}
-                                      className="inline-flex items-center gap-1 rounded bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-[#005baa] border border-blue-200 max-w-full truncate"
+                                      className="inline-flex items-center gap-1 rounded bg-[#014083]/5 px-1.5 py-0.5 text-[9px] font-bold text-[#014083] border border-[#014083]/20 max-w-full truncate"
                                     >
                                       <Icon icon="solar:user-bold" width={10} className="shrink-0" />
                                       <span className="truncate">{katimNames.join(", ")}</span>
@@ -2142,7 +2060,7 @@ export default function TestLocalTablePic() {
                                 col.type === "editable"
                                   ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                   : col.type === "formula"
-                                  ? "bg-purple-50 text-purple-700 border border-purple-200"
+                                  ? "bg-slate-100 text-slate-700 border border-slate-200"
                                   : "bg-slate-100 text-slate-600 border border-slate-200"
                               }`}
                             >
@@ -2158,7 +2076,7 @@ export default function TestLocalTablePic() {
                           {col.type === "formula" && col.formula && (
                             <div
                               title={`Rumus: ${col.formula}`}
-                              className="mt-1.5 font-mono text-[10px] text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200/80 truncate font-semibold"
+                              className="mt-1.5 font-mono text-[10px] text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 truncate font-semibold"
                             >
                               fx {col.formula}
                             </div>
@@ -2170,7 +2088,7 @@ export default function TestLocalTablePic() {
                               {katimNames.length > 0 ? (
                                 <div
                                   title={`Hak isi: ${katimNames.join(", ")}`}
-                                  className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#005baa] border border-blue-200 max-w-full truncate"
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#014083]/5 px-2 py-0.5 text-[10px] font-bold text-[#014083] border border-[#014083]/20 max-w-full truncate"
                                 >
                                   <Icon icon="solar:user-bold" width={11} className="shrink-0" />
                                   <span className="truncate">{katimNames.join(", ")}</span>
@@ -2242,9 +2160,9 @@ export default function TestLocalTablePic() {
                           isSectionRow
                             ? "bg-slate-100 font-bold border-y border-slate-300 text-slate-900"
                             : isFormulaRow
-                            ? "bg-emerald-50/70 border-y border-emerald-300 font-bold"
+                            ? "bg-slate-100 border-y border-slate-300 font-bold"
                             : isTotalRow
-                            ? "bg-emerald-50/70 border-t-2 border-emerald-300 font-bold"
+                            ? "bg-slate-100 border-t-2 border-slate-300 font-bold"
                             : isRowFilled
                             ? "bg-emerald-50/30 hover:bg-emerald-50/60"
                             : "bg-white hover:bg-slate-50/80"
@@ -2261,9 +2179,9 @@ export default function TestLocalTablePic() {
                                 isSectionRow
                                   ? "bg-slate-200 font-black text-slate-900"
                                   : (isFormulaRow || isTotalRow)
-                                  ? "bg-emerald-100 text-emerald-950 font-bold"
+                                  ? "bg-slate-200 text-slate-900 font-bold"
                                   : isQuestionRow
-                                  ? "bg-blue-50/80 font-bold text-blue-900"
+                                  ? "bg-[#014083]/5 font-bold text-[#014083]"
                                   : "bg-white font-medium text-slate-700"
                               }`;
                             } else if (cIdx === 1) {
@@ -2271,16 +2189,16 @@ export default function TestLocalTablePic() {
                                 isSectionRow
                                   ? "bg-slate-100 font-black text-slate-900"
                                   : (isFormulaRow || isTotalRow)
-                                  ? "bg-emerald-100 text-emerald-950 font-bold"
+                                  ? "bg-slate-200 text-slate-900 font-bold"
                                   : isQuestionRow
-                                  ? "bg-blue-50/40 font-semibold text-blue-950"
+                                  ? "bg-[#014083]/5 font-semibold text-[#014083]"
                                   : "bg-white font-semibold text-slate-900"
                               }`;
                             }
                           } else if (cIdx === 0 && Boolean(displayedHeaderGroups)) {
                             stickyTdClass = `sticky left-0 z-10 min-w-[130px] shadow-r border-r border-slate-200 ${
                               isTotalRow
-                                ? "bg-emerald-100 text-emerald-950 font-bold"
+                                ? "bg-slate-200 text-slate-900 font-bold"
                                 : "bg-white text-slate-900 font-bold"
                             }`;
                           }
@@ -2313,8 +2231,8 @@ export default function TestLocalTablePic() {
                                   ? "bg-slate-200 text-slate-800 font-semibold"
                                   : col.type === "editable"
                                   ? isQuestionRow
-                                    ? "bg-blue-50/30 text-blue-950 font-semibold"
-                                    : "bg-white group-hover:bg-blue-50/20 text-slate-900"
+                                    ? "bg-[#014083]/5 text-[#014083] font-semibold"
+                                    : "bg-white group-hover:bg-[#014083]/5 text-slate-900"
                                   : "bg-slate-200/80 text-slate-600 font-medium"
                               }`}
                             >
@@ -2372,7 +2290,7 @@ export default function TestLocalTablePic() {
                   dari <span className="font-bold text-slate-900">{totalRows}</span>{" "}
                   baris
                   {selectedMonthFilter !== "all" && (
-                    <span className="ml-1 text-[#005baa] font-semibold">
+                    <span className="ml-1 text-[#014083] font-semibold">
                       ({selectedMonthFilter})
                     </span>
                   )}
@@ -2385,7 +2303,7 @@ export default function TestLocalTablePic() {
                       setPageSize(Number(e.target.value));
                       setCurrentPage(1);
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-2xs focus:border-[#005baa] focus:outline-none cursor-pointer"
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 shadow-2xs focus:border-[#014083] focus:outline-none cursor-pointer"
                   >
                     {PAGE_SIZE_OPTIONS.map((size) => (
                       <option key={size} value={size}>
@@ -2434,7 +2352,7 @@ export default function TestLocalTablePic() {
                           onClick={() => setCurrentPage(Number(p))}
                           className={`h-8 min-w-[32px] px-2 rounded-lg text-xs font-bold transition shadow-2xs ${
                             safeCurrentPage === Number(p)
-                              ? "bg-[#005baa] text-white shadow-blue-600/20"
+                              ? "bg-[#014083] text-white"
                               : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                           }`}
                         >
@@ -2535,13 +2453,13 @@ export default function TestLocalTablePic() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div className="flex-1 space-y-1">
                   <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                    <Icon icon="solar:menu-dots-square-bold" width={16} className="text-[#005baa]" />
+                    <Icon icon="solar:menu-dots-square-bold" width={16} className="text-[#014083]" />
                     <span>1. Pilih Kolom yang Ingin Diatur:</span>
                   </label>
                   <select
                     value={selectedColIndex}
                     onChange={(e) => setSelectedColIndex(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-[#005baa] focus:outline-none shadow-sm"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-[#014083] focus:outline-none shadow-sm"
                   >
                     {editingCols.map((c, i) => (
                       <option key={c.key} value={i}>
@@ -2581,7 +2499,7 @@ export default function TestLocalTablePic() {
 
               {/* 2. Form Konfigurasi Kolom Terpilih */}
               {editingCols[selectedColIndex] && (
-                <div className="rounded-xl border border-blue-200 bg-gradient-to-br from-blue-50/40 via-white to-sky-50/20 p-5 space-y-4">
+                <div className="rounded-xl border border-[#014083]/20 bg-white p-5 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -2598,7 +2516,7 @@ export default function TestLocalTablePic() {
                             )
                           );
                         }}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#014083] focus:outline-none"
                       />
                     </div>
 
@@ -2635,7 +2553,7 @@ export default function TestLocalTablePic() {
                             })
                           );
                         }}
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:outline-none shadow-sm"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#014083] focus:outline-none shadow-sm"
                       >
                         <option value="editable">Editable (Biasa / Input Mandiri)</option>
                         <option value="editable_cumulative">Editable dengan akumulasi input ditambah bulan sebelumnya</option>
@@ -2648,12 +2566,12 @@ export default function TestLocalTablePic() {
 
                   {/* FORMULA INPUT: JIKA TIPE FORMULA, PIC BISA EDIT RUMUSNYA */}
                   {editingCols[selectedColIndex].type === "formula" && (
-                    <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-4 space-y-2">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-purple-600 text-white font-mono text-xs font-bold">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-slate-700 text-white font-mono text-xs font-bold">
                           fx
                         </span>
-                        <label className="text-xs font-bold text-purple-950">
+                        <label className="text-xs font-bold text-slate-900">
                           Rumus / Formula Kolom (Bisa Diedit):
                         </label>
                       </div>
@@ -2669,9 +2587,9 @@ export default function TestLocalTablePic() {
                           );
                         }}
                         placeholder="Contoh: =C+D atau =(E/B)*100 atau =SUM(C2:D2)"
-                        className="w-full font-mono text-xs font-bold rounded-xl border border-purple-300 bg-white px-3.5 py-2 text-purple-950 focus:border-purple-600 focus:outline-none shadow-sm"
+                        className="w-full font-mono text-xs font-bold rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-slate-900 focus:border-[#014083] focus:outline-none shadow-sm"
                       />
-                      <p className="text-[11px] text-purple-800 leading-relaxed">
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
                         Tulis rumus menggunakan huruf kolom seperti di Excel (contoh: <code>=C+D</code> atau <code>=(E/B)*100</code>). Sistem otomatis menghitung nilainya untuk setiap baris bulan secara instan.
                       </p>
                     </div>
@@ -2707,7 +2625,7 @@ export default function TestLocalTablePic() {
                             }
                             e.target.value = "";
                           }}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#014083] focus:bg-white focus:outline-none"
                         >
                           <option value="" disabled>+ Pilih Katim untuk Ditugaskan...</option>
                           <option value="ALL">-- Terbuka Untuk Semua Katim di IKSK Ini --</option>
@@ -2735,7 +2653,7 @@ export default function TestLocalTablePic() {
                               return (
                                 <span
                                   key={uid}
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-xs font-bold text-[#005baa]"
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#014083]/5 border border-[#014083]/20 px-2.5 py-1 text-xs font-bold text-[#014083]"
                                 >
                                   <Icon icon="solar:user-bold" width={12} />
                                   <span>{katim?.name || uid}</span>
@@ -2798,7 +2716,7 @@ export default function TestLocalTablePic() {
                             onClick={() => setSelectedColIndex(i)}
                             className={`cursor-pointer transition ${
                               isSelected
-                                ? "bg-blue-50/70 font-semibold text-[#005baa]"
+                                ? "bg-[#014083]/5 font-semibold text-[#014083]"
                                 : "hover:bg-slate-50"
                             }`}
                           >
@@ -2812,7 +2730,7 @@ export default function TestLocalTablePic() {
                                   c.type === "editable"
                                     ? "bg-emerald-100 text-emerald-800"
                                     : c.type === "formula"
-                                    ? "bg-purple-100 text-purple-800"
+                                    ? "bg-slate-200 text-slate-700"
                                     : "bg-slate-200 text-slate-700"
                                 }`}
                               >
@@ -2821,11 +2739,11 @@ export default function TestLocalTablePic() {
                             </td>
                             <td className="py-1.5 px-3 text-[11px] truncate max-w-xs">
                               {c.type === "formula" ? (
-                                <span className="font-mono text-purple-700 font-semibold">
+                                <span className="font-mono text-slate-700 font-semibold">
                                   {c.formula || "-"}
                                 </span>
                               ) : katimNames.length > 0 ? (
-                                <span className="text-[#005baa] font-medium">
+                                <span className="text-[#014083] font-medium">
                                   {katimNames.join(", ")}
                                 </span>
                               ) : c.type === "editable" ? (
@@ -2855,7 +2773,7 @@ export default function TestLocalTablePic() {
                 type="button"
                 onClick={handleSaveColumns}
                 disabled={savingCols}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-5 py-2 text-xs font-semibold text-white hover:bg-[#004b8d] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#014083] px-5 py-2 text-xs font-semibold text-white hover:bg-[#01346b] disabled:opacity-50"
               >
                 {savingCols && (
                   <Icon icon="solar:refresh-circle-linear" width={16} className="animate-spin" />
@@ -2873,7 +2791,7 @@ export default function TestLocalTablePic() {
           <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden">
             <div className="border-b border-slate-200 bg-slate-50/80 px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-[#005baa]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#014083]/10 text-[#014083]">
                   <Icon icon="solar:calendar-add-bold" width={18} />
                 </span>
                 <h3 className="text-sm font-bold text-slate-900">
@@ -2903,7 +2821,7 @@ export default function TestLocalTablePic() {
                   onWheel={(e) => (e.target as HTMLElement).blur()}
                   onChange={(e) => setNewYearNumber(e.target.value === "" ? "" : Number(e.target.value))}
                   placeholder="Contoh: 2027"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-900 focus:border-[#005baa] focus:bg-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-900 focus:border-[#014083] focus:bg-white focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                 />
               </div>
 
@@ -2916,7 +2834,7 @@ export default function TestLocalTablePic() {
                   value={newYearDesc}
                   onChange={(e) => setNewYearDesc(e.target.value)}
                   placeholder="Contoh: Tahun Anggaran RHPK 2027"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:border-[#005baa] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:border-[#014083] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -2931,7 +2849,7 @@ export default function TestLocalTablePic() {
                 <button
                   type="submit"
                   disabled={addingYear || !newYearNumber}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-5 py-2 text-xs font-semibold text-white hover:bg-[#004b8d] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#014083] px-5 py-2 text-xs font-semibold text-white hover:bg-[#01346b] disabled:opacity-50"
                 >
                   {addingYear && (
                     <Icon icon="solar:refresh-circle-linear" width={16} className="animate-spin" />
@@ -2949,16 +2867,16 @@ export default function TestLocalTablePic() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="border-b border-amber-200 bg-amber-50/70 px-6 py-4 flex items-center justify-between">
+            <div className="border-b border-slate-200 bg-white px-6 py-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#014083] text-white shadow-xs">
                   <Icon icon="solar:copy-bold" width={20} />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-amber-950">
+                  <h3 className="text-sm font-bold text-slate-900">
                     Konfirmasi Duplikasi Format RHPK
                   </h3>
-                  <p className="text-[11px] text-amber-800">
+                  <p className="text-[11px] text-slate-500">
                     Salin seluruh spreadsheet, tab, hak akses PIC, dan rumus
                   </p>
                 </div>
@@ -2966,7 +2884,7 @@ export default function TestLocalTablePic() {
               <button
                 type="button"
                 onClick={() => setDuplicateModalOpen(false)}
-                className="text-amber-800/60 hover:text-amber-950"
+                className="text-slate-400 hover:text-slate-700"
               >
                 <Icon icon="solar:close-circle-linear" width={20} />
               </button>
@@ -3000,7 +2918,7 @@ export default function TestLocalTablePic() {
                   <select
                     value={duplicateSourceYear}
                     onChange={(e) => setDuplicateSourceYear(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#014083] focus:bg-white focus:outline-none"
                   >
                     {years
                       .filter((y) => y.year_number !== selectedYear)
@@ -3020,7 +2938,7 @@ export default function TestLocalTablePic() {
                     type="text"
                     disabled
                     value={`Tahun ${selectedYear} (Tahun Aktif)`}
-                    className="w-full rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs font-bold text-[#005baa] cursor-not-allowed"
+                    className="w-full rounded-xl border border-[#014083]/20 bg-[#014083]/5 px-3 py-2 text-xs font-bold text-[#014083] cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -3038,7 +2956,7 @@ export default function TestLocalTablePic() {
                   type="button"
                   onClick={handleDuplicateYear}
                   disabled={duplicating || duplicateSourceYear === selectedYear}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#014083] px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#01346b] disabled:opacity-50 transition"
                 >
                   {duplicating ? (
                     <Icon icon="solar:refresh-circle-linear" width={16} className="animate-spin" />

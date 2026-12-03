@@ -27,6 +27,21 @@ import type {
   RiskRecordEntry,
   RiskSourceItem,
   SemesterComparisonData,
+  SimanrisAdminItem,
+  SimanrisEmployeeCandidate,
+  SimanrisMe,
+  SimanrisPicItem,
+  SimanrisPicListData,
+  SimanrisPublicSummary,
+  SurveyCampaignDetail,
+  SurveyCampaignSummary,
+  SurveyHistoryItem,
+  SurveyMyResponse,
+  SurveyResponsesData,
+  SurveyResultsData,
+  SurveySubmitPayload,
+  SurveyTemplateType,
+  SurveyStatus,
   SimanrisApiResponse,
   SimanrisDashboardFilters,
   SupportingDataResponse,
@@ -43,6 +58,10 @@ export const SIMANRIS_API_BASE =
 
 const simanrisUrl = (path: string) => `${SIMANRIS_API_BASE}/api/simanris${path}`;
 
+/**
+ * Header X-Actor-* hanya dibaca backend di APP_ENV=local/testing dengan SIMANRIS_AUTH_REQUIRED=false
+ * (mode pengembangan). Di produksi identitas SELALU diambil dari cookie JWT Auth-BPOM.
+ */
 export function setSimanrisActorHeaders(actor?: {
   id?: string | number | null;
   name?: string | null;
@@ -94,6 +113,155 @@ export function extractApiErrorMessage(err: unknown, fallback = "Terjadi kesalah
 }
 
 export const simanrisApi = {
+  // ---------------------------------------------------------------------
+  // Identitas & hak akses (Fase 1)
+  // ---------------------------------------------------------------------
+  async getMe(): Promise<SimanrisMe> {
+    const res = await api.get<SimanrisApiResponse<SimanrisMe>>(simanrisUrl("/me"));
+    return res.data.data;
+  },
+
+  /** Ringkasan angka agregat untuk landing page (tanpa login). */
+  async getPublicSummary(): Promise<SimanrisPublicSummary> {
+    const res = await api.get<SimanrisApiResponse<SimanrisPublicSummary>>(
+      simanrisUrl("/public/summary")
+    );
+    return res.data.data;
+  },
+
+  async listPics(params: { function_id?: number; is_active?: boolean } = {}): Promise<SimanrisPicListData> {
+    const res = await api.get<SimanrisApiResponse<SimanrisPicListData>>(simanrisUrl("/pics"), {
+      params: compactParams(params),
+    });
+    return res.data.data;
+  },
+
+  async searchPicCandidates(search: string): Promise<SimanrisEmployeeCandidate[]> {
+    const res = await api.get<SimanrisApiResponse<SimanrisEmployeeCandidate[]>>(
+      simanrisUrl("/pics/candidates"),
+      { params: compactParams({ search }) }
+    );
+    return res.data.data;
+  },
+
+  async assignPic(payload: { auth_user_id: string; function_ids: number[] }): Promise<SimanrisPicItem[]> {
+    const res = await api.post<SimanrisApiResponse<SimanrisPicItem[]>>(simanrisUrl("/pics"), payload);
+    return res.data.data;
+  },
+
+  async togglePic(id: number): Promise<SimanrisPicItem> {
+    const res = await api.patch<SimanrisApiResponse<SimanrisPicItem>>(simanrisUrl(`/pics/${id}/toggle`));
+    return res.data.data;
+  },
+
+  async deletePic(id: number): Promise<void> {
+    await api.delete(simanrisUrl(`/pics/${id}`));
+  },
+
+  // ---------------------------------------------------------------------
+  // Survei MR
+  // ---------------------------------------------------------------------
+  async listSurveys(): Promise<SurveyCampaignSummary[]> {
+    const res = await api.get<SimanrisApiResponse<SurveyCampaignSummary[]>>(simanrisUrl("/surveys"));
+    return res.data.data;
+  },
+
+  /** Survei yang masih perlu diisi pegawai ini (null bila tidak ada) — untuk pop-up pengingat. */
+  async getPendingSurvey(): Promise<SurveyCampaignSummary | null> {
+    const res = await api.get<SimanrisApiResponse<SurveyCampaignSummary | null>>(simanrisUrl("/surveys/pending"));
+    return res.data.data ?? null;
+  },
+
+  async getMySurveyHistory(): Promise<SurveyHistoryItem[]> {
+    const res = await api.get<SimanrisApiResponse<SurveyHistoryItem[]>>(simanrisUrl("/surveys/my-history"));
+    return res.data.data;
+  },
+
+  async getMySurveyResponse(id: number): Promise<SurveyMyResponse> {
+    const res = await api.get<SimanrisApiResponse<SurveyMyResponse>>(simanrisUrl(`/surveys/${id}/my-response`));
+    return res.data.data;
+  },
+
+  async getSurvey(id: number): Promise<SurveyCampaignDetail> {
+    const res = await api.get<SimanrisApiResponse<SurveyCampaignDetail>>(simanrisUrl(`/surveys/${id}`));
+    return res.data.data;
+  },
+
+  async submitSurvey(id: number, payload: SurveySubmitPayload): Promise<{ submitted_at: string | null }> {
+    const res = await api.post<SimanrisApiResponse<{ submitted_at: string | null }>>(
+      simanrisUrl(`/surveys/${id}/submit`),
+      payload,
+    );
+    return res.data.data;
+  },
+
+  async getSurveyResults(
+    id: number,
+    filters: { function_label?: string; tenure_category?: string } = {},
+  ): Promise<SurveyResultsData> {
+    const res = await api.get<SimanrisApiResponse<SurveyResultsData>>(simanrisUrl(`/surveys/${id}/results`), {
+      params: compactParams(filters),
+    });
+    return res.data.data;
+  },
+
+  async getSurveyResponses(
+    id: number,
+    filters: { function_label?: string; tenure_category?: string } = {},
+  ): Promise<SurveyResponsesData> {
+    const res = await api.get<SimanrisApiResponse<SurveyResponsesData>>(simanrisUrl(`/surveys/${id}/responses`), {
+      params: compactParams(filters),
+    });
+    return res.data.data;
+  },
+
+  async downloadSurveyExcel(id: number, year: number): Promise<void> {
+    const res = await api.get(simanrisUrl(`/surveys/${id}/export-excel`), { responseType: "blob" });
+    const url = URL.createObjectURL(res.data as Blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `SIMANRIS_Hasil_Survei_MR_${year}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  async createSurvey(payload: {
+    template_type: SurveyTemplateType;
+    year: number;
+    title?: string;
+    starts_at?: string;
+    ends_at?: string;
+  }): Promise<SurveyCampaignSummary> {
+    const res = await api.post<SimanrisApiResponse<SurveyCampaignSummary>>(simanrisUrl("/surveys"), payload);
+    return res.data.data;
+  },
+
+  async updateSurveyStatus(id: number, status: SurveyStatus): Promise<SurveyCampaignSummary> {
+    const res = await api.patch<SimanrisApiResponse<SurveyCampaignSummary>>(simanrisUrl(`/surveys/${id}/status`), {
+      status,
+    });
+    return res.data.data;
+  },
+
+  async listAdmins(): Promise<SimanrisAdminItem[]> {
+    const res = await api.get<SimanrisApiResponse<SimanrisAdminItem[]>>(simanrisUrl("/admins"));
+    return res.data.data;
+  },
+
+  async assignAdmin(authUserId: string): Promise<SimanrisAdminItem> {
+    const res = await api.post<SimanrisApiResponse<SimanrisAdminItem>>(simanrisUrl("/admins"), {
+      auth_user_id: authUserId,
+    });
+    return res.data.data;
+  },
+
+  async toggleAdmin(id: number): Promise<SimanrisAdminItem> {
+    const res = await api.patch<SimanrisApiResponse<SimanrisAdminItem>>(simanrisUrl(`/admins/${id}/toggle`));
+    return res.data.data;
+  },
+
   async getMasterOptions(): Promise<MasterOptionsData> {
     const res = await api.get<SimanrisApiResponse<MasterOptionsData>>(
       simanrisUrl("/master-options")
@@ -616,9 +784,11 @@ export const simanrisApi = {
     return res.data.data;
   },
 
-  async uploadTestingAttachment(file: File): Promise<TestingAttachmentItem> {
+  /** risk_record_id wajib: backend memeriksa hak edit pengujian risiko tersebut. */
+  async uploadTestingAttachment(file: File, riskRecordId: number): Promise<TestingAttachmentItem> {
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("risk_record_id", String(riskRecordId));
     const res = await api.post<SimanrisApiResponse<TestingAttachmentItem>>(
       simanrisUrl("/testing/upload-attachment"),
       formData,
@@ -655,6 +825,12 @@ export const simanrisApi = {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(downloadUrl);
+  },
+
+  async deleteTestingAttachment(fileName: string, riskRecordId: number): Promise<void> {
+    await api.delete(simanrisUrl("/testing/attachments"), {
+      data: { file: fileName, risk_record_id: riskRecordId },
+    });
   },
 
   getAttachmentDownloadUrl(fileName: string, originalName?: string): string {
