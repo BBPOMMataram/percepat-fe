@@ -9,6 +9,7 @@ export default function ListBarangSimpelBmn() {
     const [currentPage, setCurrentPage] = useState(1);
     const [perPage, setPerPage] = useState(10);
     const [kodeBarangOrNameFilter, setKodeBarangOrNameFilter] = useState("");
+    const [nupFilter, setNupFilter] = useState("");
     const [merkFilter, setMerkFilter] = useState("");
     const [kondisiFilter, setKondisiFilter] = useState("");
 
@@ -23,12 +24,15 @@ export default function ListBarangSimpelBmn() {
 
     useEffect(() => {
         debounce(() => {
-            api.get(`${process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN}/api/get-barang-all?
-                per_page=${perPage}
-                &kode_or_name=${kodeBarangOrNameFilter}
-                &merk=${merkFilter}
-                &kondisi=${kondisiFilter}
-                `)
+            api.get(`${process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN}/api/get-barang-all`, {
+                params: {
+                    per_page: perPage,
+                    kode_or_name: kodeBarangOrNameFilter,
+                    nup: nupFilter,
+                    merk: merkFilter,
+                    kondisi: kondisiFilter,
+                },
+            })
                 .then(({ data }) => {
                     setDataBarang(data)
                     setCurrentPage(data?.current_page);
@@ -38,7 +42,7 @@ export default function ListBarangSimpelBmn() {
                     console.log(err);
                 });
         }, 500);
-    }, [perPage, kodeBarangOrNameFilter, merkFilter, kondisiFilter, debounce]);
+    }, [perPage, kodeBarangOrNameFilter, nupFilter, merkFilter, kondisiFilter, debounce]);
 
     const filterKodeOrNameHander = (v: string) => {
         setKodeBarangOrNameFilter(v);
@@ -120,6 +124,33 @@ export default function ListBarangSimpelBmn() {
                             <button
                                 type="button"
                                 onClick={() => filterKodeOrNameHander("")}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                title="Bersihkan"
+                            >
+                                <Icon icon="solar:close-circle-bold" width={14} />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Cari NUP */}
+                    <div className="relative w-full sm:w-36">
+                        <Icon
+                            icon="solar:hashtag-linear"
+                            width={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            value={nupFilter}
+                            placeholder="Filter NUP..."
+                            onChange={(e) => setNupFilter(e.currentTarget.value)}
+                            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-8 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                        />
+                        {nupFilter && (
+                            <button
+                                type="button"
+                                onClick={() => setNupFilter("")}
                                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                                 title="Bersihkan"
                             >
