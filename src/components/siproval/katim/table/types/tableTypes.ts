@@ -142,7 +142,47 @@ export type ConfirmDialogState = {
   confirmLabel: string;
   cancelLabel?: string;
   hideCancel?: boolean;
+  // Pratinjau impor Excel (kecocokan kolom & contoh hasil) yang ditampilkan di pop-up
+  preview?: ImportPreview;
+  // Bila diisi, tombol konfirmasi aktif setelah kotak centang dengan teks ini dicentang
+  acknowledgeLabel?: string;
   onConfirm: () => void;
+};
+
+/** Pratinjau impor Excel per tab dari server (summary.preview pada dry-run). */
+export type ImportPreview = {
+  columns: Array<{ key: string; letter: string; label: string }>;
+  // match: true cocok, false berbeda, null tidak dinilai (kolom tanpa judul)
+  column_check: Array<{
+    letter: string;
+    tab_label: string;
+    file_label: string | null;
+    match: boolean | null;
+  }>;
+  match_ratio: number;
+  low_match: boolean;
+  month_column: string | null;
+  shifted_rows: number;
+  needs_acknowledge: boolean;
+  changed_rows: number;
+  sample_rows: Array<{ excel_row: number | null; cells: Record<string, string> }>;
+  sample_limit: number;
+};
+
+/** Impor Excel terakhir pada tab yang dapat dibatalkan (GET/POST .../import-undo). */
+export type ImportUndoStatus = {
+  available: boolean;
+  snapshot: {
+    id: number;
+    user_name: string | null;
+    file_name: string | null;
+    rows_before: number;
+    rows_after: number;
+    created_at: string | null;
+    created_at_label: string | null;
+  } | null;
+  can_undo: boolean;
+  reason: string | null;
 };
 
 export type RowFormulaContext = {

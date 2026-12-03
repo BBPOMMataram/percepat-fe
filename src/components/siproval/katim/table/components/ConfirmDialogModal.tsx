@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import type { ConfirmDialogState } from "../types/tableTypes";
+import { ImportPreviewPanel } from "./ImportPreviewPanel";
 
 export interface ConfirmDialogModalProps {
   dialog: ConfirmDialogState | null;
@@ -13,7 +14,15 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
   dialog,
   onClose,
 }) => {
+  // Kotak centang konfirmasi (acknowledgeLabel) dimulai kosong setiap pop-up baru
+  const [acknowledged, setAcknowledged] = useState(false);
+  useEffect(() => {
+    setAcknowledged(false);
+  }, [dialog]);
+
   if (!dialog) return null;
+
+  const confirmBlocked = Boolean(dialog.acknowledgeLabel) && !acknowledged;
 
   return (
     <div
@@ -25,8 +34,10 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
         if (e.key === "Escape") onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
-        <div className="p-6 space-y-4">
+      <div
+        className={`w-full ${dialog.preview ? "max-w-4xl max-h-[90vh] flex flex-col" : "max-w-md"} rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200`}
+      >
+        <div className={`p-6 space-y-4 ${dialog.preview ? "min-h-0 overflow-y-auto" : ""}`}>
           <div className="flex items-start gap-3">
             <span
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
@@ -100,6 +111,22 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
               ))}
             </ul>
           )}
+
+          {dialog.preview && <ImportPreviewPanel preview={dialog.preview} />}
+
+          {dialog.acknowledgeLabel && (
+            <label className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold leading-relaxed text-rose-900 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acknowledged}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setAcknowledged(e.target.checked)
+                }
+                className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600 cursor-pointer"
+              />
+              <span>{dialog.acknowledgeLabel}</span>
+            </label>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-4">
@@ -115,12 +142,14 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
           )}
           <button
             type="button"
+            disabled={confirmBlocked}
             onClick={() => {
+              if (confirmBlocked) return;
               const action = dialog.onConfirm;
               onClose();
               action();
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
               dialog.tone === "rose"
                 ? "bg-rose-600 hover:bg-rose-700"
                 : dialog.tone === "amber"

@@ -4,7 +4,7 @@
 
 import api from "@/utils/api";
 import { DEFAULT_BASE_URL } from "../constants/tableConstants";
-import type { RowData } from "../types/tableTypes";
+import type { ImportUndoStatus, RowData } from "../types/tableTypes";
 
 export interface FetchTableDataParams {
   year?: number;
@@ -42,8 +42,28 @@ export interface ImportExcelParams {
   tabId: number;
   file: File;
   dryRun?: boolean;
+  // User sudah memeriksa pratinjau dan tetap menyimpan walau struktur kolom file meragukan
+  acknowledgeMismatch?: boolean;
   userId?: number | string | null;
   baseUrl?: string;
+}
+
+export interface TabImportUndoParams {
+  tabId: number;
+  userId?: number | string | null;
+  baseUrl?: string;
+}
+
+export interface ImportUndoResponse {
+  status: string;
+  message?: string;
+  data: ImportUndoStatus;
+}
+
+export interface UndoTabImportResponse {
+  status: string;
+  message?: string;
+  data: { tab_id: number; undo: ImportUndoStatus };
 }
 
 export interface UploadExcelParams {
@@ -120,6 +140,9 @@ export const importTabExcel = async (params: ImportExcelParams) => {
   if (params.dryRun) {
     formData.append("dry_run", "1");
   }
+  if (params.acknowledgeMismatch) {
+    formData.append("acknowledge_mismatch", "1");
+  }
   return api.post(
     `${baseUrl}/api/test-local-table/tab/${params.tabId}/import-excel${authQuery}`,
     formData,
@@ -140,6 +163,17 @@ export const uploadExcel = async (params: UploadExcelParams) => {
   );
 };
 
+const tabImportUndoUrl = (params: TabImportUndoParams): string =>
+  `${params.baseUrl || DEFAULT_BASE_URL}/api/test-local-table/tab/${params.tabId}/import-undo${buildAuthQuery(params.userId)}`;
+
+/** Impor Excel terakhir pada tab dan apakah user ini masih dapat membatalkannya. */
+export const fetchImportUndoStatus = async (params: TabImportUndoParams) =>
+  api.get<ImportUndoResponse>(tabImportUndoUrl(params));
+
+/** Batalkan impor Excel terakhir: isi tab dikembalikan ke sebelum impor. */
+export const undoTabImport = async (params: TabImportUndoParams) =>
+  api.post<UndoTabImportResponse>(tabImportUndoUrl(params));
+
 export const rhpkApiService = {
   buildAuthQuery,
   fetchTableData,
@@ -148,6 +182,8 @@ export const rhpkApiService = {
   getSpreadsheetExportUrl,
   importTabExcel,
   uploadExcel,
+  fetchImportUndoStatus,
+  undoTabImport,
 };
 
 export default rhpkApiService;
