@@ -34,6 +34,8 @@ export default function ContentPemeliharaanAll({
 
     const [searchKodeBarang, setSearchKodeBarang] = useState<string>("")
     const [searchKodeBarangInput, setSearchKodeBarangInput] = useState<string>("")
+    const [searchNup, setSearchNup] = useState<string>("")
+    const [searchNupInput, setSearchNupInput] = useState<string>("")
 
     // ── Sync localMerged dari prop parent (sudah di-merge) ───────────────────
     useEffect(() => {
@@ -100,12 +102,13 @@ export default function ContentPemeliharaanAll({
 
     const buildUrl = (
         page: number, pp: string, status: string, petugas: string,
-        mode: "none" | "single" | "range", sm: string, mf: string, mt: string, kodeBarang: string
+        mode: "none" | "single" | "range", sm: string, mf: string, mt: string, kodeBarang: string, nup: string = searchNup
     ) => {
         const url = new URL(`${getBaseUrl()}?page=${page}&per_page=${pp}`, window.location.origin);
         if (status !== "all") url.searchParams.set("status", status);
         if (petugas !== "all") url.searchParams.set("petugas_id", petugas);
         if (kodeBarang.trim()) url.searchParams.set("kode_barang", kodeBarang.trim());
+        if (nup.trim()) url.searchParams.set("nup", nup.trim());
         appendMonthParams(url, mode, sm, mf, mt);
         return url.toString();
     };
@@ -155,14 +158,28 @@ export default function ContentPemeliharaanAll({
     const handleSearchKodeBarangChange = (e: React.ChangeEvent<HTMLInputElement>) => setSearchKodeBarangInput(e.target.value);
     const handleSearchKodeBarangSubmit = () => {
         setSearchKodeBarang(searchKodeBarangInput);
-        fetchData(buildUrl(1, perPage, statusFilter, petugasFilter, monthMode, singleMonth, monthFrom, monthTo, searchKodeBarangInput));
+        setSearchNup(searchNupInput);
+        fetchData(buildUrl(1, perPage, statusFilter, petugasFilter, monthMode, singleMonth, monthFrom, monthTo, searchKodeBarangInput, searchNupInput));
     };
     const handleSearchKodeBarangKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") handleSearchKodeBarangSubmit();
     };
     const handleClearSearchKodeBarang = () => {
         setSearchKodeBarangInput(""); setSearchKodeBarang("");
-        fetchData(buildUrl(1, perPage, statusFilter, petugasFilter, monthMode, singleMonth, monthFrom, monthTo, ""));
+        fetchData(buildUrl(1, perPage, statusFilter, petugasFilter, monthMode, singleMonth, monthFrom, monthTo, "", searchNup));
+    };
+    const handleSearchNupChange = (e: React.ChangeEvent<HTMLInputElement>) => setSearchNupInput(e.target.value);
+    const handleSearchNupSubmit = () => {
+        setSearchNup(searchNupInput);
+        setSearchKodeBarang(searchKodeBarangInput);
+        fetchData(buildUrl(1, perPage, statusFilter, petugasFilter, monthMode, singleMonth, monthFrom, monthTo, searchKodeBarangInput, searchNupInput));
+    };
+    const handleSearchNupKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === "Enter") handleSearchNupSubmit();
+    };
+    const handleClearSearchNup = () => {
+        setSearchNupInput(""); setSearchNup("");
+        fetchData(buildUrl(1, perPage, statusFilter, petugasFilter, monthMode, singleMonth, monthFrom, monthTo, searchKodeBarang, ""));
     };
 
     const handleDownloadPdf = async () => {
@@ -175,6 +192,7 @@ export default function ContentPemeliharaanAll({
             if (petugasFilter !== "all") url.searchParams.set("petugas_id", petugasFilter);
             appendMonthParams(url, monthMode, singleMonth, monthFrom, monthTo);
             if (searchKodeBarang.trim()) url.searchParams.set("kode_barang", searchKodeBarang.trim());
+            if (searchNup.trim()) url.searchParams.set("nup", searchNup.trim());
 
             const res = await api.get(url.toString());
             const rawData: any[] = res.data?.data ?? [];
@@ -287,6 +305,42 @@ export default function ContentPemeliharaanAll({
                         </button>
                     </div>
 
+                    {/* Filter NUP */}
+                    <div className="relative w-full sm:w-36">
+                        <Icon
+                            icon="solar:hashtag-linear"
+                            width={15}
+                            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            value={searchNupInput}
+                            onChange={handleSearchNupChange}
+                            onKeyDown={handleSearchNupKeyDown}
+                            placeholder="Filter NUP..."
+                            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-14 text-xs text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
+                        />
+                        {searchNupInput && (
+                            <button
+                                type="button"
+                                onClick={handleClearSearchNup}
+                                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                                title="Bersihkan"
+                            >
+                                <Icon icon="solar:close-circle-bold" width={14} />
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={handleSearchNupSubmit}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-[#005baa]/10 px-2 py-1 text-[11px] font-semibold text-[#005baa] hover:bg-[#005baa] hover:text-white transition"
+                            title="Cari NUP"
+                        >
+                            Cari
+                        </button>
+                    </div>
+
                     {/* Filter Status */}
                     <select
                         value={statusFilter}
@@ -380,7 +434,7 @@ export default function ContentPemeliharaanAll({
                 </div>
 
                 {/* Active Filter Pills */}
-                {(statusFilter !== "all" || petugasFilter !== "all" || monthMode !== "none" || searchKodeBarang) && (
+                {(statusFilter !== "all" || petugasFilter !== "all" || monthMode !== "none" || searchKodeBarang || searchNup) && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
                         <span className="text-[11px] text-slate-400 mr-1">Filter aktif:</span>
                         {statusFilter !== "all" && (
@@ -419,6 +473,14 @@ export default function ContentPemeliharaanAll({
                             <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
                                 Kode: {searchKodeBarang}
                                 <button type="button" onClick={handleClearSearchKodeBarang} className="hover:text-rose-600">
+                                    <Icon icon="solar:close-circle-bold" width={13} />
+                                </button>
+                            </span>
+                        )}
+                        {searchNup && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200/80 px-2.5 py-0.5 text-[11px] font-medium text-[#005baa]">
+                                NUP: {searchNup}
+                                <button type="button" onClick={handleClearSearchNup} className="hover:text-rose-600">
                                     <Icon icon="solar:close-circle-bold" width={13} />
                                 </button>
                             </span>
@@ -588,6 +650,8 @@ export default function ContentPemeliharaanAll({
                                             url.searchParams.set("per_page", perPage);
                                             if (statusFilter !== "all") url.searchParams.set("status", statusFilter);
                                             if (petugasFilter !== "all") url.searchParams.set("petugas_id", petugasFilter);
+                                            if (searchKodeBarang.trim()) url.searchParams.set("kode_barang", searchKodeBarang.trim());
+                                            if (searchNup.trim()) url.searchParams.set("nup", searchNup.trim());
                                             appendMonthParams(url, monthMode, singleMonth, monthFrom, monthTo);
                                             fetchData(url.toString());
                                         }
