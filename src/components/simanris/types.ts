@@ -921,3 +921,278 @@ export interface TestingPayload {
 }
 
 
+
+// ---------------------------------------------------------------------------
+// Fase 1 — Identitas, hak akses, PIC SIMANRIS
+// ---------------------------------------------------------------------------
+
+/** Kode izin dari backend (SimanrisAuthorizationService). */
+export type SimanrisAbility =
+  | "dashboard.view"
+  | "risk.view"
+  | "import.view"
+  | "import.manage"
+  | "period.manage"
+  | "template.manage"
+  | "risk.draft"
+  | "risk.publish"
+  | "pic.view"
+  | "pic.manage"
+  | "admin.manage"
+  | "testing.view"
+  | "testing.edit"
+  | "testing.export"
+  | "proposal.view"
+  | "proposal.create"
+  | "proposal.review"
+  | "proposal.export"
+  | "manris.view"
+  | "manris.create"
+  | "manris.edit"
+  | "manris.verify"
+  | "manris.export"
+  | "survey.fill"
+  | "survey.results"
+  | "survey.manage";
+
+/** Respons GET /api/simanris/me */
+export interface SimanrisMe {
+  id: string | null;
+  name: string | null;
+  email: string | null;
+  nip: string | null;
+  role: "superadmin" | "admin" | "user" | string;
+  group_jabatan: string | null;
+  is_katim: boolean;
+  is_superadmin: boolean;
+  is_admin_mr: boolean;
+  is_pimpinan: boolean;
+  auth_fungsi_name: string | null;
+  simanris_function_id: number | null;
+  simanris_function_name: string | null;
+  is_simanris_pic: boolean;
+  pic_function_ids: number[];
+  is_authenticated: boolean;
+  permissions: SimanrisAbility[];
+  /** Izin berlingkup fungsi → daftar ID fungsi SIMANRIS yang diizinkan. */
+  function_scopes: Partial<Record<SimanrisAbility, number[]>>;
+}
+
+export interface SimanrisPicItem {
+  id: number;
+  auth_user_id: string;
+  function_id: number;
+  user_name: string;
+  user_nip: string | null;
+  user_email: string | null;
+  role_label: string;
+  is_active: boolean;
+  assigned_by_name: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  risk_function?: { id: number; code: string; name: string } | null;
+}
+
+export interface SimanrisPicSummaryItem {
+  function_id: number;
+  code: string;
+  name: string;
+  active_pic_count: number;
+}
+
+export interface SimanrisPicListData {
+  items: SimanrisPicItem[];
+  summary: SimanrisPicSummaryItem[];
+}
+
+export interface SimanrisEmployeeCandidate {
+  id: string;
+  name: string;
+  email: string | null;
+  nip: string | null;
+  auth_fungsi_id: number | null;
+  auth_fungsi_name: string | null;
+  group_jabatan: string | null;
+  simanris_function_id: number | null;
+}
+
+export interface SimanrisAdminItem {
+  id: number;
+  auth_user_id: string;
+  user_name: string;
+  user_email: string | null;
+  is_active: boolean;
+  assigned_by_name: string | null;
+  created_at: string | null;
+}
+
+/** Respons GET /api/simanris/public/summary (tanpa login, angka agregat saja). */
+export interface SimanrisPublicSummary {
+  period: {
+    id: number;
+    year: number;
+    semester: number;
+    period_name: string;
+    high_risk_min_level: number;
+  } | null;
+  published_at: string | null;
+  total_records: number;
+  inherent_high: number;
+  residual_high: number;
+  functions_count: number;
+  categories_count: number;
+}
+
+// ---------------------------------------------------------------------------
+// Survei Pemahaman & Implementasi Manajemen Risiko
+// ---------------------------------------------------------------------------
+
+export type SurveyStatus = "draft" | "open" | "closed";
+export type SurveyTemplateType = "perka_267_2020" | "likert_5";
+export type SurveyQuestionType = "single_choice" | "single_choice_other" | "likert_5" | "textarea";
+
+export interface SurveyCampaignSummary {
+  id: number;
+  year: number;
+  title: string;
+  description: string | null;
+  template_type: SurveyTemplateType | string;
+  status: SurveyStatus;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_accepting_responses: boolean;
+  response_count: number;
+  has_submitted: boolean;
+  /** true bila pegawai sudah mengisi survei mana pun pada periode (tahun) yang sama. */
+  has_submitted_in_period: boolean;
+}
+
+export interface SurveyQuestionItem {
+  id: number;
+  number: number;
+  text: string;
+  type: SurveyQuestionType;
+  options: { value: string; label: string }[];
+  is_required: boolean;
+}
+
+export interface SurveyCampaignDetail extends SurveyCampaignSummary {
+  instructions: string | null;
+  identity_config: {
+    function_options: string[];
+    tenure_options: string[];
+    position_options: string[] | null;
+  };
+  prefill: { function_label: string | null };
+  sections: { code: string; title: string; questions: SurveyQuestionItem[] }[];
+}
+
+export interface SurveyAnswerInput {
+  question_id: number;
+  value?: string;
+  other_text?: string;
+  text?: string;
+}
+
+export interface SurveySubmitPayload {
+  function_label: string;
+  tenure_category: string;
+  position?: string;
+  answers: SurveyAnswerInput[];
+}
+
+export interface SurveyCountItem {
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface SurveyOptionStat {
+  value: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface SurveyResultsData {
+  campaign: SurveyCampaignSummary;
+  filters: Record<string, string>;
+  total_responses: number;
+  min_group_size: number;
+  suppressed: boolean;
+  message?: string;
+  respondents_by_function?: SurveyCountItem[];
+  respondents_by_tenure?: SurveyCountItem[];
+  aspects?: {
+    key: string;
+    title: string;
+    question_number: number;
+    answered: number;
+    buckets: SurveyCountItem[];
+  }[];
+  questions?: {
+    id: number;
+    number: number;
+    section_code: string;
+    section_title: string;
+    text: string;
+    type: SurveyQuestionType;
+    answered: number;
+    options: SurveyOptionStat[];
+    mean: number | null;
+  }[];
+  kendala?: { question_number: number; options: SurveyOptionStat[]; other_texts: string[] } | null;
+  suggestions?: { text: string; function_label: string }[];
+  likert?: {
+    overall_mean: number;
+    index_percentage: number;
+    sections: { code: string; title: string; mean: number }[];
+  } | null;
+}
+
+export interface SurveyAnonymousResponse {
+  /** Selalu "Anonim #n" — identitas pengisi tidak pernah dikirim backend. */
+  label: string;
+  function_label: string;
+  tenure_category: string;
+  submitted_date: string | null;
+  answers: { number: number; question: string; answer: string | null; other_text: string | null }[];
+}
+
+export interface SurveyResponsesData {
+  total_responses: number;
+  suppressed: boolean;
+  message?: string;
+  items: SurveyAnonymousResponse[];
+}
+
+/** Satu baris riwayat isian milik pegawai sendiri. */
+export interface SurveyHistoryItem {
+  campaign_id: number;
+  year: number;
+  title: string;
+  template_type: SurveyTemplateType | string;
+  campaign_status: SurveyStatus;
+  submitted_date: string | null;
+  function_label: string | null;
+  tenure_category: string | null;
+  position: string | null;
+  answered_count: number;
+  question_count: number;
+}
+
+/** Jawaban lengkap milik pegawai sendiri (hanya-baca). */
+export interface SurveyMyResponse extends Omit<SurveyHistoryItem, "answered_count" | "question_count"> {
+  sections: {
+    code: string;
+    title: string;
+    questions: {
+      number: number;
+      text: string;
+      type: SurveyQuestionType;
+      answer_value: string | null;
+      answer_label: string | null;
+      other_text: string | null;
+    }[];
+  }[];
+}

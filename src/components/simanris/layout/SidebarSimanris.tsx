@@ -8,9 +8,13 @@ import {
   FileSpreadsheet,
   ShieldAlert,
   ClipboardCheck,
+  FileText,
   ArrowLeft,
+  UserCheck,
   X,
 } from "lucide-react";
+import type { SimanrisAbility } from "../types";
+import { useSimanrisActor } from "../context/SimanrisActorContext";
 
 interface SidebarSimanrisProps {
   mobileOpen?: boolean;
@@ -62,6 +66,24 @@ export function resolveSimanrisPageMeta(
     };
   }
 
+  if (path.startsWith("/simanris/survei")) {
+    return {
+      title: "Survei MR",
+      breadcrumb: ["SIMANRIS", "Survei MR"],
+      description:
+        "Survei Pemahaman & Implementasi Manajemen Risiko — diisi seluruh pegawai secara anonim.",
+    };
+  }
+
+  if (path.startsWith("/simanris/pengaturan-pic")) {
+    return {
+      title: "Kelola PIC Manris",
+      breadcrumb: ["SIMANRIS", "Kelola PIC Manris"],
+      description:
+        "Penugasan PIC SIMANRIS (Tim Manris Fungsi) per fungsi dan penunjukan Admin MR.",
+    };
+  }
+
   if (path === "/simanris/dashboard") {
     return {
       title: "Dashboard Manajemen Risiko",
@@ -79,13 +101,24 @@ export function resolveSimanrisPageMeta(
   };
 }
 
-const MENU_ITEMS = [
+interface SimanrisMenuItem {
+  href: string;
+  label: string;
+  sub: string;
+  icon: typeof LayoutDashboard;
+  exact: boolean;
+  /** Menu hanya tampil bila /me memuat izin ini. */
+  ability: SimanrisAbility;
+}
+
+const MENU_ITEMS: SimanrisMenuItem[] = [
   {
     href: "/simanris/dashboard",
     label: "Dashboard",
     sub: "Analitik & Pemantauan Risiko",
     icon: LayoutDashboard,
     exact: true,
+    ability: "dashboard.view",
   },
   {
     href: "/simanris/data-excel",
@@ -93,6 +126,7 @@ const MENU_ITEMS = [
     sub: "Unggah & Riwayat Workbook",
     icon: FileSpreadsheet,
     exact: false,
+    ability: "import.view",
   },
   {
     href: "/simanris/data-risiko",
@@ -100,6 +134,7 @@ const MENU_ITEMS = [
     sub: "Risk Register & Semua Tab",
     icon: ShieldAlert,
     exact: false,
+    ability: "risk.view",
   },
   {
     href: "/simanris/entry-pengujian",
@@ -107,6 +142,23 @@ const MENU_ITEMS = [
     sub: "Pengujian Aktivitas Pengendalian",
     icon: ClipboardCheck,
     exact: false,
+    ability: "testing.view",
+  },
+  {
+    href: "/simanris/survei",
+    label: "Survei MR",
+    sub: "Pemahaman Manajemen Risiko",
+    icon: FileText,
+    exact: false,
+    ability: "survey.fill",
+  },
+  {
+    href: "/simanris/pengaturan-pic",
+    label: "Kelola PIC Manris",
+    sub: "PIC Fungsi & Admin MR",
+    icon: UserCheck,
+    exact: false,
+    ability: "pic.view",
   },
 ];
 
@@ -115,6 +167,8 @@ export default function SidebarSimanris({
   onCloseMobile,
 }: SidebarSimanrisProps) {
   const pathname = usePathname();
+  const { can } = useSimanrisActor();
+  const visibleItems = MENU_ITEMS.filter((item) => can(item.ability));
 
   const isItemActive = (href: string, exact: boolean) => {
     if (exact) return pathname === href;
@@ -170,7 +224,7 @@ export default function SidebarSimanris({
             Manajemen Risiko
           </p>
           <nav className="space-y-1">
-            {MENU_ITEMS.map((item) => {
+            {visibleItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.href, item.exact);
               return (

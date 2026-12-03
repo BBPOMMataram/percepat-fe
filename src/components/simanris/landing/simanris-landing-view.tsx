@@ -14,7 +14,7 @@ import {
 import { getUser } from "@/features/authSlice";
 import type { AppDispatch, RootState } from "@/redux/store";
 import { simanrisApi, setSimanrisActorHeaders } from "../lib/simanrisApi";
-import type { MasterOptionsData, OverviewData } from "../types";
+import type { MasterOptionsData, OverviewData, SimanrisPublicSummary } from "../types";
 
 // ============================================================================
 // MOTION CURVES & ANIMATION HELPERS
@@ -101,6 +101,36 @@ const WORKFLOW_STAGES = [
   },
 ];
 
+/** Bentuk ringkasan publik ke OverviewData agar komponen KPI landing tidak berubah. */
+function publicSummaryToOverview(summary: SimanrisPublicSummary): OverviewData {
+  return {
+    period: summary.period,
+    batch: summary.published_at
+      ? {
+          id: 0,
+          file_name: "Dataset kompilasi terpublikasi",
+          source_type: "master_compilation",
+          published_at: summary.published_at,
+          reconciliation_summary: null,
+        }
+      : null,
+    total_rows: summary.total_records,
+    total_records: summary.total_records,
+    unique_risk_codes: 0,
+    duplicate_candidates: 0,
+    inherent_high: summary.inherent_high,
+    residual_high: summary.residual_high,
+    functions_count: summary.functions_count,
+    categories_count: summary.categories_count,
+    data_quality_issues: 0,
+    warning_issues_count: 0,
+    error_issues_count: 0,
+    rtp_count: 0,
+    positive_risks_count: 0,
+    data_status: summary.total_records > 0 ? "published" : "empty",
+  };
+}
+
 export function SimanrisLandingView() {
   const dispatch = useDispatch<AppDispatch>();
   const { user } = useSelector((state: RootState) => state.auth);
@@ -170,16 +200,17 @@ export function SimanrisLandingView() {
     }
   }, [user]);
 
-  // Fetch live overview and master options
+  // Landing bersifat publik: KPI diambil dari ringkasan agregat tanpa login
+  // (GET /public/summary). Master options hanya tersedia bila sudah login.
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [ovData, masterData] = await Promise.all([
-        simanrisApi.getOverview({}),
+      const [summary, masterData] = await Promise.all([
+        simanrisApi.getPublicSummary(),
         simanrisApi.getMasterOptions().catch(() => null),
       ]);
-      setOverview(ovData);
+      setOverview(publicSummaryToOverview(summary));
       if (masterData) setMasterOptions(masterData);
     } catch (err) {
       console.error("Gagal memuat data ringkasan SIMANRIS:", err);

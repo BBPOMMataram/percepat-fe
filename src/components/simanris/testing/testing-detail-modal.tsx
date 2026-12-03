@@ -247,11 +247,13 @@ export function TestingDetailModal({
       filesToUpload.push(file);
     }
 
+    if (!riskRecordId) return;
+
     setIsUploading(true);
     try {
       const uploadedResults: TestingAttachmentItem[] = [];
       for (const file of filesToUpload) {
-        const item = await simanrisApi.uploadTestingAttachment(file);
+        const item = await simanrisApi.uploadTestingAttachment(file, riskRecordId);
         uploadedResults.push(item);
       }
 
