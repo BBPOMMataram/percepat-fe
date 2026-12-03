@@ -67,6 +67,7 @@ import type {
   NoticeDialogState,
   ImportPreview,
   ImportUndoStatus,
+  DocumentImportPreview,
 } from "./table/types/tableTypes";
 
 import {
@@ -2522,25 +2523,50 @@ export default function TestLocalTableKatim({
       return;
     }
 
-    // Lingkup Dokumen Penuh
+    // Lingkup Dokumen Penuh: pratinjau per tab (dry-run) di server sebelum pop-up konfirmasi
     const spName =
       spreadsheets.find((s) => s.id === selectedSpId)?.name || "dokumen ini";
-    setConfirmDialog({
-      tone: "rose",
-      icon: "solar:folder-with-files-bold",
-      title: "Apakah Anda yakin?",
-      message: `Seluruh sheet pada file "${uploadFile.name}" akan digunakan untuk memperbarui dokumen "${spName}" (Tahun ${selectedYear}).`,
-      note: "Data SELURUH tab pada dokumen akan TERUPDATE sesuai isi file. Tab bulanan diperbarui per bulan, tab daftar/detil akan diganti, dan tab yang tidak ada di file akan dihapus.",
-      details: [
-        "Hak akses Katim dan formula otomatis tetap dipertahankan.",
-        "Untuk Katim, bulan yang sedang dikunci tidak akan diperbarui.",
-      ],
-      warnings: unsavedWarning,
-      confirmLabel: "Ya, Perbarui Dokumen",
-      onConfirm: () => {
-        handleUploadExcel();
-      },
-    });
+    setCheckingUpload(true);
+    try {
+      const res = await rhpkApiService.uploadExcel({
+        file: uploadFile,
+        year: selectedYear,
+        dryRun: true,
+        userId: user?.id,
+        baseUrl,
+      });
+      const documents: DocumentImportPreview[] =
+        res.data?.data?.documents || [];
+      const fileErrors: string[] = res.data?.data?.errors || [];
+      const needsAcknowledge = Boolean(res.data?.data?.needs_acknowledge);
+
+      setConfirmDialog({
+        tone: "rose",
+        icon: "solar:folder-with-files-bold",
+        title: "Apakah Anda yakin?",
+        message: `Seluruh sheet pada file "${uploadFile.name}" akan digunakan untuk memperbarui dokumen "${spName}" (Tahun ${selectedYear}). Periksa pratinjau tiap tab di bawah sebelum menyimpan.`,
+        note: "Data SELURUH tab pada dokumen akan TERUPDATE sesuai isi file. Tab bulanan diperbarui per bulan dan tab daftar/detil akan diganti. Setelah disimpan, impor tiap tab masih bisa dibatalkan dari tab masing-masing selama tab belum diubah lagi.",
+        details: [
+          "Hak akses Katim dan formula otomatis tetap dipertahankan.",
+          "Untuk Katim, bulan yang sedang dikunci tidak akan diperbarui.",
+        ],
+        warnings: [...fileErrors, ...unsavedWarning],
+        documentPreviews: documents,
+        acknowledgeLabel: needsAcknowledge
+          ? "Saya sudah memeriksa pratinjau tab yang ditandai merah dan yakin susunan kolom file sudah sesuai."
+          : undefined,
+        confirmLabel: "Ya, Perbarui Dokumen",
+        onConfirm: () => {
+          handleUploadExcel(needsAcknowledge);
+        },
+      });
+    } catch (err: any) {
+      setUploadError(
+        getApiErrorMessage(err, "Gagal memeriksa isi file Excel"),
+      );
+    } finally {
+      setCheckingUpload(false);
+    }
   };
 
   // Handler Upload / Import File Excel (dijalankan setelah user mengonfirmasi)
@@ -2582,6 +2608,7 @@ export default function TestLocalTableKatim({
         const res = await rhpkApiService.uploadExcel({
           file: uploadFile,
           year: selectedYear,
+          acknowledgeMismatch,
           userId: user?.id,
           baseUrl,
         });
@@ -2595,6 +2622,10 @@ export default function TestLocalTableKatim({
             selectedSpId,
             selectedTabId,
           );
+        }
+        // Tab yang sedang dibuka ikut tertimpa: tampilkan tombol batalkan impornya
+        if (activeTab) {
+          await loadImportUndo(activeTab.id);
         }
       }
       closeUploadModal();

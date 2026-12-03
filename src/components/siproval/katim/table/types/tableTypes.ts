@@ -144,6 +144,8 @@ export type ConfirmDialogState = {
   hideCancel?: boolean;
   // Pratinjau impor Excel (kecocokan kolom & contoh hasil) yang ditampilkan di pop-up
   preview?: ImportPreview;
+  // Pratinjau unggah seluruh dokumen (per file, per tab)
+  documentPreviews?: DocumentImportPreview[];
   // Bila diisi, tombol konfirmasi aktif setelah kotak centang dengan teks ini dicentang
   acknowledgeLabel?: string;
   onConfirm: () => void;
@@ -167,6 +169,25 @@ export type ImportPreview = {
   changed_rows: number;
   sample_rows: Array<{ excel_row: number | null; cells: Record<string, string> }>;
   sample_limit: number;
+};
+
+/** Pratinjau unggah seluruh dokumen (dry_run pada .../test-local-table/upload), satu entri per file. */
+export type DocumentImportPreview = {
+  file_name: string;
+  spreadsheet_name: string;
+  is_new: boolean;
+  tabs: Array<{
+    title: string;
+    status: "update" | "new";
+    rows_before: number;
+    rows_after: number;
+    preview: ImportPreview;
+  }>;
+  stale_tabs: string[];
+  // deactivate: tab lama yang tidak ada di file dinonaktifkan; keep: dibiarkan (file hanya sebagian sheet)
+  stale_action: "deactivate" | "keep" | null;
+  needs_acknowledge: boolean;
+  note: string | null;
 };
 
 /** Impor Excel terakhir pada tab yang dapat dibatalkan (GET/POST .../import-undo). */

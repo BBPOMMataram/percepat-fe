@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 import type { ConfirmDialogState } from "../types/tableTypes";
 import { ImportPreviewPanel } from "./ImportPreviewPanel";
+import { DocumentImportPreviewPanel } from "./DocumentImportPreviewPanel";
 
 export interface ConfirmDialogModalProps {
   dialog: ConfirmDialogState | null;
@@ -23,6 +24,7 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
   if (!dialog) return null;
 
   const confirmBlocked = Boolean(dialog.acknowledgeLabel) && !acknowledged;
+  const hasPreview = Boolean(dialog.preview || dialog.documentPreviews?.length);
 
   return (
     <div
@@ -35,9 +37,9 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
       }}
     >
       <div
-        className={`w-full ${dialog.preview ? "max-w-4xl max-h-[90vh] flex flex-col" : "max-w-md"} rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200`}
+        className={`w-full ${hasPreview ? "max-w-4xl max-h-[90vh] flex flex-col" : "max-w-md"} rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200`}
       >
-        <div className={`p-6 space-y-4 ${dialog.preview ? "min-h-0 overflow-y-auto" : ""}`}>
+        <div className={`p-6 space-y-4 ${hasPreview ? "min-h-0 overflow-y-auto" : ""}`}>
           <div className="flex items-start gap-3">
             <span
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
@@ -113,21 +115,25 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
           )}
 
           {dialog.preview && <ImportPreviewPanel preview={dialog.preview} />}
-
-          {dialog.acknowledgeLabel && (
-            <label className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold leading-relaxed text-rose-900 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={acknowledged}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setAcknowledged(e.target.checked)
-                }
-                className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600 cursor-pointer"
-              />
-              <span>{dialog.acknowledgeLabel}</span>
-            </label>
+          {dialog.documentPreviews && dialog.documentPreviews.length > 0 && (
+            <DocumentImportPreviewPanel documents={dialog.documentPreviews} />
           )}
         </div>
+
+        {/* Di luar area gulir agar selalu terlihat di atas tombol */}
+        {dialog.acknowledgeLabel && (
+          <label className="mx-6 mb-4 flex shrink-0 items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold leading-relaxed text-rose-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setAcknowledged(e.target.checked)
+              }
+              className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600 cursor-pointer"
+            />
+            <span>{dialog.acknowledgeLabel}</span>
+          </label>
+        )}
 
         <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-4">
           {!dialog.hideCancel && (
