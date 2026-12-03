@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useDispatch, useSelector } from "react-redux";
@@ -11,6 +11,7 @@ import { Icon } from "@iconify/react";
 import { resolveSiprovalPageMeta } from "./SidebarSiproval";
 import ActorSwitcher from "./ActorSwitcher";
 import { useSiprovalActor } from "./useSiprovalActor";
+import { useElementHeight } from "@/hooks/useElementHeight";
 
 type HeaderSiprovalProps = {
   title?: string;
@@ -31,6 +32,19 @@ export default function HeaderSiproval({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   // Akun dengan lebih dari satu aktor (mis. PIC yang juga TU) memilih aktor di sini, tanpa ke portal
   const { roles, canSwitchActor, currentRoleId } = useSiprovalActor();
+
+  // Header menempel di atas: saat browser menggulir otomatis (mis. isian tabel diklik), sisakan ruang setinggi
+  // header agar isian tidak tersembunyi di bawahnya.
+  const [headerRef, headerHeight] = useElementHeight<HTMLElement>();
+  useEffect(() => {
+    if (!headerHeight) return;
+    const root = document.documentElement;
+    const previous = root.style.scrollPaddingTop;
+    root.style.scrollPaddingTop = `${headerHeight}px`;
+    return () => {
+      root.style.scrollPaddingTop = previous;
+    };
+  }, [headerHeight]);
 
   const displayName = userName || user?.name || user?.call_name || "Pengguna";
 
@@ -57,7 +71,10 @@ export default function HeaderSiproval({
   const computedDesc = description || resolvedMeta.description;
 
   return (
-    <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 backdrop-blur-sm px-4 sm:px-6 lg:px-7 py-3 shadow-xs">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 backdrop-blur-sm px-4 sm:px-6 lg:px-7 py-3 shadow-xs"
+    >
       {/* Judul halaman */}
       <div className="min-w-0">
         <h2 className="truncate text-lg sm:text-xl font-bold text-slate-800">{computedTitle}</h2>
