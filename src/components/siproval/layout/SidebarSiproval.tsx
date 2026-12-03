@@ -5,9 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@iconify/react";
-import { useSelector } from "react-redux";
-import { RootState } from "@/redux/store";
-import { isPicByRole, useSiprovalAccess } from "./useSiprovalAccess";
+import ActorSwitcher from "./ActorSwitcher";
+import { useSiprovalActor } from "./useSiprovalActor";
 
 export type Actor = "katim" | "kabalai" | "tu" | "superadmin";
 
@@ -321,77 +320,8 @@ const COMPACT_MENU_THRESHOLD = 6;
 export default function SidebarSiproval({ actor }: Props) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user } = useSelector((state: RootState) => state.auth);
-
-  // Peran PIC & TU dihitung server dari data bbpo_auth (tanpa daftar nama/email/ID di frontend)
-  const { access } = useSiprovalAccess(user?.id);
-
-  const groupJabatanId = user?.employee?.group_jabatan_id;
-  const isKabalai = groupJabatanId === 1;
-  const isKatimFromTable =
-    Array.isArray(user?.katims) && user.katims.length > 0;
-  const isKatim = groupJabatanId === 3 || isKatimFromTable;
-
-  const hasFungsiTu =
-    !isKatim &&
-    !isKabalai &&
-    (Number(user?.employee?.fungsi_id) === 1 ||
-      (user?.employee?.fungsi?.name || "").toLowerCase().trim() ===
-        "tata usaha");
-
-  const hasTuAccess = !isKabalai && (access ? access.is_tu : hasFungsiTu);
-
-  let resolvedActor: Actor = actor || "katim";
-  if (!actor) {
-    const isPic = access ? access.is_pic : isPicByRole(user);
-
-    if (
-      hasTuAccess &&
-      (pathname.startsWith("/siproval/tu") ||
-        pathname.startsWith("/siproval/budget-mapping"))
-    ) {
-      resolvedActor = "tu";
-    } else if (isPic) {
-      if (
-        pathname.startsWith("/siproval/monev") ||
-        pathname.startsWith("/siproval/show-monev") ||
-        pathname.startsWith("/siproval/catatan") ||
-        pathname.startsWith("/siproval/arahan-pimpinan") ||
-        (pathname.startsWith("/siproval/rhpk") && !pathname.startsWith("/siproval/rhpk/entry-data"))
-      ) {
-        resolvedActor = "kabalai";
-      } else if (
-        pathname === "/siproval/katim" ||
-        pathname.startsWith("/siproval/katim/anggota") ||
-        pathname.startsWith("/siproval/katim/arahan-pimpinan")
-      ) {
-        resolvedActor = "katim";
-      } else {
-        resolvedActor = "superadmin";
-      }
-    } else if (groupJabatanId === 1) {
-      resolvedActor = "kabalai";
-    } else if (isKatim) {
-      resolvedActor = "katim";
-    } else if (hasTuAccess) {
-      resolvedActor = "tu";
-    } else {
-      if (pathname.startsWith("/siproval/admin")) {
-        resolvedActor = "superadmin";
-      } else if (
-        pathname.startsWith("/siproval/monev") ||
-        pathname.startsWith("/siproval/show-monev") ||
-        pathname.startsWith("/siproval/catatan") ||
-        pathname.startsWith("/siproval/arahan-pimpinan") ||
-        pathname.startsWith("/siproval/rhpk") ||
-        pathname.startsWith("/siproval/kabalai")
-      ) {
-        resolvedActor = "kabalai";
-      } else {
-        resolvedActor = "katim";
-      }
-    }
-  }
+  // Akun dengan lebih dari satu aktor (mis. PIC yang juga TU) pindah aktor langsung dari sidebar, tanpa ke portal
+  const { resolvedActor, roles: switchableRoles, canSwitchActor, currentRoleId } = useSiprovalActor(actor);
 
   const actorMenus = menus[resolvedActor] ?? [];
   const isCompactMenu = actorMenus.length > COMPACT_MENU_THRESHOLD;
@@ -539,18 +469,27 @@ export default function SidebarSiproval({ actor }: Props) {
         <div
           className={`mt-auto border-t border-white/10 ${isCompactMenu ? "pt-3" : "pt-4"} [@media(max-height:760px)]:pt-2`}
         >
-          <Link
-            href="/siproval"
-            onClick={() => setSidebarOpen(false)}
-            className={`flex items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors ${
-              isCompactMenu
-                ? "gap-2.5 px-3.5 py-2 [@media(max-height:760px)]:py-1.5"
-                : "gap-3 px-4 py-2.5 [@media(max-height:760px)]:py-2"
-            }`}
-          >
-            <Icon icon="solar:arrow-left-bold" width={isCompactMenu ? 18 : 20} height={isCompactMenu ? 18 : 20} />
-            <span className={`${isCompactMenu ? "text-[13px]" : "text-sm"} font-medium`}>Portal SIPROVAL</span>
-          </Link>
+          {canSwitchActor ? (
+            <ActorSwitcher
+              roles={switchableRoles}
+              currentRoleId={currentRoleId}
+              compact={isCompactMenu}
+              onNavigate={() => setSidebarOpen(false)}
+            />
+          ) : (
+            <Link
+              href="/siproval"
+              onClick={() => setSidebarOpen(false)}
+              className={`flex items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-colors ${
+                isCompactMenu
+                  ? "gap-2.5 px-3.5 py-2 [@media(max-height:760px)]:py-1.5"
+                  : "gap-3 px-4 py-2.5 [@media(max-height:760px)]:py-2"
+              }`}
+            >
+              <Icon icon="solar:arrow-left-bold" width={isCompactMenu ? 18 : 20} height={isCompactMenu ? 18 : 20} />
+              <span className={`${isCompactMenu ? "text-[13px]" : "text-sm"} font-medium`}>Portal SIPROVAL</span>
+            </Link>
+          )}
         </div>
       </nav>
     </>

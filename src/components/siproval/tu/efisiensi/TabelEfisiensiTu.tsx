@@ -109,7 +109,7 @@ function SummaryCard({
         ))}
       </dl>
       <ul className="mt-3 flex flex-wrap gap-1.5 text-xs">
-        {STATUS_ORDER.map((status) => (
+        {STATUS_ORDER.filter((status) => counts[status] > 0).map((status) => (
           <li key={status} className={`rounded-md border px-2 py-0.5 ${EFISIENSI_STATUS_BADGE[status]}`}>
             {EFISIENSI_STATUS_LABEL[status]}: <span className="font-semibold">{counts[status]}</span>
           </li>
@@ -155,7 +155,7 @@ export function TabelEfisiensiResult({ data }: { data: TabelEfisiensiResponse })
             </p>
           )}
           <p className="mt-2 text-xs text-slate-500">
-            Baris berstatus &quot;Data belum tersedia&quot; atau &quot;Tidak dapat dihitung&quot; tidak diisi angka pengganti.
+            Sesuai pola Excel TE: output atau anggaran yang belum ada dihitung 0% (IE 0, Capaian TE 75%).
           </p>
         </div>
 
@@ -174,6 +174,12 @@ export function TabelEfisiensiResult({ data }: { data: TabelEfisiensiResponse })
               {data.sources.budget_tab
                 ? `Budget Mapping, tab ${data.sources.budget_tab}`
                 : `Budget Mapping (belum ada data ${data.sources.end_month_label})`}
+            </dd>
+            <dt className="text-slate-500">Target anggaran IKSK</dt>
+            <dd className="font-medium text-slate-800">
+              {data.sources.iksk_target_tab
+                ? `Budget Mapping, tab ${data.sources.iksk_target_tab}`
+                : "Pagu DIPA (tab rekap triwulan belum ada)"}
             </dd>
             <dt className="text-slate-500">Dihitung</dt>
             <dd className="font-medium text-slate-800">{formatGeneratedAt(data.generated_at)}</dd>

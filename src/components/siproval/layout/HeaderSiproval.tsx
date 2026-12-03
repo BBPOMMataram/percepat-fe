@@ -9,6 +9,8 @@ import { logout } from "@/features/authSlice";
 import { showAlert } from "@/features/alertSlice";
 import { Icon } from "@iconify/react";
 import { resolveSiprovalPageMeta } from "./SidebarSiproval";
+import ActorSwitcher from "./ActorSwitcher";
+import { useSiprovalActor } from "./useSiprovalActor";
 
 type HeaderSiprovalProps = {
   title?: string;
@@ -27,6 +29,8 @@ export default function HeaderSiproval({
   const { user } = useSelector((state: RootState) => state.auth);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  // Akun dengan lebih dari satu aktor (mis. PIC yang juga TU) memilih aktor di sini, tanpa ke portal
+  const { roles, canSwitchActor, currentRoleId } = useSiprovalActor();
 
   const displayName = userName || user?.name || user?.call_name || "Pengguna";
 
@@ -77,15 +81,19 @@ export default function HeaderSiproval({
           </div>
         )}
 
-        {/* Tombol Kembali ke Portal */}
-        <Link
-          href="/siproval"
-          title="Kembali ke Portal SIPROVAL"
-          className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-100 hover:text-[#014083]"
-        >
-          <Icon icon="solar:home-2-bold" width={16} height={16} className="text-[#005baa]" />
-          <span className="hidden sm:inline">Portal</span>
-        </Link>
+        {/* Pilih Aktor (akun multi-aktor) atau Kembali ke Portal (akun satu aktor) */}
+        {canSwitchActor ? (
+          <ActorSwitcher roles={roles} currentRoleId={currentRoleId} variant="header" />
+        ) : (
+          <Link
+            href="/siproval"
+            title="Kembali ke Portal SIPROVAL"
+            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-all hover:bg-slate-100 hover:text-[#014083]"
+          >
+            <Icon icon="solar:home-2-bold" width={16} height={16} className="text-[#005baa]" />
+            <span className="hidden sm:inline">Portal</span>
+          </Link>
+        )}
 
         {/* Tombol Logout (Menggantikan Tombol Notifikasi) */}
         <button
