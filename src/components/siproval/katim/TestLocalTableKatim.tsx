@@ -86,6 +86,7 @@ import {
   TableSaveBar,
   NoticeDialog,
   ImportUndoNotice,
+  SectionHeaderCell,
 } from "./table/components";
 
 export {
@@ -4410,19 +4411,12 @@ export default function TestLocalTableKatim({
                               stickyBg,
                             );
 
-                            // Untuk baris section header (cIdx >= leftStickyConfig.count tampil kosong)
+                            // Baris section (cIdx >= leftStickyConfig.count): judul kolom tampil, sel lain "-"
                             if (
                               isSectionRow &&
                               cIdx >= Math.max(leftStickyConfig.count, 2)
                             ) {
-                              return (
-                                <td
-                                  key={col.key}
-                                  className="py-2.5 px-3 border-r border-slate-100 last:border-r-0 bg-slate-50/40 text-center text-slate-300 font-mono"
-                                >
-                                  -
-                                </td>
-                              );
+                              return <SectionHeaderCell key={col.key} value={val} />;
                             }
 
                             // Render khusus untuk kolom Catatan Kolaboratif (Kendala / Rencana Tindak Lanjut)

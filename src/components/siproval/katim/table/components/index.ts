@@ -15,3 +15,4 @@ export * from "./TableSaveBar";
 export * from "./ImportPreviewPanel";
 export * from "./ImportUndoNotice";
 export * from "./DocumentImportPreviewPanel";
+export * from "./SectionHeaderCell";
