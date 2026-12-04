@@ -47,7 +47,7 @@ export function HighResidualRisksTable({
     data?.period?.period_name ||
     `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear}`;
   const minLevel = data?.min_level ?? 16;
-  const maxLevel = data?.max_level ?? 19;
+  const maxLevel = data?.max_level ?? 25;
   const items = data?.items ?? [];
   // Pilihan level mengikuti rentang dari API (bukan angka tetap), urut dari tertinggi.
   const levelOptions = Array.from(
@@ -259,8 +259,8 @@ export function HighResidualRisksTable({
       ) : items.length === 0 ? (
         <ChartEmptyState
           heightClass="h-56"
-          title="Tidak ada risiko residual tinggi (Level 16–19)"
-          description="Pada periode dan filter ini tidak ditemukan risiko dengan nilai residual 16–19."
+          title="Tidak ada risiko residual tinggi (Level ≥ 16)"
+          description="Pada periode dan filter ini tidak ditemukan risiko dengan nilai residual ≥ 16."
         />
       ) : (
         <div className="overflow-x-auto">

@@ -7,6 +7,7 @@ import { Icon } from "@iconify/react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import api from "@/utils/api";
+import { useElementHeight } from "@/hooks/useElementHeight";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000";
@@ -539,6 +540,12 @@ export default function RealisasiRoTable() {
     });
   }, [rows, searchQuery, filterStatus, editedCells]);
 
+  // Tinggi bagian tabel yang menempel diukur langsung (bukan angka tetap): sub-judul menempel tepat di bawah
+  // baris judul pertama, dan isian yang diklik tidak tertutup judul/total tabel saat tabel bergulir.
+  const [headRowRef, headRowHeight] = useElementHeight<HTMLTableRowElement>();
+  const [theadRef, theadHeight] = useElementHeight<HTMLTableSectionElement>();
+  const [tfootRef, tfootHeight] = useElementHeight<HTMLTableSectionElement>();
+
   // Statistik
   const totalRO = rows.length;
   const tercapaiCount = rows.filter((r) => r.status === "tercapai").length;
@@ -630,7 +637,8 @@ export default function RealisasiRoTable() {
     return (
       <th
         key={`${monthIndex}_${col.col_index}_${col.key}`}
-        className={`sticky top-[37px] z-30 px-2.5 py-2 border-r ${
+        style={{ top: headRowHeight || undefined }}
+        className={`sticky z-30 px-2.5 py-2 border-r ${
           isLastInMonth ? "border-r-2 border-r-slate-300" : "border-r-slate-200"
         } font-semibold text-[10px] ${
           isCap
@@ -1682,7 +1690,11 @@ export default function RealisasiRoTable() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto max-h-[720px] relative scrollbar-thin scrollbar-thumb-slate-200">
+          <div
+            className="overflow-x-auto max-h-[720px] relative isolate scrollbar-thin scrollbar-thumb-slate-200"
+            style={{ scrollPaddingTop: theadHeight, scrollPaddingBottom: tfootHeight }}
+          >
+            {/* isolate: lapisan (z-index) tabel tidak menimpa header halaman saat halaman digulir */}
             <table
               className={`border-collapse text-left text-xs table-fixed w-full ${
                 viewMode === "all" ? "min-w-[9500px]" : "min-w-[2200px]"
@@ -1758,8 +1770,11 @@ export default function RealisasiRoTable() {
               </colgroup>
 
               {/* Header Tabel */}
-              <thead className="sticky top-0 z-40 bg-[#f1f5f9] text-slate-700 uppercase tracking-wider text-[11px] font-bold border-b border-slate-300">
-                <tr>
+              <thead
+                ref={theadRef}
+                className="sticky top-0 z-40 bg-[#f1f5f9] text-slate-700 uppercase tracking-wider text-[11px] font-bold border-b border-slate-300"
+              >
+                <tr ref={headRowRef}>
                   {/* 1. NO (Sticky Left: 0px, w: 48px) */}
                   <th
                     rowSpan={2}
@@ -1946,7 +1961,10 @@ export default function RealisasiRoTable() {
               </tbody>
 
               {/* Sticky Footer Ringkasan Total & Rata-rata */}
-              <tfoot className="sticky bottom-0 z-30 font-bold bg-slate-100/95 backdrop-blur border-t-2 border-slate-400 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+              <tfoot
+                ref={tfootRef}
+                className="sticky bottom-0 z-30 font-bold bg-slate-100/95 backdrop-blur border-t-2 border-slate-400 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]"
+              >
                 <tr>
                   {/* 1. NO */}
                   <td className="sticky left-0 z-30 bg-slate-200/95 px-2 py-2.5 text-center font-mono font-black text-slate-700 border-r border-slate-300 w-[48px] min-w-[48px] max-w-[48px]">

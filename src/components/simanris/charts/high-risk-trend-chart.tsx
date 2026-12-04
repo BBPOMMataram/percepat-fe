@@ -72,7 +72,7 @@ export function HighRiskTrendChart({
                 4
               </span>
               <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 uppercase">
-                Trend Risiko Tinggi ({data?.level_range_label || "Level 16–19"})
+                Trend Risiko Tinggi ({data?.level_range_label || "Level ≥ 16"})
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
@@ -269,13 +269,13 @@ export function HighRiskTrendChart({
               >
                 <div className="font-bold text-slate-800">{it.label}</div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-600">Inheren Tinggi (16–19):</span>
+                  <span className="text-slate-600">Inheren Tinggi (≥ 16):</span>
                   <span className="font-bold text-red-600 text-sm">
                     {it.inherent_high} risiko
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-slate-600">Residual Tinggi (16–19):</span>
+                  <span className="text-slate-600">Residual Tinggi (≥ 16):</span>
                   <span className="font-bold text-[#04a451] text-sm">
                     {it.residual_high} risiko
                   </span>

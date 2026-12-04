@@ -209,6 +209,8 @@ export async function middleware(req: NextRequest) {
   } catch (error) {
     console.log("Invalid token:", error);
     const loginUrl = new URL("/login", req.url);
+    // Pertahankan tujuan awal agar setelah login pengguna kembali ke halaman yang dibuka.
+    loginUrl.searchParams.set("redirectUrl", pathname + search);
     return NextResponse.redirect(loginUrl);
   }
 }
@@ -228,5 +230,7 @@ export const config = {
     "/siproval/:path*",
     "/pengujian",
     "/pengujian/:path*",
+    // Halaman dalam SIMANRIS wajib login; landing /simanris tetap publik.
+    "/simanris/:path+",
   ],
 };

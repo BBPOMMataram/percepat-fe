@@ -142,7 +142,68 @@ export type ConfirmDialogState = {
   confirmLabel: string;
   cancelLabel?: string;
   hideCancel?: boolean;
+  // Pratinjau impor Excel (kecocokan kolom & contoh hasil) yang ditampilkan di pop-up
+  preview?: ImportPreview;
+  // Pratinjau unggah seluruh dokumen (per file, per tab)
+  documentPreviews?: DocumentImportPreview[];
+  // Bila diisi, tombol konfirmasi aktif setelah kotak centang dengan teks ini dicentang
+  acknowledgeLabel?: string;
   onConfirm: () => void;
+};
+
+/** Pratinjau impor Excel per tab dari server (summary.preview pada dry-run). */
+export type ImportPreview = {
+  columns: Array<{ key: string; letter: string; label: string }>;
+  // match: true cocok, false berbeda, null tidak dinilai (kolom tanpa judul)
+  column_check: Array<{
+    letter: string;
+    tab_label: string;
+    file_label: string | null;
+    match: boolean | null;
+  }>;
+  match_ratio: number;
+  low_match: boolean;
+  month_column: string | null;
+  shifted_rows: number;
+  needs_acknowledge: boolean;
+  changed_rows: number;
+  sample_rows: Array<{ excel_row: number | null; cells: Record<string, string> }>;
+  sample_limit: number;
+};
+
+/** Pratinjau unggah seluruh dokumen (dry_run pada .../test-local-table/upload), satu entri per file. */
+export type DocumentImportPreview = {
+  file_name: string;
+  spreadsheet_name: string;
+  is_new: boolean;
+  tabs: Array<{
+    title: string;
+    status: "update" | "new";
+    rows_before: number;
+    rows_after: number;
+    preview: ImportPreview;
+  }>;
+  stale_tabs: string[];
+  // deactivate: tab lama yang tidak ada di file dinonaktifkan; keep: dibiarkan (file hanya sebagian sheet)
+  stale_action: "deactivate" | "keep" | null;
+  needs_acknowledge: boolean;
+  note: string | null;
+};
+
+/** Impor Excel terakhir pada tab yang dapat dibatalkan (GET/POST .../import-undo). */
+export type ImportUndoStatus = {
+  available: boolean;
+  snapshot: {
+    id: number;
+    user_name: string | null;
+    file_name: string | null;
+    rows_before: number;
+    rows_after: number;
+    created_at: string | null;
+    created_at_label: string | null;
+  } | null;
+  can_undo: boolean;
+  reason: string | null;
 };
 
 export type RowFormulaContext = {

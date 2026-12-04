@@ -17,6 +17,7 @@ import { Icon } from "@iconify/react";
 import { RootState } from "@/redux/store";
 import SiprovalDocumentHub from "./SiprovalDocumentHub";
 import { isPicByRole, useSiprovalAccess } from "./layout/useSiprovalAccess";
+import { availableSiprovalRoles, type SiprovalRole } from "./layout/siprovalRoles";
 import {
   SIPROVAL_EASE,
   SiprovalFadeUp,
@@ -39,15 +40,6 @@ const DESKTOP_NAV_MEDIA_QUERY = "(min-width: 1024px)";
 
 const MOBILE_MENU_ITEM_CLASS =
   "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-blue-50 hover:text-[#005baa] transition-colors";
-
-interface AvailableRole {
-  id: string;
-  role: string;
-  badge: string;
-  url: string;
-  icon: string;
-  desc: string;
-}
 
 export default function Siproval() {
   const dispatch = useDispatch<AppDispatch>();
@@ -176,74 +168,11 @@ export default function Siproval() {
           ? "Katim"
           : "Pegawai";
 
-  // Hitung daftar ruang kerja yang dapat diakses oleh user ini
-  const getAvailableRoles = (): AvailableRole[] => {
-    if (!user) return [];
-
-    const roles: AvailableRole[] = [];
-
-    // Jika PIC / Admin Siproval
-    if (isPicAdmin) {
-      roles.push({
-        id: "pic",
-        role: "PIC (Pengelola Sistem)",
-        badge: "Admin",
-        url: "/siproval/admin/entry-data-rhpk",
-        icon: "solar:settings-bold",
-        desc: "Kelola data RHPK, akses kolom & permission",
-      });
-    }
-
-    // Jika memiliki akses TU
-    if (hasTuAccess) {
-      roles.push({
-        id: "tu",
-        role: "Bagian Tata Usaha (TU)",
-        badge: "Tata Usaha",
-        url: "/siproval/tu",
-        icon: "solar:pie-chart-2-bold",
-        desc: "Realisasi RO & budget mapping",
-      });
-    }
-
-    // Jika memiliki peran Katim
-    if (isKatim) {
-      roles.push({
-        id: "katim",
-        role: "Ketua Tim (Katim)",
-        badge: "PIC IKSK",
-        url: "/siproval/katim",
-        icon: "solar:widget-5-bold",
-        desc: "Pengisian capaian IKSK tim",
-      });
-    }
-
-    // Jika Kepala Balai
-    if (groupJabatanId === 1) {
-      roles.push({
-        id: "kabalai",
-        role: "Kepala Balai (Kabalai)",
-        badge: "Pimpinan",
-        url: "/siproval/catatan",
-        icon: "solar:widget-5-bold",
-        desc: "Dashboard capaian & rekap RHPK",
-      });
-    }
-
-    // Jika belum ada role terdaftar sama sekali (staf umum)
-    if (roles.length === 0) {
-      roles.push({
-        id: "default",
-        role: "Portal SIPROVAL",
-        badge: "Pegawai",
-        url: "/siproval/katim",
-        icon: "solar:login-2-bold",
-        desc: "Masuk ke halaman operasional",
-      });
-    }
-
-    return roles;
-  };
+  // Daftar ruang kerja yang dapat diakses user ini (sama dengan pemilih aktor di sidebar)
+  const getAvailableRoles = (): SiprovalRole[] =>
+    user
+      ? availableSiprovalRoles({ isPic: isPicAdmin, hasTuAccess, isKatim, isKabalai })
+      : [];
 
   const availableRoles = getAvailableRoles();
   const hasMultipleRoles = availableRoles.length > 1;

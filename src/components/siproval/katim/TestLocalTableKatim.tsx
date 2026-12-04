@@ -65,6 +65,9 @@ import type {
   CollabNumModalState,
   HeaderGroup,
   NoticeDialogState,
+  ImportPreview,
+  ImportUndoStatus,
+  DocumentImportPreview,
 } from "./table/types/tableTypes";
 
 import {
@@ -82,6 +85,8 @@ import {
   TableControlBar,
   TableSaveBar,
   NoticeDialog,
+  ImportUndoNotice,
+  SectionHeaderCell,
 } from "./table/components";
 
 export {
@@ -250,6 +255,9 @@ export default function TestLocalTableKatim({
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  // Impor Excel terakhir pada tab aktif yang dapat dibatalkan
+  const [importUndo, setImportUndo] = useState<ImportUndoStatus | null>(null);
+  const [undoingImport, setUndoingImport] = useState(false);
 
   // Modal catatan kolaboratif (Kendala / RTL / Catatan PIC)
   const [collabModal, setCollabModal] = useState<CollabModalState | null>(null);
@@ -2485,17 +2493,25 @@ export default function TestLocalTableKatim({
           );
         }
 
+        // Pratinjau kolom & contoh hasil; struktur meragukan wajib dicentang dulu
+        const preview: ImportPreview | undefined = summary.preview;
+        const needsAcknowledge = Boolean(preview?.needs_acknowledge);
+
         setConfirmDialog({
-          tone: "amber",
+          tone: needsAcknowledge ? "rose" : "amber",
           icon: "solar:upload-square-bold",
           title: "Apakah Anda yakin?",
-          message: `Data pada tab "${activeTab.title}" akan diperbarui menggunakan file "${uploadFile.name}".`,
-          note: "Data yang sudah ada akan TERUPDATE (ditimpa) sesuai isi file Excel — bukan ditambahkan sebagai baris baru. Sel kosong pada file tidak menghapus isian yang sudah ada.",
+          message: `Data pada tab "${activeTab.title}" akan diperbarui menggunakan file "${uploadFile.name}". Periksa pratinjau di bawah sebelum menyimpan.`,
+          note: "Data yang sudah ada akan TERUPDATE (ditimpa) sesuai isi file Excel — bukan ditambahkan sebagai baris baru. Sel kosong pada file tidak menghapus isian yang sudah ada. Setelah disimpan, impor ini masih bisa dibatalkan selama tab belum diubah lagi.",
           details,
           warnings,
+          preview,
+          acknowledgeLabel: needsAcknowledge
+            ? "Saya sudah memeriksa pratinjau dan yakin susunan kolom file sudah sesuai dengan tab ini."
+            : undefined,
           confirmLabel: "Ya, Simpan & Perbarui",
           onConfirm: () => {
-            handleUploadExcel();
+            handleUploadExcel(needsAcknowledge);
           },
         });
       } catch (err: any) {
@@ -2508,29 +2524,54 @@ export default function TestLocalTableKatim({
       return;
     }
 
-    // Lingkup Dokumen Penuh
+    // Lingkup Dokumen Penuh: pratinjau per tab (dry-run) di server sebelum pop-up konfirmasi
     const spName =
       spreadsheets.find((s) => s.id === selectedSpId)?.name || "dokumen ini";
-    setConfirmDialog({
-      tone: "rose",
-      icon: "solar:folder-with-files-bold",
-      title: "Apakah Anda yakin?",
-      message: `Seluruh sheet pada file "${uploadFile.name}" akan digunakan untuk memperbarui dokumen "${spName}" (Tahun ${selectedYear}).`,
-      note: "Data SELURUH tab pada dokumen akan TERUPDATE sesuai isi file. Tab bulanan diperbarui per bulan, tab daftar/detil akan diganti, dan tab yang tidak ada di file akan dihapus.",
-      details: [
-        "Hak akses Katim dan formula otomatis tetap dipertahankan.",
-        "Untuk Katim, bulan yang sedang dikunci tidak akan diperbarui.",
-      ],
-      warnings: unsavedWarning,
-      confirmLabel: "Ya, Perbarui Dokumen",
-      onConfirm: () => {
-        handleUploadExcel();
-      },
-    });
+    setCheckingUpload(true);
+    try {
+      const res = await rhpkApiService.uploadExcel({
+        file: uploadFile,
+        year: selectedYear,
+        dryRun: true,
+        userId: user?.id,
+        baseUrl,
+      });
+      const documents: DocumentImportPreview[] =
+        res.data?.data?.documents || [];
+      const fileErrors: string[] = res.data?.data?.errors || [];
+      const needsAcknowledge = Boolean(res.data?.data?.needs_acknowledge);
+
+      setConfirmDialog({
+        tone: "rose",
+        icon: "solar:folder-with-files-bold",
+        title: "Apakah Anda yakin?",
+        message: `Seluruh sheet pada file "${uploadFile.name}" akan digunakan untuk memperbarui dokumen "${spName}" (Tahun ${selectedYear}). Periksa pratinjau tiap tab di bawah sebelum menyimpan.`,
+        note: "Data SELURUH tab pada dokumen akan TERUPDATE sesuai isi file. Tab bulanan diperbarui per bulan dan tab daftar/detil akan diganti. Setelah disimpan, impor tiap tab masih bisa dibatalkan dari tab masing-masing selama tab belum diubah lagi.",
+        details: [
+          "Hak akses Katim dan formula otomatis tetap dipertahankan.",
+          "Untuk Katim, bulan yang sedang dikunci tidak akan diperbarui.",
+        ],
+        warnings: [...fileErrors, ...unsavedWarning],
+        documentPreviews: documents,
+        acknowledgeLabel: needsAcknowledge
+          ? "Saya sudah memeriksa pratinjau tab yang ditandai merah dan yakin susunan kolom file sudah sesuai."
+          : undefined,
+        confirmLabel: "Ya, Perbarui Dokumen",
+        onConfirm: () => {
+          handleUploadExcel(needsAcknowledge);
+        },
+      });
+    } catch (err: any) {
+      setUploadError(
+        getApiErrorMessage(err, "Gagal memeriksa isi file Excel"),
+      );
+    } finally {
+      setCheckingUpload(false);
+    }
   };
 
   // Handler Upload / Import File Excel (dijalankan setelah user mengonfirmasi)
-  const handleUploadExcel = async () => {
+  const handleUploadExcel = async (acknowledgeMismatch: boolean = false) => {
     const fileErr = validateExcelFile(uploadFile);
     if (fileErr || !uploadFile) {
       setUploadError(fileErr || "Silakan pilih file Excel terlebih dahulu.");
@@ -2548,12 +2589,14 @@ export default function TestLocalTableKatim({
         const res = await rhpkApiService.importTabExcel({
           tabId: activeTab.id,
           file: uploadFile,
+          acknowledgeMismatch,
           userId: user?.id,
           baseUrl,
         });
         setSuccessMsg(
           res.data?.message || "Data tab berhasil diperbarui dari file Excel!",
         );
+        setImportUndo(res.data?.data?.undo ?? null);
         // Muat ulang tab dari server agar rumus & data kumulatif konsisten
         await fetchData(
           selectedYear,
@@ -2566,6 +2609,7 @@ export default function TestLocalTableKatim({
         const res = await rhpkApiService.uploadExcel({
           file: uploadFile,
           year: selectedYear,
+          acknowledgeMismatch,
           userId: user?.id,
           baseUrl,
         });
@@ -2579,6 +2623,10 @@ export default function TestLocalTableKatim({
             selectedSpId,
             selectedTabId,
           );
+        }
+        // Tab yang sedang dibuka ikut tertimpa: tampilkan tombol batalkan impornya
+        if (activeTab) {
+          await loadImportUndo(activeTab.id);
         }
       }
       closeUploadModal();
@@ -2994,6 +3042,82 @@ export default function TestLocalTableKatim({
   const isActiveSpreadsheetReadOnly = Boolean(
     activeSpreadsheet?.is_readonly && !isPicEffective,
   );
+
+  // Batalkan impor Excel terakhir: hanya untuk pengguna yang boleh mengimpor ke tab ini
+  const canManageTabImport =
+    !isKabalai && !isTuView && !isActiveSpreadsheetReadOnly;
+  const activeTabId = activeTab?.id ?? null;
+
+  const loadImportUndo = async (tabId: number) => {
+    try {
+      const res = await rhpkApiService.fetchImportUndoStatus({
+        tabId,
+        userId: user?.id,
+        baseUrl,
+      });
+      setImportUndo(res.data?.data ?? null);
+    } catch {
+      // Status bersifat tambahan: disembunyikan bila tidak berhak / fitur belum aktif di server
+      setImportUndo(null);
+    }
+  };
+
+  useEffect(() => {
+    setImportUndo(null);
+    if (activeTabId && canManageTabImport) {
+      loadImportUndo(activeTabId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTabId, canManageTabImport]);
+
+  const handleUndoImport = async (tabId: number) => {
+    setUndoingImport(true);
+    setErrorMsg("");
+    setSuccessMsg("");
+    try {
+      const res = await rhpkApiService.undoTabImport({
+        tabId,
+        userId: user?.id,
+        baseUrl,
+      });
+      setSuccessMsg(res.data?.message || "Impor terakhir berhasil dibatalkan.");
+      setImportUndo(res.data?.data?.undo ?? null);
+      await fetchData(selectedYear, selectedIkskId, selectedSpId, tabId);
+    } catch (err: any) {
+      setErrorMsg(getApiErrorMessage(err, "Gagal membatalkan impor Excel"));
+      await loadImportUndo(tabId);
+    } finally {
+      setUndoingImport(false);
+    }
+  };
+
+  const handleRequestUndoImport = () => {
+    const snapshot = importUndo?.snapshot;
+    if (!activeTab || !snapshot) return;
+    const tabId = activeTab.id;
+    const pending = Object.keys(dirtyUpdates).length;
+    setConfirmDialog({
+      tone: "rose",
+      icon: "solar:undo-left-round-bold",
+      title: "Batalkan impor terakhir?",
+      message: `Isi tab "${activeTab.title}" akan dikembalikan persis seperti sebelum file "${snapshot.file_name}" diimpor.`,
+      note: "Semua isi yang masuk dari impor tersebut akan hilang dari tab ini.",
+      details: [
+        `Diimpor${snapshot.user_name ? ` oleh ${snapshot.user_name}` : ""}${snapshot.created_at_label ? ` pada ${snapshot.created_at_label}` : ""}`,
+        `Jumlah baris: ${snapshot.rows_after} sekarang → ${snapshot.rows_before} setelah dibatalkan`,
+      ],
+      warnings:
+        pending > 0
+          ? [
+              `Anda memiliki ${pending} perubahan yang belum disimpan pada tabel. Perubahan tersebut akan hilang.`,
+            ]
+          : [],
+      confirmLabel: "Ya, Batalkan Impor",
+      onConfirm: () => {
+        handleUndoImport(tabId);
+      },
+    });
+  };
   const fillModeColumnKeys = useMemo(
     () =>
       getFillModeColumnKeys(
@@ -3444,6 +3568,15 @@ export default function TestLocalTableKatim({
         onClearSuccess={() => setSuccessMsg("")}
         onClearError={() => setErrorMsg("")}
       />
+
+      {/* Impor Excel terakhir pada tab aktif + tombol batalkan */}
+      {canManageTabImport && (
+        <ImportUndoNotice
+          status={importUndo}
+          busy={undoingImport}
+          onUndo={handleRequestUndoImport}
+        />
+      )}
 
       {/* Selector Spreadsheet & Tab */}
       <TableSpreadsheetSelector
@@ -4278,19 +4411,12 @@ export default function TestLocalTableKatim({
                               stickyBg,
                             );
 
-                            // Untuk baris section header (cIdx >= leftStickyConfig.count tampil kosong)
+                            // Baris section (cIdx >= leftStickyConfig.count): judul kolom tampil, sel lain "-"
                             if (
                               isSectionRow &&
                               cIdx >= Math.max(leftStickyConfig.count, 2)
                             ) {
-                              return (
-                                <td
-                                  key={col.key}
-                                  className="py-2.5 px-3 border-r border-slate-100 last:border-r-0 bg-slate-50/40 text-center text-slate-300 font-mono"
-                                >
-                                  -
-                                </td>
-                              );
+                              return <SectionHeaderCell key={col.key} value={val} />;
                             }
 
                             // Render khusus untuk kolom Catatan Kolaboratif (Kendala / Rencana Tindak Lanjut)
