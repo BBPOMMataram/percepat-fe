@@ -237,7 +237,7 @@ export default function SearchableSelect({
                             })
                         ) : (
                             <div className="p-4 text-center text-xs text-slate-400 italic">
-                                Tidak ada data yang sesuai dengan "{searchTerm}"
+                                Tidak ada data yang sesuai dengan &quot;{searchTerm}&quot;
                             </div>
                         )}
                     </div>

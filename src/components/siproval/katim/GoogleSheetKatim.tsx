@@ -1797,7 +1797,7 @@ export default function GoogleSheetKatim() {
 
                   <div className="text-[11px] text-slate-500 italic">
                     Cukup tulis di sini, lalu klik tombol{" "}
-                    <strong>"Simpan"</strong> di bawah untuk langsung menyimpan
+                    <strong>&quot;Simpan&quot;</strong> di bawah untuk langsung menyimpan
                     ke database dan menampilkan ke tabel.
                   </div>
                 </div>

@@ -697,7 +697,7 @@ export default function RhpkKatim() {
                               <span>Arahan Kepala Balai:</span>
                             </div>
                             <p className="text-amber-950 text-[11px] leading-relaxed italic">
-                              "{item.arahan_pimpinan}"
+                              {`"${item.arahan_pimpinan}"`}
                             </p>
                           </div>
                         ) : (
@@ -877,7 +877,7 @@ export default function RhpkKatim() {
                     Arahan Kepala Balai (Kolom {editingItem.columns.arahan}):
                   </span>
                   <p className="text-amber-950 italic">
-                    "{editingItem.arahan_pimpinan}"
+                    {`"${editingItem.arahan_pimpinan}"`}
                   </p>
                 </div>
               )}

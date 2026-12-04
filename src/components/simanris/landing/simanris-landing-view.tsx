@@ -616,7 +616,7 @@ export function SimanrisLandingView() {
                           {/* Tag & Stat Header */}
                           <div className="flex items-center gap-2.5">
                             <span className="text-xs font-bold uppercase tracking-wider text-[#004281] font-['Montserrat',sans-serif]">
-                              TAHAP {stage.num} // {stage.tag}
+                              TAHAP {stage.num}{" // "}{stage.tag}
                             </span>
                             <span className="h-1 w-1 rounded-full bg-slate-300" />
                             <span className="text-xs font-semibold text-slate-500">
@@ -718,7 +718,7 @@ export function SimanrisLandingView() {
               <div className="mb-8 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 flex items-start justify-between gap-3">
                 <div className="flex-1">
                   <div className="font-bold text-rose-900 font-['Montserrat',sans-serif]">Koneksi API SIMANRIS Terkendala</div>
-                  <div>{error} Silakan klik tombol 'Coba Lagi' untuk mencoba ulang.</div>
+                  <div>{error} Silakan klik tombol &apos;Coba Lagi&apos; untuk mencoba ulang.</div>
                 </div>
                 <button
                   type="button"
