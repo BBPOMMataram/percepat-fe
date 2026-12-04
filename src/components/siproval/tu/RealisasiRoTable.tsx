@@ -161,7 +161,7 @@ function evaluateFormulaClient(
   const safeExpr = expr.replace(/,/g, ".");
   if (/^[\d.+\-*/()\s]+$/.test(safeExpr)) {
     try {
-      // eslint-disable-next-line no-new-func
+       
       const res = Function(`"use strict"; return (${safeExpr})`)();
       if (typeof res === "number" && !isNaN(res) && isFinite(res)) {
         return { val: res, display: res.toFixed(2) };
