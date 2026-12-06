@@ -87,6 +87,7 @@ import {
   NoticeDialog,
   ImportUndoNotice,
   SectionHeaderCell,
+  FormulaCellValue,
 } from "./table/components";
 
 export {
@@ -4941,7 +4942,13 @@ export default function TestLocalTableKatim({
                                 <div className="flex items-center justify-between gap-1.5">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span>
-                                      {formatDisplayCellValue(val, col)}
+                                      <FormulaCellValue
+                                        row={row}
+                                        col={col}
+                                        columns={effectiveColumnsSchema}
+                                      >
+                                        {formatDisplayCellValue(val, col)}
+                                      </FormulaCellValue>
                                     </span>
                                     {showStatusBadge &&
                                       (isRowFilled ? (
