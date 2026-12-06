@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSelector } from "react-redux";
@@ -24,6 +24,9 @@ const MONTHS = [
   "NOVEMBER",
   "DESEMBER",
 ];
+
+/** Zona waktu aplikasi (WITA) untuk menentukan bulan berjalan */
+const APP_TIME_ZONE = "Asia/Makassar";
 
 interface ArahanRecord {
   row_number: number;
@@ -51,17 +54,84 @@ interface UserIksk {
   name: string;
 }
 
+type ViewMode = "arahan" | "semua";
+
+type MonthStatus = "tercapai" | "bawah" | "kosong" | "belum_periode";
+
+const STATUS_STYLE: Record<MonthStatus, { label: string; className: string }> = {
+  tercapai: { label: "Tercapai", className: "bg-emerald-100 text-emerald-800" },
+  bawah: { label: "Di bawah target", className: "bg-amber-100 text-amber-800" },
+  kosong: { label: "Belum ada realisasi", className: "bg-slate-100 text-slate-600" },
+  belum_periode: { label: "Belum periode", className: "bg-slate-100 text-slate-500" },
+};
+
+const monthIndex = (month: string): number => MONTHS.indexOf(String(month || "").toUpperCase());
+
+const monthLabel = (month: string): string => {
+  const m = String(month || "").trim().toLowerCase();
+  return m ? m.charAt(0).toUpperCase() + m.slice(1) : "-";
+};
+
+/** Bulan berjalan (0-11) menurut WITA */
+const currentMonthIndex = (): number => {
+  const month = new Intl.DateTimeFormat("en-US", { timeZone: APP_TIME_ZONE, month: "numeric" }).format(
+    new Date(),
+  );
+  return Number(month) - 1;
+};
+
+/** Nilai sel rekap yang belum berisi data: kosong, "-", tanda kutip kosong, atau galat rumus (#DIV/0!, #N/A) */
+const cleanValue = (value: unknown): string | null => {
+  const text = String(value ?? "")
+    .trim()
+    .replace(/^"(.*)"$/, "$1")
+    .trim();
+  if (!text || text === "-" || text.startsWith("#")) return null;
+  return text;
+};
+
+/** Terima koma maupun titik desimal (rekap berisi keduanya); titik ribuan hanya bila ada koma desimal */
+const parseNumber = (text: string): number | null => {
+  const normalized = text.includes(",") && text.includes(".")
+    ? text.replace(/\./g, "").replace(",", ".")
+    : text.replace(",", ".");
+  const num = Number(normalized.replace(/%$/, ""));
+  return Number.isFinite(num) ? num : null;
+};
+
+/** Angka format Indonesia (koma desimal, maks. 2 angka di belakang koma); teks non-angka apa adanya */
+const formatValue = (value: unknown, suffix = ""): string => {
+  const text = cleanValue(value);
+  if (text === null) return "Belum diisi";
+  const num = parseNumber(text);
+  return num === null
+    ? text
+    : `${num.toLocaleString("id-ID", { maximumFractionDigits: 2 })}${suffix}`;
+};
+
+const monthStatus = (item: ArahanRecord, nowIndex: number): MonthStatus => {
+  if (monthIndex(item.month) > nowIndex) return "belum_periode";
+  const realisasi = cleanValue(item.realisasi_bulan);
+  const capaian = Number(item.capaian_persen) || 0;
+  if (realisasi === null || (parseNumber(realisasi) === 0 && capaian === 0)) return "kosong";
+  return capaian >= 100 ? "tercapai" : "bawah";
+};
+
+const hasText = (value: string | null | undefined): boolean => cleanValue(value) !== null;
+
 export default function ArahanPimpinanKatim() {
   const { user } = useSelector((state: RootState) => state.auth);
   const searchParams = useSearchParams();
 
-  const initialIksk = searchParams.get("iksk_id");
+  const initialIksk = searchParams?.get("iksk_id");
   const [selectedMonth, setSelectedMonth] = useState<string>("ALL");
   const [selectedIkskId, setSelectedIkskId] = useState<string>(initialIksk || "");
+  const [viewMode, setViewMode] = useState<ViewMode>("arahan");
   const [userIksks, setUserIksks] = useState<UserIksk[]>([]);
   const [arahanList, setArahanList] = useState<ArahanRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [dataNote, setDataNote] = useState<string | null>(null);
 
   const fetchArahan = async () => {
     setLoading(true);
@@ -79,6 +149,7 @@ export default function ArahanPimpinanKatim() {
       if (res.data?.status === "success" && res.data?.data) {
         setUserIksks(res.data.data.iksks || []);
         setArahanList(res.data.data.arahan_list || []);
+        setDataNote(res.data.data.googleSheetError || null);
       }
     } catch (err: any) {
       console.error("Gagal memuat arahan pimpinan:", err);
@@ -97,11 +168,75 @@ export default function ArahanPimpinanKatim() {
     }
   }, [user?.id, selectedMonth, selectedIkskId]);
 
-  // Statistik
-  const totalAssignedIksks = userIksks.length;
-  const recordsWithDirectives = arahanList.filter((a) => a.has_arahan);
-  const tercapaiCount = arahanList.filter((a) => a.capaian_persen >= 100).length;
-  const belumTercapaiCount = arahanList.filter((a) => a.capaian_persen < 100 && (a.target_bulan || a.realisasi_bulan)).length;
+  const nowIndex = currentMonthIndex();
+
+  // Ringkasan
+  const withArahan = arahanList.filter((a) => a.has_arahan);
+  const latestArahanMonth = withArahan.reduce<number>(
+    (latest, a) => Math.max(latest, monthIndex(a.month)),
+    -1,
+  );
+  const latestArahanCount = withArahan.filter((a) => monthIndex(a.month) === latestArahanMonth).length;
+
+  // Kelompok per IKSK; bulan terbaru di atas
+  const groups = useMemo(() => {
+    const byIksk = new Map<number, ArahanRecord[]>();
+    for (const item of arahanList) {
+      const list = byIksk.get(item.iksk_id) ?? [];
+      list.push(item);
+      byIksk.set(item.iksk_id, list);
+    }
+    return [...byIksk.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([ikskId, items]) => {
+        const sorted = [...items].sort((a, b) => monthIndex(b.month) - monthIndex(a.month));
+        const lastFilled = sorted.find((i) => {
+          const status = monthStatus(i, nowIndex);
+          return status === "tercapai" || status === "bawah";
+        });
+        return {
+          ikskId,
+          indikator: sorted[0]?.indikator || sorted[0]?.iksk_name || "",
+          sasaran: sorted[0]?.sasaran || "",
+          items: sorted,
+          arahanCount: sorted.filter((i) => i.has_arahan).length,
+          lastFilled,
+        };
+      });
+  }, [arahanList, nowIndex]);
+
+  const belowTargetIksks = groups.filter(
+    (g) => g.lastFilled && monthStatus(g.lastFilled, nowIndex) === "bawah",
+  );
+  const visibleGroups =
+    viewMode === "arahan" ? groups.filter((g) => g.arahanCount > 0) : groups;
+  const groupsWithoutArahan = groups.filter((g) => g.arahanCount === 0);
+
+  const kpis = [
+    {
+      title: "Arahan diterima",
+      value: String(withArahan.length),
+      unit: "arahan",
+      note: `untuk ${groups.length || userIksks.length} IKSK Anda`,
+      valueClass: "text-[#004281]",
+    },
+    {
+      title: "Arahan terbaru",
+      value: latestArahanMonth >= 0 ? monthLabel(MONTHS[latestArahanMonth]) : "-",
+      unit: "",
+      note: latestArahanMonth >= 0 ? `${latestArahanCount} arahan di bulan itu` : "Belum ada arahan",
+      valueClass: "text-slate-900",
+    },
+    {
+      title: "IKSK di bawah target",
+      value: String(belowTargetIksks.length),
+      unit: "IKSK",
+      note: belowTargetIksks.length
+        ? `IKSK ${belowTargetIksks.map((g) => g.ikskId).join(", ")} (bulan terakhir terisi)`
+        : "Bulan terakhir terisi sudah mencapai target",
+      valueClass: belowTargetIksks.length ? "text-amber-700" : "text-emerald-700",
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -112,7 +247,7 @@ export default function ArahanPimpinanKatim() {
             Arahan Pimpinan untuk IKSK Anda
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            Daftar arahan, evaluasi, dan rekomendasi dari Kepala Balai (Yogi Abaso Mataram) berdasarkan rekapitulasi capaian RHPK dan kendala yang Anda laporkan.
+            Arahan dan evaluasi Kepala Balai atas capaian RHPK serta kendala yang Anda laporkan.
           </p>
         </div>
 
@@ -140,102 +275,72 @@ export default function ArahanPimpinanKatim() {
         </div>
       </div>
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Total IKSK Ditugaskan */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">IKSK Ditugaskan</span>
+      {/* Ringkasan */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {kpis.map((kpi) => (
+          <div key={kpi.title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <span className="text-xs font-semibold text-slate-500">{kpi.title}</span>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className={`text-3xl font-extrabold ${kpi.valueClass}`}>{kpi.value}</span>
+              {kpi.unit && <span className="text-xs text-slate-500">{kpi.unit}</span>}
+            </div>
+            <p className="mt-1 text-[11px] text-slate-400">{kpi.note}</p>
           </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-slate-900">
-              {totalAssignedIksks}
-            </span>
-            <span className="text-xs text-slate-500">Indikator</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Tercatat pada akun Ketua Tim Anda
-          </p>
-        </div>
-
-        {/* Card 2: Total Arahan Diterima */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">Arahan Pimpinan</span>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-[#004281]">
-              {recordsWithDirectives.length}
-            </span>
-            <span className="text-xs text-slate-500">Catatan</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Arahan aktif dari Kepala Balai
-          </p>
-        </div>
-
-        {/* Card 3: Target Tercapai */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-700">Capaian Tercapai (≥100%)</span>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-emerald-700">
-              {tercapaiCount}
-            </span>
-            <span className="text-xs text-emerald-600">Bulan</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Memenuhi target kinerja yang ditetapkan
-          </p>
-        </div>
-
-        {/* Card 4: Perlu Perhatian / Kendala */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-amber-700">Perlu Perhatian (&lt;100%)</span>
-          </div>
-          <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold text-amber-700">
-              {belumTercapaiCount}
-            </span>
-            <span className="text-xs text-amber-600">Bulan</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">
-            Memerlukan akselerasi & tindak lanjut
-          </p>
-        </div>
+        ))}
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2">
-        {/* Filter Bulan */}
+      <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">
+        <div>
+          <label className="mb-1.5 block text-xs font-bold text-slate-700">Tampilkan</label>
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            {(
+              [
+                { mode: "arahan", label: "Yang ada arahan" },
+                { mode: "semua", label: "Semua bulan" },
+              ] as { mode: ViewMode; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.mode}
+                type="button"
+                onClick={() => setViewMode(opt.mode)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === opt.mode
+                    ? "bg-white text-[#004281] shadow-sm"
+                    : "text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div>
           <label className="mb-1.5 block text-xs font-bold text-slate-700">
             Periode Bulan
           </label>
           <select
             value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedMonth(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
           >
             <option value="ALL">Semua Bulan (Januari - Desember)</option>
             {MONTHS.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {monthLabel(m)}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Filter IKSK */}
         <div>
           <label className="mb-1.5 block text-xs font-bold text-slate-700">
             Pilih IKSK / Indikator
           </label>
           <select
             value={selectedIkskId}
-            onChange={(e) => setSelectedIkskId(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSelectedIkskId(e.target.value)}
             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-800 transition focus:border-[#005baa] focus:bg-white focus:outline-none"
           >
             <option value="">Semua IKSK Ditugaskan ({userIksks.length})</option>
@@ -256,7 +361,7 @@ export default function ArahanPimpinanKatim() {
         </div>
       )}
 
-      {/* Directives List */}
+      {/* Daftar per IKSK */}
       <div className="space-y-4">
         {loading ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm">
@@ -271,167 +376,160 @@ export default function ArahanPimpinanKatim() {
               Tidak Ada Data Indikator Ditemukan
             </h3>
             <p className="mt-1 text-xs text-slate-400 max-w-md mx-auto">
-              Tidak ada data IKSK terhubung dengan akun Anda pada kriteria filter yang dipilih. Pastikan akun Ketua Tim Anda sudah dipetakan dengan IKSK di sistem.
+              {dataNote ||
+                "Tidak ada data IKSK terhubung dengan akun Anda pada kriteria filter yang dipilih. Pastikan akun Ketua Tim Anda sudah dipetakan dengan IKSK di sistem."}
             </p>
           </div>
+        ) : visibleGroups.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
+            <h3 className="text-sm font-bold text-slate-700">Belum ada arahan untuk pilihan ini</h3>
+            <p className="mt-1 text-xs text-slate-400">
+              Kepala Balai belum memberi arahan pada periode dan IKSK yang dipilih.
+            </p>
+            <button
+              type="button"
+              onClick={() => setViewMode("semua")}
+              className="mt-4 inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Lihat capaian semua bulan
+            </button>
+          </div>
         ) : (
-          arahanList.map((item, idx) => {
-            const hasDirective = item.has_arahan;
-            const hasCap = item.capaian_persen > 0;
-            const isTercapai = item.capaian_persen >= 100;
+          visibleGroups.map((group) => {
+            const items =
+              viewMode === "arahan" ? group.items.filter((i) => i.has_arahan) : group.items;
 
             return (
-              <div
-                key={`${item.iksk_id}-${item.month}-${idx}`}
-                className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:shadow-md ${
-                  hasDirective
-                    ? "border-blue-200"
-                    : "border-slate-200"
-                }`}
+              <section
+                key={group.ikskId}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
               >
-                {/* Item Header */}
-                <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                {/* Kepala IKSK: nama indikator cukup sekali */}
+                <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#005baa] text-xs font-bold text-white">
-                      {item.iksk_id}
+                    <span className="mt-0.5 flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-[#005baa] px-1.5 text-xs font-bold text-white">
+                      {group.ikskId}
                     </span>
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[10px] font-bold text-slate-700 uppercase tracking-wide">
-                          {item.month}
-                        </span>
-                        <span className="text-xs font-bold text-slate-900">
-                          {item.indikator}
-                        </span>
-                      </div>
-                      {item.sasaran && (
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          {item.sasaran}
-                        </p>
+                      <h2 className="text-sm font-bold text-slate-900">
+                        IKSK {group.ikskId}: {group.indikator}
+                      </h2>
+                      {group.sasaran && (
+                        <p className="mt-0.5 text-[11px] text-slate-500">{group.sasaran}</p>
                       )}
+                      <p className="mt-1 text-[11px] font-semibold text-[#004281]">
+                        {group.arahanCount > 0 ? `${group.arahanCount} arahan` : "Belum ada arahan"}
+                      </p>
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-bold ${
-                        isTercapai
-                          ? "bg-emerald-100 text-emerald-800"
-                          : hasCap
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {isTercapai ? "Tercapai" : hasCap ? "Belum Tercapai" : "Belum Berjalan"}
-                    </span>
-
-                    <Link
-                      href={`/siproval/katim/entry-data-rhpk?iksk_id=${item.iksk_id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-                      title="Buka form input IKSK ini"
-                    >
-                      <span>Input di RHPK</span>
-                    </Link>
-                  </div>
+                  <Link
+                    href={`/siproval/katim/entry-data-rhpk?iksk_id=${group.ikskId}`}
+                    className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
+                    title="Buka form input IKSK ini"
+                  >
+                    <span>Input di RHPK</span>
+                  </Link>
                 </div>
 
-                {/* Body Content */}
-                <div className="p-5 space-y-4">
-                  {/* Performance stats row */}
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-100 bg-slate-50/50 p-3 sm:grid-cols-4">
-                    <div>
-                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">
-                        Target Tahunan
-                      </span>
-                      <p className="text-xs font-bold text-slate-800">
-                        {item.target_tahunan || "-"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">
-                        Target {item.month}
-                      </span>
-                      <p className="text-xs font-bold text-slate-800">
-                        {item.target_bulan || "-"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">
-                        Realisasi {item.month}
-                      </span>
-                      <p className="text-xs font-bold text-slate-800">
-                        {item.realisasi_bulan || "-"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">
-                        Capaian Kinerja
-                      </span>
-                      <p
-                        className={`text-xs font-extrabold ${
-                          isTercapai ? "text-emerald-700" : "text-amber-700"
-                        }`}
-                      >
-                        {item.capaian_persen}%
-                      </p>
-                    </div>
-                  </div>
+                {/* Bulan, terbaru di atas */}
+                <ul className="divide-y divide-slate-100">
+                  {items.map((item) => {
+                    const statusKey = monthStatus(item, nowIndex);
+                    const status = STATUS_STYLE[statusKey];
+                    const hasResult = statusKey === "tercapai" || statusKey === "bawah";
+                    const hasNotes = hasText(item.kendala) || hasText(item.rtl);
 
-                  {/* Kendala & RTL Row */}
-                  {(item.kendala || item.rtl) && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                        <span className="text-xs font-bold text-slate-700">
-                          Kendala Dilaporkan
-                        </span>
-                        <p className="mt-1.5 text-xs text-slate-600">
-                          {item.kendala || "Tidak ada kendala dicatat."}
-                        </p>
-                      </div>
+                    return (
+                      <li key={`${item.iksk_id}-${item.month}`} className="space-y-3 p-4">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <span className="text-sm font-bold text-slate-900">
+                            {monthLabel(item.month)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold ${status.className}`}
+                          >
+                            {status.label}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            {hasResult && (
+                              <>
+                                Capaian{" "}
+                                <b className="text-slate-800">{formatValue(item.capaian_persen, "%")}</b>
+                                {" · "}
+                              </>
+                            )}
+                            Target <b className="text-slate-800">{formatValue(item.target_bulan)}</b>
+                            {hasResult && (
+                              <>
+                                {" · "}Realisasi{" "}
+                                <b className="text-slate-800">{formatValue(item.realisasi_bulan)}</b>
+                              </>
+                            )}
+                          </span>
+                        </div>
 
-                      <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                        <span className="text-xs font-bold text-slate-700">
-                          Rencana Tindak Lanjut (RTL)
-                        </span>
-                        <p className="mt-1.5 text-xs text-slate-600">
-                          {item.rtl || "Tidak ada RTL dicatat."}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                        {item.has_arahan ? (
+                          <div className="rounded-xl border-l-4 border-[#005baa] bg-blue-50/60 px-4 py-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                              <span className="font-bold text-[#004281]">Arahan Pimpinan</span>
+                              {item.pemberi_arahan && (
+                                <span className="font-medium text-slate-500">{item.pemberi_arahan}</span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-sm font-medium leading-relaxed text-slate-900">
+                              {item.arahan_pimpinan}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-400">Belum ada arahan untuk bulan ini.</p>
+                        )}
 
-                  {/* Leadership Directive Callout Box */}
-                  {hasDirective ? (
-                    <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-[#004281]">
-                          Arahan Pimpinan
-                        </span>
-                        <span className="text-[11px] font-semibold text-slate-600">
-                          {item.pemberi_arahan}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-xs font-medium text-slate-900 bg-white p-3 rounded-lg border-l-4 border-[#005baa] leading-relaxed">
-                        &ldquo;{item.arahan_pimpinan}&rdquo;
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-                      <div>
-                        <span>Belum ada catatan atau arahan khusus dari Kepala Balai untuk periode ini.</span>
-                      </div>
-                      <span className="text-[11px] font-medium text-slate-400">
-                        Status: Menunggu arahan
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
+                        {hasNotes && (
+                          <details className="group rounded-xl border border-slate-200 bg-white">
+                            <summary className="cursor-pointer list-none px-3.5 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900">
+                              <span className="group-open:hidden">Lihat kendala &amp; RTL yang dilaporkan</span>
+                              <span className="hidden group-open:inline">Tutup kendala &amp; RTL</span>
+                            </summary>
+                            <div className="grid grid-cols-1 gap-3 border-t border-slate-100 p-3.5 sm:grid-cols-2">
+                              <div>
+                                <span className="text-xs font-bold text-slate-700">Kendala</span>
+                                <p className="mt-1 whitespace-pre-line text-xs text-slate-600">
+                                  {cleanValue(item.kendala) ?? "Tidak ada kendala dicatat."}
+                                </p>
+                              </div>
+                              <div>
+                                <span className="text-xs font-bold text-slate-700">
+                                  Rencana Tindak Lanjut (RTL)
+                                </span>
+                                <p className="mt-1 whitespace-pre-line text-xs text-slate-600">
+                                  {cleanValue(item.rtl) ?? "Tidak ada RTL dicatat."}
+                                </p>
+                              </div>
+                            </div>
+                          </details>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
             );
           })
+        )}
+
+        {!loading && viewMode === "arahan" && visibleGroups.length > 0 && groupsWithoutArahan.length > 0 && (
+          <p className="text-center text-[11px] text-slate-400">
+            IKSK {groupsWithoutArahan.map((g) => g.ikskId).join(", ")} belum mendapat arahan.{" "}
+            <button
+              type="button"
+              onClick={() => setViewMode("semua")}
+              className="font-semibold text-[#005baa] hover:underline"
+            >
+              Lihat semua bulan
+            </button>
+          </p>
         )}
       </div>
     </div>
   );
 }
-
