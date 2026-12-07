@@ -17,7 +17,7 @@ import {
   paginateRows,
 } from "@/components/siproval/katim/table/utils/pagination";
 import { isHorizontalMonthLayout } from "@/components/siproval/katim/table/utils/tableDetection";
-import { SectionHeaderCell } from "@/components/siproval/katim/table/components";
+import { SectionHeaderCell, FormulaCellValue } from "@/components/siproval/katim/table/components";
 
 const baseUrl = (
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000"
@@ -2230,7 +2230,9 @@ export default function TestLocalTablePic() {
                                   : "bg-slate-200/80 text-slate-600 font-medium"
                               }`}
                             >
-                              {val !== "" ? formatDisplayCellValue(val, col) : <span className="text-slate-300 font-mono">-</span>}
+                              <FormulaCellValue row={row} col={col} columns={effectiveColumnsSchema}>
+                                {val !== "" ? formatDisplayCellValue(val, col) : <span className="text-slate-300 font-mono">-</span>}
+                              </FormulaCellValue>
                             </td>
                           );
                         })}

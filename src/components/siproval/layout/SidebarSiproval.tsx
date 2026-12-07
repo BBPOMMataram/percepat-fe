@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -17,6 +17,10 @@ export type SiprovalMenuItem = {
   icon: string;
   url: string;
   active: string;
+  /** Awalan path lain yang juga termasuk menu ini (mis. sub-halaman dengan alamat berbeda) */
+  alsoActive?: string[];
+  /** Menu induk (dashboard) yang hanya aktif pada path-nya sendiri, bukan sub-halaman */
+  exact?: boolean;
 };
 
 export const menus: Record<Actor, SiprovalMenuItem[]> = {
@@ -28,6 +32,7 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       icon: "solar:widget-5-bold",
       url: "/siproval/katim",
       active: "/siproval/katim",
+      exact: true,
     },
     {
       name: "Entry Data RHPK",
@@ -74,6 +79,8 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       icon: "solar:chart-2-bold",
       url: "/siproval/monev",
       active: "/siproval/monev",
+      // Daftar tahun -> rekap RHPK per tahun (/siproval/rhpk/2026) & formulir arahan
+      alsoActive: ["/siproval/show-monev", "/siproval/rhpk", "/siproval/arahan-pimpinan"],
     },
     {
       name: "RHPK (Read-Only)",
@@ -81,6 +88,7 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       icon: "solar:folder-with-files-bold",
       url: "/siproval/rhpk/entry-data",
       active: "/siproval/rhpk/entry-data",
+      alsoActive: ["/siproval/kabalai/rhpk"],
     },
   ],
   tu: [
@@ -90,6 +98,7 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       icon: "solar:widget-5-bold",
       url: "/siproval/tu",
       active: "/siproval/tu",
+      exact: true,
     },
     {
       name: "Realisasi RO",
@@ -118,6 +127,7 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       icon: "solar:pie-chart-2-bold",
       url: "/siproval/budget-mapping",
       active: "/siproval/budget-mapping",
+      exact: true,
     },
     {
       name: "Rekapitulasi Anggaran",
@@ -308,6 +318,32 @@ export function resolveSiprovalPageMeta(pathname: string): {
   };
 }
 
+/**
+ * URL menu yang sedang aktif: satu menu saja, yaitu yang awalan path-nya paling panjang (paling spesifik).
+ * Mencegah dua menu menyala bersamaan, mis. "Monitoring & Evaluasi" (/siproval/rhpk) tetap menyala saat
+ * membuka "RHPK (Read-Only)" (/siproval/rhpk/entry-data).
+ */
+export function resolveActiveMenuUrl(items: SiprovalMenuItem[], pathname: string | null | undefined): string | null {
+  const path = (pathname || "").split("?")[0].replace(/\/+$/, "");
+  let best: { url: string; length: number } | null = null;
+  for (const item of items) {
+    const candidates = [
+      { base: item.active, exact: !!item.exact },
+      ...(item.alsoActive ?? []).map((base) => ({ base, exact: false })),
+    ];
+    for (const { base: rawBase, exact } of candidates) {
+      const base = rawBase.replace(/\/+$/, "");
+      const matches = exact
+        ? path === base || path === `${base}/dashboard`
+        : path === base || path.startsWith(`${base}/`);
+      if (matches && (!best || base.length > best.length)) {
+        best = { url: item.url, length: base.length };
+      }
+    }
+  }
+  return best?.url ?? null;
+}
+
 type Props = {
   actor?: Actor;
 };
@@ -326,33 +362,14 @@ export default function SidebarSiproval({ actor }: Props) {
   const actorMenus = menus[resolvedActor] ?? [];
   const isCompactMenu = actorMenus.length > COMPACT_MENU_THRESHOLD;
 
-  const isMenuActive = (activePath: string) => {
-    if (activePath === "/siproval/rhpk/entry-data" || activePath === "/siproval/kabalai/rhpk") {
-      return (
-        pathname === "/siproval/kabalai/rhpk" ||
-        pathname.startsWith("/siproval/kabalai/rhpk") ||
-        pathname === "/siproval/katim/entry-data-rhpk" ||
-        pathname.startsWith("/siproval/katim/entry-data-rhpk")
-      );
-    }
-    if (activePath === "/siproval/monev") {
-      return (
-        pathname === "/siproval/monev" ||
-        pathname.startsWith("/siproval/monev/") ||
-        pathname.startsWith("/siproval/rhpk")
-      );
-    }
-    // Menu dashboard (path induk) hanya aktif bila cocok persis,
-    // agar tidak ikut aktif di sub-halaman seperti /siproval/katim/rekap-rhpk.
-    if (
-      activePath === "/siproval/katim" ||
-      activePath === "/siproval/tu" ||
-      activePath === "/siproval/budget-mapping"
-    ) {
-      return pathname === activePath || pathname === `${activePath}/dashboard`;
-    }
-    return pathname === activePath || pathname.startsWith(`${activePath}/`);
-  };
+  const activeMenuUrl = resolveActiveMenuUrl(actorMenus, pathname);
+  // Menu yang baru diklik langsung ditandai aktif selama halaman tujuan dimuat, sehingga sorotan tidak
+  // tertinggal di menu sebelumnya; kembali mengikuti alamat halaman begitu navigasi selesai.
+  const [pendingMenuUrl, setPendingMenuUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setPendingMenuUrl(null);
+  }, [pathname]);
+  const highlightedMenuUrl = pendingMenuUrl ?? activeMenuUrl;
 
   return (
     <>
@@ -426,13 +443,20 @@ export default function SidebarSiproval({ actor }: Props) {
             <ul className={`${isCompactMenu ? "space-y-1" : "space-y-1.5"} [@media(max-height:760px)]:space-y-0.5`}>
               {actorMenus.length > 0 ? (
                 actorMenus.map((menu) => {
-                  const active = isMenuActive(menu.active);
+                  const active = menu.url === highlightedMenuUrl;
 
                   return (
                     <li key={menu.url}>
                       <Link
                         href={menu.url}
-                        onClick={() => setSidebarOpen(false)}
+                        onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                          setSidebarOpen(false);
+                          const opensElsewhere = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+                          if (!opensElsewhere && menu.url !== activeMenuUrl) {
+                            setPendingMenuUrl(menu.url);
+                          }
+                        }}
+                        aria-current={active ? "page" : undefined}
                         className={`flex items-center rounded-xl transition-colors ${
                           isCompactMenu
                             ? "gap-2.5 px-3.5 py-2 [@media(max-height:760px)]:py-1.5"
