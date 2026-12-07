@@ -546,6 +546,10 @@ export default function TestLocalTableKatim({
           )
         ) {
           rows = recalculateIksk1DetilPengujianRows(rows, cols);
+        } else if (isRekapBalaiView) {
+          // Tabel File Rekap Balai (baca saja): nilai rumus sudah diselesaikan server, termasuk %Capaian
+          // (=REALISASI/TARGET*100% -> 104,27). Pratinjau rumus browser tidak dipakai karena menghasilkan rasio
+          // Excel (1,04) yang lalu tampil "1.04%".
         } else {
           rows = recalculateCumulativeRows(rows, cols);
           rows = rows.map((r: any) => ({
