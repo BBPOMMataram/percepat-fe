@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertTriangle, Download, Filter, RotateCcw, TrendingUp } from "lucide-react";
+import { AlertTriangle, Download, RotateCcw } from "lucide-react";
 import type { DashboardDevelopmentData, MasterOptionsData } from "../types";
 import {
   buildChartExportFilename,
@@ -91,7 +91,6 @@ export function RiskDevelopmentChart({
           <div className="flex items-center gap-2">
             {data && data.sem1_total > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-800">
-                <TrendingUp className="h-3.5 w-3.5 text-[#04a451]" />
                 {data.delta >= 0 ? `+${data.delta}` : data.delta} risiko (
                 {data.delta >= 0 ? `+${data.delta_percent}%` : `${data.delta_percent}%`})
               </span>
@@ -115,7 +114,6 @@ export function RiskDevelopmentChart({
         {onFilterChange && (
           <div data-export-ignore="true" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <Filter className="h-3 w-3 text-[#005baa]" />
               Filter:
             </span>
 

@@ -1,13 +1,5 @@
 "use client";
 
-import {
-  FileSpreadsheet,
-  Flame,
-  ShieldAlert,
-  Building2,
-  AlertTriangle,
-  ClipboardCheck,
-} from "lucide-react";
 import type { OverviewData } from "../types";
 import { RiskStatCard } from "../cards/risk-stat-card";
 
@@ -51,7 +43,6 @@ export function OverviewCards({
         subtitle={`${overview?.unique_risk_codes ?? 0} kode unik · ${
           overview?.duplicate_candidates ?? 0
         } kandidat kode ganda`}
-        icon={FileSpreadsheet}
         tone="blue"
       />
 
@@ -59,7 +50,6 @@ export function OverviewCards({
         title={`Tinggi Inheren (≥${highMin})`}
         value={overview?.inherent_high ?? 0}
         subtitle="Klik untuk melihat daftarnya di Entry Data Pengujian"
-        icon={Flame}
         tone="orange"
         onClick={onFilterInherentHigh}
       />
@@ -68,7 +58,6 @@ export function OverviewCards({
         title={`Tinggi Residual (≥${highMin})`}
         value={overview?.residual_high ?? 0}
         subtitle="Klik untuk menampilkan semuanya di tabel Risiko Residual Tinggi"
-        icon={ShieldAlert}
         tone="red"
         onClick={onFilterResidualHigh}
       />
@@ -77,7 +66,6 @@ export function OverviewCards({
         title="Fungsi & Kategori"
         value={`${overview?.functions_count ?? 0} / ${overview?.categories_count ?? 0}`}
         subtitle="Jumlah fungsi & kategori risiko terpetakan"
-        icon={Building2}
         tone="slate"
       />
 
@@ -87,7 +75,6 @@ export function OverviewCards({
         subtitle={`${overview?.error_issues_count ?? 0} error · ${
           overview?.warning_issues_count ?? 0
         } warning (klik lihat detail)`}
-        icon={AlertTriangle}
         tone="amber"
         onClick={onOpenDataQuality}
       />
@@ -96,7 +83,6 @@ export function OverviewCards({
         title="RTP & Risiko Positif"
         value={`${overview?.rtp_count ?? 0} / ${overview?.positive_risks_count ?? 0}`}
         subtitle="Rencana tindak pengendalian & peluang positif"
-        icon={ClipboardCheck}
         tone="green"
       />
     </div>

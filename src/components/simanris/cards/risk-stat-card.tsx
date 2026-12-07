@@ -6,7 +6,8 @@ interface RiskStatCardProps {
   title: string;
   value: number | string;
   subtitle: string;
-  icon: ComponentType<{ className?: string }>;
+  /** Tidak lagi ditampilkan (dashboard dibuat lebih bersih); dipertahankan agar pemanggil lama tetap valid. */
+  icon?: ComponentType<{ className?: string }>;
   tone?: "blue" | "red" | "orange" | "green" | "amber" | "slate";
   onClick?: () => void;
 }
@@ -48,7 +49,6 @@ export function RiskStatCard({
   title,
   value,
   subtitle,
-  icon: Icon,
   tone = "blue",
   onClick,
 }: RiskStatCardProps) {
@@ -63,19 +63,8 @@ export function RiskStatCard({
         onClick ? "cursor-pointer hover:shadow-sm" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-slate-500">{title}</p>
-          <p className={`mt-1.5 text-2xl font-extrabold tracking-tight ${styles.valueText}`}>
-            {value}
-          </p>
-        </div>
-        <div
-          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${styles.iconWrap}`}
-        >
-          <Icon className="h-5 w-5" />
-        </div>
-      </div>
+      <p className="text-xs font-semibold text-slate-500">{title}</p>
+      <p className={`mt-1.5 text-2xl font-extrabold tracking-tight ${styles.valueText}`}>{value}</p>
       <p className="mt-2.5 text-[11px] text-slate-500 leading-snug">{subtitle}</p>
     </Wrapper>
   );

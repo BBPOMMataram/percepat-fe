@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Download, Filter, Info, Loader2, Pencil, Plus, Search, ShieldAlert, Trash2 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
+import { SubmissionWindowBanner } from "./SubmissionWindowBanner";
 import {
   RISK_PROPOSAL_STATUS_LABELS,
   type PeriodItem,
@@ -134,6 +135,7 @@ export function RiskProposalView() {
 
   return (
     <div className="space-y-5">
+      <SubmissionWindowBanner type="risk_proposal" />
       <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="max-w-2xl">
           <h2 className="text-base font-bold text-slate-900">Usulan Risiko</h2>

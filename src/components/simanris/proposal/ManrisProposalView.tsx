@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
+import { SubmissionWindowBanner } from "./SubmissionWindowBanner";
 import {
   MANRIS_VERIFICATION_LABELS,
   type ManrisChangeType,
@@ -177,6 +178,7 @@ export function ManrisProposalView() {
 
   return (
     <div className="space-y-5">
+      <SubmissionWindowBanner type="manris_proposal" />
       <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="max-w-2xl">
           <h2 className="text-base font-bold text-slate-900">Usulan Manris</h2>

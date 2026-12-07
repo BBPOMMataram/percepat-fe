@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Eye, Filter, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
+import { Download, Eye, RotateCcw, Search, X } from "lucide-react";
 import type { DashboardHighResidualRisksData, MasterOptionsData } from "../types";
 import {
   buildChartExportFilename,

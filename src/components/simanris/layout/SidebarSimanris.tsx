@@ -6,16 +6,17 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   FileSpreadsheet,
-  ShieldAlert,
   ClipboardCheck,
   FileText,
   AlertTriangle,
   FileUp,
   ArrowLeft,
-  UserCheck,
+  User,
+  Clock,
+  CheckCircle2,
   X,
 } from "lucide-react";
-import type { SimanrisAbility } from "../types";
+import type { SimanrisAbility, SimanrisMe } from "../types";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 
 interface SidebarSimanrisProps {
@@ -97,10 +98,50 @@ export function resolveSimanrisPageMeta(
 
   if (path.startsWith("/simanris/pengaturan-pic")) {
     return {
-      title: "Kelola PIC Manris",
-      breadcrumb: ["SIMANRIS", "Kelola PIC Manris"],
+      title: "PIC Fungsi & Admin MR",
+      breadcrumb: ["SIMANRIS", "Manajemen User & Tim", "PIC Fungsi & Admin MR"],
       description:
-        "Penugasan PIC SIMANRIS (Tim Manris Fungsi) per fungsi dan penunjukan Admin MR.",
+        "Penugasan PIC per fungsi (hak tinjau & edit lama) dan penunjukan Admin MR / PIC SIMANRIS.",
+    };
+  }
+
+  if (path.startsWith("/simanris/kelola-user")) {
+    return {
+      title: "Kelola User",
+      breadcrumb: ["SIMANRIS", "Manajemen User & Tim", "Kelola User"],
+      description: "Pegawai, Tim Manris, dan Katim per IKSK.",
+    };
+  }
+
+  if (path.startsWith("/simanris/kelola-tim-manris")) {
+    return {
+      title: "Kelola Tim Manris",
+      breadcrumb: ["SIMANRIS", "Manajemen User & Tim", "Kelola Tim Manris"],
+      description: "Nama tim, Katim, anggota, dan fungsi Tim Manris.",
+    };
+  }
+
+  if (path.startsWith("/simanris/kelola-katim")) {
+    return {
+      title: "Kelola Katim",
+      breadcrumb: ["SIMANRIS", "Manajemen User & Tim", "Kelola Katim"],
+      description: "Fungsi penaung dan Katim utama setiap IKSK.",
+    };
+  }
+
+  if (path.startsWith("/simanris/kelola-tanggal-pengisian")) {
+    return {
+      title: "Kelola Tanggal Pengisian",
+      breadcrumb: ["SIMANRIS", "Pengaturan Pengisian", "Kelola Tanggal Pengisian"],
+      description: "Jadwal pengisian Survei MR, Usulan Risiko, dan Usulan Manris (WITA).",
+    };
+  }
+
+  if (path.startsWith("/simanris/daftar-entry-pengujian")) {
+    return {
+      title: "Daftar Entry Data Pengujian",
+      breadcrumb: ["SIMANRIS", "Data Manajemen Risiko", "Daftar Entry Data Pengujian"],
+      description: "Monitoring progres pengujian aktivitas pengendalian per periode dan fungsi.",
     };
   }
 
@@ -124,88 +165,68 @@ export function resolveSimanrisPageMeta(
 interface SimanrisMenuItem {
   href: string;
   label: string;
-  sub: string;
   icon: typeof LayoutDashboard;
   exact: boolean;
-  /** Menu hanya tampil bila /me memuat izin ini. */
+  /** Pengaman tambahan: menu juga harus diizinkan backend (/me). */
   ability: SimanrisAbility;
 }
 
-/** Urutan menu sesuai spesifikasi Fase 6; visibilitas mengikuti izin dari /api/simanris/me. */
-const MENU_ITEMS: SimanrisMenuItem[] = [
-  {
-    href: "/simanris/dashboard",
-    label: "Dashboard",
-    sub: "Analitik & Pemantauan Risiko",
-    icon: LayoutDashboard,
-    exact: true,
-    ability: "dashboard.view",
-  },
-  {
-    href: "/simanris/data-risiko",
-    label: "Daftar Risiko",
-    sub: "Risk Register & Semua Tab",
-    icon: ShieldAlert,
-    exact: false,
-    ability: "risk.view",
-  },
-  {
-    href: "/simanris/usulan-risiko",
-    label: "Usulan Risiko",
-    sub: "Usulkan Potensi Risiko",
-    icon: AlertTriangle,
-    exact: false,
-    ability: "proposal.view",
-  },
-  {
-    href: "/simanris/usulan-manris",
-    label: "Usulan Manris",
-    sub: "Laporan Inisiasi MR per Fungsi",
-    icon: FileUp,
-    exact: false,
-    ability: "manris.view",
-  },
-  {
-    href: "/simanris/entry-pengujian",
-    label: "Entry Data Pengujian",
-    sub: "Pengujian Aktivitas Pengendalian",
-    icon: ClipboardCheck,
-    exact: false,
-    ability: "testing.view",
-  },
-  {
-    href: "/simanris/survei",
-    label: "Survei MR",
-    sub: "Pemahaman Manajemen Risiko",
-    icon: FileText,
-    exact: false,
-    ability: "survey.fill",
-  },
-  {
-    href: "/simanris/data-excel",
-    label: "Data Excel",
-    sub: "Unggah & Riwayat Workbook",
-    icon: FileSpreadsheet,
-    exact: false,
-    ability: "import.view",
-  },
-  {
-    href: "/simanris/pengaturan-pic",
-    label: "Kelola PIC Manris",
-    sub: "PIC Fungsi & Admin MR",
-    icon: UserCheck,
-    exact: false,
-    ability: "pic.view",
-  },
-];
+/** Aktor SIMANRIS (master prompt): satu pegawai bisa punya lebih dari satu peran kecuali PIC. */
+export type SimanrisActorRole = "pic" | "kabalai" | "katim" | "tim_manris" | "staf";
+
+export function resolveActorRoles(me: SimanrisMe | null): SimanrisActorRole[] {
+  if (!me) return [];
+  if (me.is_admin_mr || me.is_superadmin) return ["pic"];
+  const roles: SimanrisActorRole[] = [];
+  if (me.is_pimpinan) roles.push("kabalai");
+  if (me.is_katim) roles.push("katim");
+  if (me.is_tim_manris || me.is_simanris_pic) roles.push("tim_manris");
+  if (roles.length === 0) roles.push("staf");
+  return roles;
+}
+
+const M = {
+  dashboard: { href: "/simanris/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true, ability: "dashboard.view" },
+  survei: { href: "/simanris/survei", label: "Survei MR", icon: FileText, exact: false, ability: "survey.fill" },
+  usulanRisiko: { href: "/simanris/usulan-risiko", label: "Usulan Risiko", icon: AlertTriangle, exact: false, ability: "proposal.create" },
+  daftarUsulanRisiko: { href: "/simanris/usulan-risiko", label: "Daftar Usulan Risiko", icon: AlertTriangle, exact: false, ability: "proposal.view" },
+  usulanManris: { href: "/simanris/usulan-manris", label: "Usulan Manris", icon: FileUp, exact: false, ability: "manris.create" },
+  entryPengujian: { href: "/simanris/entry-pengujian", label: "Entry Data Pengujian", icon: ClipboardCheck, exact: false, ability: "testing.entry" },
+  kelolaUser: { href: "/simanris/kelola-user", label: "Kelola User", icon: User, exact: false, ability: "user.manage" },
+  kelolaTanggal: { href: "/simanris/kelola-tanggal-pengisian", label: "Kelola Tanggal Pengisian", icon: Clock, exact: false, ability: "submission_period.manage" },
+  uploadExcel: { href: "/simanris/data-excel", label: "Upload Excel", icon: FileSpreadsheet, exact: false, ability: "import.manage" },
+  daftarEntryPengujian: { href: "/simanris/daftar-entry-pengujian", label: "Daftar Entry Data Pengujian", icon: CheckCircle2, exact: false, ability: "testing.monitor" },
+} satisfies Record<string, SimanrisMenuItem>;
+
+/** Menu per aktor sesuai master prompt (Dashboard & Survei wajib untuk semua). */
+const MENU_BY_ROLE: Record<SimanrisActorRole, SimanrisMenuItem[]> = {
+  pic: [M.dashboard, M.survei, M.kelolaUser, M.kelolaTanggal, M.daftarUsulanRisiko, M.uploadExcel, M.daftarEntryPengujian],
+  kabalai: [M.dashboard, M.survei],
+  katim: [M.dashboard, M.survei, M.usulanManris, M.daftarUsulanRisiko],
+  tim_manris: [M.dashboard, M.survei, M.entryPengujian, M.usulanRisiko],
+  staf: [M.dashboard, M.survei, M.usulanRisiko],
+};
+
+function buildMenu(roles: SimanrisActorRole[]): SimanrisMenuItem[] {
+  const seen = new Set<string>();
+  const items: SimanrisMenuItem[] = [];
+  for (const role of roles) {
+    for (const item of MENU_BY_ROLE[role]) {
+      if (seen.has(item.href)) continue;
+      seen.add(item.href);
+      items.push(item);
+    }
+  }
+  return items;
+}
 
 export default function SidebarSimanris({
   mobileOpen = false,
   onCloseMobile,
 }: SidebarSimanrisProps) {
   const pathname = usePathname();
-  const { can } = useSimanrisActor();
-  const visibleItems = MENU_ITEMS.filter((item) => can(item.ability));
+  const { can, me } = useSimanrisActor();
+  const menuItems = buildMenu(resolveActorRoles(me)).filter((item) => can(item.ability));
 
   const isItemActive = (href: string, exact: boolean) => {
     if (exact) return pathname === href;
@@ -217,13 +238,16 @@ export default function SidebarSimanris({
         pathname?.startsWith("/simanris/import-history")
       );
     }
+    if (href === "/simanris/kelola-user") {
+      return pathname === href || pathname?.startsWith("/simanris/kelola-tim-manris") || pathname?.startsWith("/simanris/kelola-katim");
+    }
     return pathname === href || pathname?.startsWith(`${href}/`);
   };
 
   const navContent = (
     <div className="flex h-full flex-col justify-between bg-[#004281] text-white">
-      <div>
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-5">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 py-5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
               <Image
@@ -256,49 +280,25 @@ export default function SidebarSimanris({
           )}
         </div>
 
-        <div className="px-3 pt-4">
-          <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-widest text-blue-200/75">
-            Manajemen Risiko
-          </p>
-          <nav className="space-y-1">
-            {visibleItems.map((item) => {
-              const Icon = item.icon;
-              const active = isItemActive(item.href, item.exact);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onCloseMobile}
-                  className={`group flex items-start gap-3 rounded-xl px-3 py-2.5 transition-all ${
-                    active
-                      ? "bg-white text-[#004281] shadow-sm"
-                      : "text-blue-50 hover:bg-white/10"
-                  }`}
-                >
-                  <Icon
-                    className={`mt-0.5 h-4 w-4 shrink-0 ${
-                      active
-                        ? "text-[#005baa]"
-                        : "text-blue-200 group-hover:text-white"
-                    }`}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold leading-tight">
-                      {item.label}
-                    </div>
-                    <div
-                      className={`mt-0.5 text-[11px] leading-tight ${
-                        active ? "text-slate-500" : "text-blue-200/80"
-                      }`}
-                    >
-                      {item.sub}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+            const active = isItemActive(item.href, item.exact);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onCloseMobile}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                  active ? "bg-white text-[#004281] shadow-sm" : "text-blue-50 hover:bg-white/10"
+                }`}
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${active ? "text-[#005baa]" : "text-blue-200"}`} />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
 
       <div className="border-t border-white/10 p-4 space-y-3">

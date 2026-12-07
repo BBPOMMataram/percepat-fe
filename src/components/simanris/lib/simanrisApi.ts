@@ -57,6 +57,17 @@ import type {
   SupportingDataResponse,
   TemplateVersionItem,
   TestingAttachmentItem,
+  KatimAssignmentHistoryItem,
+  KatimAssignmentListData,
+  ManagedUserListData,
+  ManrisTeamHistoryItem,
+  ManrisTeamListData,
+  SubmissionPeriodItem,
+  SubmissionPeriodListData,
+  SubmissionPeriodPayload,
+  SubmissionStatus,
+  SubmissionType,
+  TestingMonitoringData,
   TestingDetailResponse,
   TestingListResponse,
   TestingPayload,
@@ -974,5 +985,150 @@ export const simanrisApi = {
     const query = new URLSearchParams({ file: fileName });
     if (originalName) query.set("name", originalName);
     return `${simanrisUrl("/testing/attachments/download")}?${query.toString()}`;
+  },
+
+  // ------------------------------------------------------------------ Kelola Tanggal Pengisian
+
+  async getSubmissionStatus(type: SubmissionType, periodId?: number | null): Promise<SubmissionStatus> {
+    const res = await api.get<SimanrisApiResponse<SubmissionStatus>>(simanrisUrl("/submission-periods/status"), {
+      params: cleanParams({ type, period_id: periodId ?? undefined }),
+    });
+    return res.data.data;
+  },
+
+  async listSubmissionPeriods(filters: { submission_type?: string; year?: number | string; state?: string } = {}): Promise<SubmissionPeriodListData> {
+    const res = await api.get<SimanrisApiResponse<SubmissionPeriodListData>>(simanrisUrl("/submission-periods"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
+  },
+
+  async createSubmissionPeriod(payload: SubmissionPeriodPayload): Promise<SubmissionPeriodItem> {
+    const res = await api.post<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl("/submission-periods"), payload);
+    return res.data.data;
+  },
+
+  async updateSubmissionPeriod(id: number, payload: SubmissionPeriodPayload): Promise<SubmissionPeriodItem> {
+    const res = await api.put<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl(`/submission-periods/${id}`), payload);
+    return res.data.data;
+  },
+
+  async closeSubmissionPeriod(id: number, notes?: string | null): Promise<SubmissionPeriodItem> {
+    const res = await api.post<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl(`/submission-periods/${id}/close`), { notes: notes || null });
+    return res.data.data;
+  },
+
+  async reopenSubmissionPeriod(id: number, endsAt: string, reason: string): Promise<SubmissionPeriodItem> {
+    const res = await api.post<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl(`/submission-periods/${id}/reopen`), {
+      ends_at: endsAt,
+      reason,
+    });
+    return res.data.data;
+  },
+
+  async deleteSubmissionPeriod(id: number): Promise<void> {
+    await api.delete(simanrisUrl(`/submission-periods/${id}`));
+  },
+
+  // ------------------------------------------------------------------ Kelola Tim Manris
+
+  async listManrisTeams(filters: { fungsi_id?: number | string; search?: string } = {}): Promise<ManrisTeamListData> {
+    const res = await api.get<SimanrisApiResponse<ManrisTeamListData>>(simanrisUrl("/manris-teams"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
+  },
+
+  async searchTeamCandidates(search: string): Promise<SimanrisEmployeeCandidate[]> {
+    const res = await api.get<SimanrisApiResponse<SimanrisEmployeeCandidate[]>>(simanrisUrl("/manris-teams/candidates"), {
+      params: cleanParams({ search }),
+    });
+    return res.data.data;
+  },
+
+  async addManrisTeamMembers(payload: {
+    nama_tim: string;
+    fungsi_id: number;
+    katim_id: number | null;
+    user_ids: string[];
+    allow_cross_function: boolean;
+  }): Promise<{ message: string }> {
+    const res = await api.post<{ status: string; message: string }>(simanrisUrl("/manris-teams/members"), payload);
+    return { message: res.data.message };
+  },
+
+  async updateManrisTeam(payload: {
+    old_nama_tim: string;
+    old_fungsi_id: number;
+    nama_tim: string;
+    fungsi_id: number;
+    katim_id: number | null;
+    allow_cross_function: boolean;
+  }): Promise<{ message: string }> {
+    const res = await api.put<{ status: string; message: string }>(simanrisUrl("/manris-teams"), payload);
+    return { message: res.data.message };
+  },
+
+  async removeManrisTeamMember(id: number): Promise<{ message: string }> {
+    const res = await api.delete<{ status: string; message: string }>(simanrisUrl(`/manris-teams/members/${id}`));
+    return { message: res.data.message };
+  },
+
+  async getManrisTeamHistory(): Promise<ManrisTeamHistoryItem[]> {
+    const res = await api.get<SimanrisApiResponse<ManrisTeamHistoryItem[]>>(simanrisUrl("/manris-teams/history"));
+    return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Kelola Katim
+
+  async listKatimAssignments(filters: { search?: string; function_id?: number | string; needs_attention?: boolean } = {}): Promise<KatimAssignmentListData> {
+    const res = await api.get<SimanrisApiResponse<KatimAssignmentListData>>(simanrisUrl("/katim-assignments"), {
+      params: cleanParams({ ...filters, needs_attention: filters.needs_attention ? 1 : undefined }),
+    });
+    return res.data.data;
+  },
+
+  async updateKatimAssignment(
+    ikskId: number,
+    payload: { function_id: number | null; primary_katim_user_id: string | null; notes: string | null },
+  ): Promise<{ message: string }> {
+    const res = await api.put<{ status: string; message: string }>(simanrisUrl(`/katim-assignments/${ikskId}`), payload);
+    return { message: res.data.message };
+  },
+
+  async getKatimAssignmentHistory(ikskId: number): Promise<KatimAssignmentHistoryItem[]> {
+    const res = await api.get<SimanrisApiResponse<KatimAssignmentHistoryItem[]>>(simanrisUrl(`/katim-assignments/${ikskId}/history`));
+    return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Kelola User
+
+  async listManagedUsers(filters: {
+    search?: string;
+    role?: string;
+    function_id?: number | string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<ManagedUserListData> {
+    const res = await api.get<SimanrisApiResponse<ManagedUserListData>>(simanrisUrl("/users"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Daftar Entry Data Pengujian
+
+  async getTestingMonitoring(filters: {
+    period_id?: number | string;
+    year?: number | string;
+    semester?: number | string;
+    function_id?: number | string;
+    search?: string;
+  } = {}): Promise<TestingMonitoringData> {
+    const res = await api.get<SimanrisApiResponse<TestingMonitoringData>>(simanrisUrl("/testing-monitoring"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
   },
 };
