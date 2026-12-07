@@ -328,7 +328,8 @@ export function resolveRowFormula(
       return null; // rujukan baris lain / rentang -> dihitung server
     return f.replace(A1_REF_RE, (_m, l) => String(l).toUpperCase());
   }
-  const tpl = (col.formula || "").trim();
+  // Templat kolom ber-penanda {row} (mis. =(G{row}+H{row})) = rujukan sel pada baris yang sama
+  const tpl = (col.formula || "").trim().replace(/\{row\}/gi, "");
   if (!tpl || tpl.includes("!")) return null;
   if (/\$?\b[A-Za-z]{1,3}\$?\d+\b/.test(tpl.replace(/^=/, ""))) return null;
   return tpl;
