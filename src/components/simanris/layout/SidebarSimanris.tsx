@@ -9,6 +9,8 @@ import {
   ShieldAlert,
   ClipboardCheck,
   FileText,
+  AlertTriangle,
+  FileUp,
   ArrowLeft,
   UserCheck,
   X,
@@ -54,6 +56,24 @@ export function resolveSimanrisPageMeta(
       breadcrumb: ["SIMANRIS", "Daftar Risiko"],
       description:
         "Eksplorasi seluruh data risk register dan tab pendukung dari workbook manajemen risiko BBPOM di Mataram.",
+    };
+  }
+
+  if (path.startsWith("/simanris/usulan-risiko")) {
+    return {
+      title: "Usulan Risiko",
+      breadcrumb: ["SIMANRIS", "Usulan Risiko"],
+      description:
+        "Ruang partisipatif seluruh pegawai untuk mengusulkan potensi risiko setiap fungsi beserta penyebabnya.",
+    };
+  }
+
+  if (path.startsWith("/simanris/usulan-manris")) {
+    return {
+      title: "Usulan Manris",
+      breadcrumb: ["SIMANRIS", "Usulan Manris"],
+      description:
+        "Laporan inisiasi manajemen risiko per fungsi: jumlah risiko, perubahan, data dukung, dan notulensi.",
     };
   }
 
@@ -111,6 +131,7 @@ interface SimanrisMenuItem {
   ability: SimanrisAbility;
 }
 
+/** Urutan menu sesuai spesifikasi Fase 6; visibilitas mengikuti izin dari /api/simanris/me. */
 const MENU_ITEMS: SimanrisMenuItem[] = [
   {
     href: "/simanris/dashboard",
@@ -121,20 +142,28 @@ const MENU_ITEMS: SimanrisMenuItem[] = [
     ability: "dashboard.view",
   },
   {
-    href: "/simanris/data-excel",
-    label: "Data Excel",
-    sub: "Unggah & Riwayat Workbook",
-    icon: FileSpreadsheet,
-    exact: false,
-    ability: "import.view",
-  },
-  {
     href: "/simanris/data-risiko",
     label: "Daftar Risiko",
     sub: "Risk Register & Semua Tab",
     icon: ShieldAlert,
     exact: false,
     ability: "risk.view",
+  },
+  {
+    href: "/simanris/usulan-risiko",
+    label: "Usulan Risiko",
+    sub: "Usulkan Potensi Risiko",
+    icon: AlertTriangle,
+    exact: false,
+    ability: "proposal.view",
+  },
+  {
+    href: "/simanris/usulan-manris",
+    label: "Usulan Manris",
+    sub: "Laporan Inisiasi MR per Fungsi",
+    icon: FileUp,
+    exact: false,
+    ability: "manris.view",
   },
   {
     href: "/simanris/entry-pengujian",
@@ -151,6 +180,14 @@ const MENU_ITEMS: SimanrisMenuItem[] = [
     icon: FileText,
     exact: false,
     ability: "survey.fill",
+  },
+  {
+    href: "/simanris/data-excel",
+    label: "Data Excel",
+    sub: "Unggah & Riwayat Workbook",
+    icon: FileSpreadsheet,
+    exact: false,
+    ability: "import.view",
   },
   {
     href: "/simanris/pengaturan-pic",
