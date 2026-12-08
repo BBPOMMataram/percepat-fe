@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { Icon } from "@iconify/react";
 import type { ActiveTabDetail } from "../types/tableTypes";
 import { MAX_EXCEL_SIZE_MB } from "../constants/tableConstants";
 
@@ -33,6 +32,19 @@ export const validateExcelFile = (file: File | null): string | null => {
   return null;
 };
 
+const MODE_OPTIONS: ReadonlyArray<{
+  value: "tab" | "spreadsheet";
+  title: string;
+  hint: string;
+}> = [
+  { value: "tab", title: "Tab ini saja", hint: "Hanya tab yang sedang dibuka" },
+  {
+    value: "spreadsheet",
+    title: "Seluruh dokumen",
+    hint: "Semua tab di dokumen ini",
+  },
+];
+
 export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
   isOpen,
   activeTab,
@@ -49,101 +61,118 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
 }) => {
   if (!isOpen) return null;
 
+  const busy = uploading || checkingUpload;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="excel-upload-title"
+        className="w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
-              <Icon icon="solar:file-smile-bold" width={22} />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">
-                Unggah / Import File Excel
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                {activeTab
-                  ? `Tab Aktif: ${activeTab.title}`
-                  : "Pilih file Excel (.xlsx / .xls)"}
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-[#005baa] px-6 py-5">
+          <div className="min-w-0">
+            <h3
+              id="excel-upload-title"
+              className="text-lg font-bold text-white"
+            >
+              Unggah File Excel
+            </h3>
+            {activeTab && (
+              <p className="mt-0.5 truncate text-sm text-white/85">
+                Tab: {activeTab.title}
               </p>
-            </div>
+            )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            disabled={uploading || checkingUpload}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition cursor-pointer"
+            disabled={busy}
+            aria-label="Tutup"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white/90 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <Icon icon="solar:close-circle-bold" width={20} />
+            <svg
+              viewBox="0 0 24 24"
+              width="22"
+              height="22"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-4">
-          {/* Pilihan Mode */}
-          <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700">
-              Pilih Lingkup Import:
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => onModeChange("tab")}
-                className={`flex flex-col items-start p-3 rounded-xl border text-left transition cursor-pointer ${
-                  uploadMode === "tab"
-                    ? "border-emerald-600 bg-emerald-50/50 text-emerald-950 ring-1 ring-emerald-600"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <span className="text-xs font-bold flex items-center gap-1.5">
-                  <Icon
-                    icon="solar:document-text-bold"
-                    width={15}
-                    className="text-emerald-600"
-                  />
-                  Sheet ke Tab Ini
-                </span>
-                <span className="text-[10px] text-slate-500 mt-1 leading-tight">
-                  Hanya perbarui tab &quot;{activeTab?.title || "aktif"}&quot; (misal
-                  KIE Medsos)
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onModeChange("spreadsheet")}
-                className={`flex flex-col items-start p-3 rounded-xl border text-left transition cursor-pointer ${
-                  uploadMode === "spreadsheet"
-                    ? "border-emerald-600 bg-emerald-50/50 text-emerald-950 ring-1 ring-emerald-600"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <span className="text-xs font-bold flex items-center gap-1.5">
-                  <Icon
-                    icon="solar:folder-with-files-bold"
-                    width={15}
-                    className="text-emerald-600"
-                  />
-                  Dokumen Penuh
-                </span>
-                <span className="text-[10px] text-slate-500 mt-1 leading-tight">
-                  Perbarui seluruh spreadsheet beserta semua sheet di dalamnya
-                </span>
-              </button>
+        <div className="space-y-6 p-6">
+          {/* Langkah 1: lingkup */}
+          <fieldset>
+            <legend className="mb-2 text-base font-semibold text-slate-900">
+              1. Mau perbarui apa?
+            </legend>
+            <div role="radiogroup" className="grid grid-cols-2 gap-3">
+              {MODE_OPTIONS.map((opt) => {
+                const selected = uploadMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => onModeChange(opt.value)}
+                    disabled={busy}
+                    className={`flex items-start gap-3 rounded-xl border-2 p-3.5 text-left transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005baa] disabled:cursor-not-allowed ${
+                      selected
+                        ? "border-[#005baa] bg-[#005baa]/5"
+                        : "border-slate-300 bg-white hover:border-[#005baa]/60"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        selected ? "border-[#005baa]" : "border-slate-400"
+                      }`}
+                    >
+                      {selected && (
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#005baa]" />
+                      )}
+                    </span>
+                    <span>
+                      <span className="block text-base font-semibold text-slate-900">
+                        {opt.title}
+                      </span>
+                      <span className="mt-0.5 block text-sm text-slate-600">
+                        {opt.hint}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
+          </fieldset>
 
-          {/* Area File Drop / Picker */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-700">
-              File Dokumen Excel (.xlsx / .xls):
-            </label>
-            <div className="relative rounded-2xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50/50 p-6 text-center transition">
+          {/* Langkah 2: file */}
+          <div>
+            <p className="mb-2 text-base font-semibold text-slate-900">
+              2. Pilih file Excel
+            </p>
+            <div
+              className={`relative rounded-xl border-2 border-dashed p-5 text-center transition ${
+                uploadFile
+                  ? "border-[#005baa] bg-[#005baa]/5"
+                  : "border-slate-300 bg-slate-50 hover:border-[#005baa]"
+              }`}
+            >
               <input
                 type="file"
                 accept=".xlsx,.xls"
-                disabled={uploading || checkingUpload}
+                disabled={busy}
+                aria-label="Pilih file Excel (.xlsx atau .xls)"
                 onChange={(e) => {
                   const picked = e.target.files?.[0] || null;
                   e.target.value = "";
@@ -151,121 +180,81 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
                   const fileErr = validateExcelFile(picked);
                   onFileSelect(picked, fileErr);
                 }}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                className="absolute inset-0 h-full w-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
               />
-              <div className="flex flex-col items-center justify-center gap-2">
-                <Icon
-                  icon={
-                    uploadFile
-                      ? "solar:file-check-bold"
-                      : "solar:cloud-upload-bold"
-                  }
-                  width={36}
-                  className={uploadFile ? "text-emerald-600" : "text-slate-400"}
-                />
-                {uploadFile ? (
-                  <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      {uploadFile.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {(uploadFile.size / 1024).toFixed(1)} KB • Klik atau drag
-                      file lain untuk mengganti
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-xs font-bold text-slate-700">
-                      Tarik file ke sini atau{" "}
-                      <span className="text-emerald-700 underline">
-                        pilih dari komputer
-                      </span>
-                    </p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">
-                      Format yang didukung: Microsoft Excel (.xlsx, .xls)
-                    </p>
-                  </div>
-                )}
-              </div>
+              {uploadFile ? (
+                <div>
+                  <p className="break-all text-base font-semibold text-slate-900">
+                    {uploadFile.name}
+                  </p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {(uploadFile.size / 1024).toFixed(1)} KB
+                  </p>
+                  <span className="mt-3 inline-block rounded-lg border border-[#005baa] bg-white px-4 py-2 text-sm font-semibold text-[#005baa]">
+                    Ganti file
+                  </span>
+                </div>
+              ) : (
+                <div>
+                  <span className="inline-block rounded-lg bg-[#005baa] px-5 py-2.5 text-base font-semibold text-white">
+                    Pilih File
+                  </span>
+                  <p className="mt-3 text-sm text-slate-600">
+                    atau tarik file ke sini (.xlsx / .xls)
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-xs text-blue-900">
-            <Icon
-              icon="solar:info-circle-bold"
-              width={16}
-              className="text-blue-600 shrink-0 mt-0.5"
-            />
-            <p className="text-[11px] leading-relaxed">
-              Unggah Excel bersifat <strong>UPDATE</strong>: data bulan yang
-              sudah ada akan diperbarui sesuai isi file (bukan ditambahkan sebagai
-              baris baru). Hanya data BBPOM Mataram yang diambil. Hak akses
-              Katim dan formula otomatis tetap dipertahankan.
-            </p>
-          </div>
+          <p className="border-l-4 border-[#005baa] bg-[#005baa]/5 py-2 pl-3 pr-2 text-sm text-slate-800">
+            Data yang sudah ada akan <strong>diperbarui</strong> sesuai isi
+            file, bukan ditambah sebagai baris baru.
+          </p>
 
           {uploadError && (
-            <div
+            <p
               role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-800"
             >
-              <Icon
-                icon="solar:danger-circle-bold"
-                width={16}
-                className="text-rose-600 shrink-0 mt-0.5"
-              />
-              <span className="text-[11px] leading-relaxed">
-                {uploadError}
-              </span>
-            </div>
+              {uploadError}
+            </p>
           )}
 
           {uploadInfo && (
-            <div
+            <p
               role="status"
-              className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-900"
             >
-              <Icon
-                icon="solar:info-circle-bold"
-                width={16}
-                className="text-amber-600 shrink-0 mt-0.5"
-              />
-              <span className="text-[11px] leading-relaxed">
-                {uploadInfo}
-              </span>
-            </div>
+              {uploadInfo}
+            </p>
           )}
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50/80 px-6 py-4">
+        <div className="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
           <button
             type="button"
             onClick={onClose}
-            disabled={uploading || checkingUpload}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+            disabled={busy}
+            className="h-11 rounded-lg border border-slate-300 bg-white px-5 text-base font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005baa] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             Batal
           </button>
 
           <button
             type="button"
-            disabled={!uploadFile || uploading || checkingUpload}
+            disabled={!uploadFile || busy}
             onClick={onSubmit}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 transition disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-11 min-w-28 items-center justify-center gap-2 rounded-lg bg-[#005baa] px-6 text-base font-semibold text-white hover:bg-[#004281] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005baa] transition cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
           >
-            {uploading || checkingUpload ? (
+            {busy ? (
               <>
-                <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-r-transparent" />
-                <span>
-                  {uploading ? "Menyimpan..." : "Memeriksa file..."}
-                </span>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-r-transparent" />
+                <span>{uploading ? "Menyimpan..." : "Memeriksa..."}</span>
               </>
             ) : (
-              <>
-                <Icon icon="solar:diskette-bold" width={16} />
-                <span>Simpan</span>
-              </>
+              <span>Simpan</span>
             )}
           </button>
         </div>
