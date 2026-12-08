@@ -11,6 +11,18 @@ export interface ConfirmDialogModalProps {
   onClose: () => void;
 }
 
+/** Tanda seru bulat sebagai penanda peringatan (satu-satunya ikon di dialog ini). */
+const WarningBadge: React.FC<{ danger?: boolean }> = ({ danger }) => (
+  <span
+    aria-hidden="true"
+    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base font-extrabold leading-none text-white ${
+      danger ? "bg-red-600" : "bg-amber-500"
+    }`}
+  >
+    !
+  </span>
+);
+
 export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
   dialog,
   onClose,
@@ -54,15 +66,17 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
           </p>
 
           {dialog.note && (
-            <p
-              className={`rounded-lg border-l-4 py-2.5 pl-3 pr-2 text-sm font-semibold leading-relaxed ${
+            <div
+              role="note"
+              className={`flex items-start gap-3 rounded-lg border-2 p-3 ${
                 isDanger
-                  ? "border-red-600 bg-red-50 text-red-900"
-                  : `border-[#014083] bg-[#014083]/5 ${SIDEBAR_TONE.text}`
+                  ? "border-red-500 bg-red-50 text-red-900"
+                  : "border-amber-400 bg-amber-50 text-amber-950"
               }`}
             >
-              {dialog.note}
-            </p>
+              <WarningBadge danger={isDanger} />
+              <p className="text-base font-bold leading-snug">{dialog.note}</p>
+            </div>
           )}
 
           {dialog.details && dialog.details.length > 0 && (
@@ -74,11 +88,17 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
           )}
 
           {dialog.warnings && dialog.warnings.length > 0 && (
-            <ul className="list-disc space-y-1 rounded-lg border border-amber-300 bg-amber-50 py-3 pl-8 pr-3 text-sm text-amber-900">
-              {dialog.warnings.map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
+            <div
+              role="note"
+              className="flex items-start gap-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-amber-950"
+            >
+              <WarningBadge />
+              <ul className="list-disc space-y-1 pl-5 text-sm font-semibold">
+                {dialog.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {dialog.preview && <ImportPreviewPanel preview={dialog.preview} />}
@@ -89,7 +109,7 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
 
         {/* Di luar area gulir agar selalu terlihat di atas tombol */}
         {dialog.acknowledgeLabel && (
-          <label className="mx-6 mb-4 flex shrink-0 cursor-pointer items-start gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold leading-relaxed text-red-900">
+          <label className="mx-6 mb-4 flex shrink-0 cursor-pointer items-start gap-3 rounded-lg border-2 border-red-500 bg-red-50 p-3 text-base font-bold leading-snug text-red-900">
             <input
               type="checkbox"
               checked={acknowledged}
