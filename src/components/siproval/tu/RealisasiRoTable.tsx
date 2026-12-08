@@ -256,7 +256,7 @@ export default function RealisasiRoTable() {
   const [editedCells, setEditedCells] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<
-    "all" | "tercapai" | "belum" | "tahunan" | "edited"
+    "all" | "tahunan" | "edited"
   >("all");
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -509,6 +509,10 @@ export default function RealisasiRoTable() {
 
   // Filtering & Search
   const filteredRows = useMemo(() => {
+    // Tombol filter Tahunan/Diubah hanya tampil bila ada datanya; bila datanya sudah tidak ada
+    // (mis. setelah simpan atau ganti bulan), filter dianggap mati agar tabel tidak kosong tanpa jalan kembali.
+    const hasEdits = Object.keys(editedCells).length > 0;
+    const hasAnnual = rows.some((r) => r.status === "na" || !!r.is_annual_target);
     return rows.filter((r) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -525,10 +529,10 @@ export default function RealisasiRoTable() {
         }
       }
 
-      if (filterStatus === "tercapai") return r.status === "tercapai";
-      if (filterStatus === "belum") return r.status === "belum";
-      if (filterStatus === "tahunan") return r.status === "na" || !!r.is_annual_target;
-      if (filterStatus === "edited") {
+      if (filterStatus === "tahunan" && hasAnnual) {
+        return r.status === "na" || !!r.is_annual_target;
+      }
+      if (filterStatus === "edited" && hasEdits) {
         const hasEditedTarget = isCellEdited(r.target_tahunan?.cell);
         const hasEditedMonth = Object.values(r.month_columns || (r as any).month_data || {}).some((c: any) =>
           isCellEdited(c?.cell),
@@ -1601,46 +1605,18 @@ export default function RealisasiRoTable() {
               </button>
             </div>
 
-            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+            {(tahunanCount > 0 || pendingCount > 0) && (
+              <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+            )}
 
-            {/* Filter Status buttons */}
-            <button
-              type="button"
-              onClick={() => setFilterStatus("all")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                filterStatus === "all"
-                  ? "bg-slate-200 text-slate-800"
-                  : "text-slate-500 hover:bg-slate-100"
-              }`}
-            >
-              Semua ({totalRO})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterStatus("tercapai")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                filterStatus === "tercapai"
-                  ? "bg-emerald-600 text-white"
-                  : "text-emerald-700 hover:bg-emerald-50"
-              }`}
-            >
-              Tercapai ({tercapaiCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterStatus("belum")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                filterStatus === "belum"
-                  ? "bg-amber-600 text-white"
-                  : "text-amber-700 hover:bg-amber-50"
-              }`}
-            >
-              Belum ({belumTercapaiCount})
-            </button>
+            {/* Filter tambahan: klik sekali untuk menyaring, klik lagi untuk kembali ke semua baris */}
             {tahunanCount > 0 && (
               <button
                 type="button"
-                onClick={() => setFilterStatus("tahunan")}
+                aria-pressed={filterStatus === "tahunan"}
+                onClick={() =>
+                  setFilterStatus(filterStatus === "tahunan" ? "all" : "tahunan")
+                }
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   filterStatus === "tahunan"
                     ? "bg-slate-600 text-white"
@@ -1653,7 +1629,10 @@ export default function RealisasiRoTable() {
             {pendingCount > 0 && (
               <button
                 type="button"
-                onClick={() => setFilterStatus("edited")}
+                aria-pressed={filterStatus === "edited"}
+                onClick={() =>
+                  setFilterStatus(filterStatus === "edited" ? "all" : "edited")
+                }
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                   filterStatus === "edited"
                     ? "bg-indigo-600 text-white"
