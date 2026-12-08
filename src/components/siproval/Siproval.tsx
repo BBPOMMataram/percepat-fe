@@ -31,6 +31,7 @@ const plusJakartaSans = {
   className: "font-['Plus_Jakarta_Sans',sans-serif]",
 };
 
+const HERO_BACKGROUND_VIDEO_URL = "/assets/videos/siproval-abstract-bg.mp4";
 const HANDBOOK_URL = "/buku_handbook_siproval.pdf";
 const HANDBOOK_FILE_NAME = "buku_handbook_siproval.pdf";
 const WHATS_NEW_URL = "/siproval/whats-new";
@@ -511,6 +512,19 @@ export default function Siproval() {
           animate={{ opacity: 1 }}
           transition={{ duration: 1.1, ease: SIPROVAL_EASE }}
           className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,#001226_0%,#00254d_24%,#003d73_46%,#005baa_64%,#5ca0db_82%,#ffffff_100%)]"
+        />
+
+        {/* Latar gelombang abstrak bergerak. Hitam video tembus lewat mix-blend-screen, jadi gradasi di bawahnya tetap terlihat */}
+        <video
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80 mix-blend-screen motion-reduce:hidden"
+          src={HERO_BACKGROUND_VIDEO_URL}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          tabIndex={-1}
         />
 
         {/* Parallax Watermark Wordmark */}
