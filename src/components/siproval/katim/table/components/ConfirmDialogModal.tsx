@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Icon } from "@iconify/react";
 import type { ConfirmDialogState } from "../types/tableTypes";
 import { ImportPreviewPanel } from "./ImportPreviewPanel";
 import { DocumentImportPreviewPanel } from "./DocumentImportPreviewPanel";
+import { SIDEBAR_TONE } from "../constants/tableConstants";
 
 export interface ConfirmDialogModalProps {
   dialog: ConfirmDialogState | null;
@@ -26,6 +26,9 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
   const confirmBlocked = Boolean(dialog.acknowledgeLabel) && !acknowledged;
   const hasPreview = Boolean(dialog.preview || dialog.documentPreviews?.length);
 
+  // Satu warna dasar (biru sidebar). Merah hanya untuk aksi hapus agar tidak salah tekan.
+  const isDanger = dialog.tone === "rose";
+
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
@@ -39,77 +42,41 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
       <div
         className={`w-full ${hasPreview ? "max-w-4xl max-h-[90vh] flex flex-col" : "max-w-md"} rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200`}
       >
+        <div className={`shrink-0 px-6 py-4 ${SIDEBAR_TONE.solid}`}>
+          <h3 id="confirm-dialog-title" className="text-lg font-bold">
+            {dialog.title}
+          </h3>
+        </div>
+
         <div className={`p-6 space-y-4 ${hasPreview ? "min-h-0 overflow-y-auto" : ""}`}>
-          <div className="flex items-start gap-3">
-            <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                dialog.tone === "rose"
-                  ? "bg-rose-100 text-rose-700"
-                  : dialog.tone === "amber"
-                    ? "bg-amber-100 text-amber-700"
-                    : "bg-emerald-100 text-emerald-700"
-              }`}
-            >
-              <Icon icon={dialog.icon} width={22} />
-            </span>
-            <div className="space-y-1">
-              <h3
-                id="confirm-dialog-title"
-                className="text-sm font-bold text-slate-900"
-              >
-                {dialog.title}
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {dialog.message}
-              </p>
-            </div>
-          </div>
+          <p className="text-base leading-relaxed text-slate-800">
+            {dialog.message}
+          </p>
 
           {dialog.note && (
-            <div
-              className={`flex items-start gap-2 rounded-xl border p-3 text-[11px] font-semibold leading-relaxed ${
-                dialog.tone === "rose"
-                  ? "border-rose-200 bg-rose-50 text-rose-800"
-                  : dialog.tone === "amber"
-                    ? "border-amber-200 bg-amber-50 text-amber-900"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-900"
+            <p
+              className={`rounded-lg border-l-4 py-2.5 pl-3 pr-2 text-sm font-semibold leading-relaxed ${
+                isDanger
+                  ? "border-red-600 bg-red-50 text-red-900"
+                  : `border-[#014083] bg-[#014083]/5 ${SIDEBAR_TONE.text}`
               }`}
             >
-              <Icon
-                icon="solar:danger-triangle-bold"
-                width={15}
-                className="shrink-0 mt-0.5"
-              />
-              <span>{dialog.note}</span>
-            </div>
+              {dialog.note}
+            </p>
           )}
 
           {dialog.details && dialog.details.length > 0 && (
-            <ul className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700 max-h-48 overflow-y-auto">
+            <ul className="max-h-48 list-disc space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 py-3 pl-8 pr-3 text-sm text-slate-800">
               {dialog.details.map((d, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <Icon
-                    icon="solar:check-read-linear"
-                    width={13}
-                    className="text-slate-400 shrink-0 mt-0.5"
-                  />
-                  <span>{d}</span>
-                </li>
+                <li key={i}>{d}</li>
               ))}
             </ul>
           )}
 
           {dialog.warnings && dialog.warnings.length > 0 && (
-            <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-900">
+            <ul className="list-disc space-y-1 rounded-lg border border-amber-300 bg-amber-50 py-3 pl-8 pr-3 text-sm text-amber-900">
               {dialog.warnings.map((w, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <Icon
-                    icon="solar:info-circle-bold"
-                    width={13}
-                    className="text-amber-600 shrink-0 mt-0.5"
-                  />
-                  <span>{w}</span>
-                </li>
+                <li key={i}>{w}</li>
               ))}
             </ul>
           )}
@@ -122,26 +89,26 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
 
         {/* Di luar area gulir agar selalu terlihat di atas tombol */}
         {dialog.acknowledgeLabel && (
-          <label className="mx-6 mb-4 flex shrink-0 items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold leading-relaxed text-rose-900 cursor-pointer">
+          <label className="mx-6 mb-4 flex shrink-0 cursor-pointer items-start gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-semibold leading-relaxed text-red-900">
             <input
               type="checkbox"
               checked={acknowledged}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                 setAcknowledged(e.target.checked)
               }
-              className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600 cursor-pointer"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-red-600 cursor-pointer"
             />
             <span>{dialog.acknowledgeLabel}</span>
           </label>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-4">
+        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
           {!dialog.hideCancel && (
             <button
               type="button"
               autoFocus
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              className="h-11 rounded-lg border border-slate-300 bg-white px-5 text-base font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#014083] cursor-pointer"
             >
               {dialog.cancelLabel || "Batal"}
             </button>
@@ -155,12 +122,10 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
               onClose();
               action();
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-              dialog.tone === "rose"
-                ? "bg-rose-600 hover:bg-rose-700"
-                : dialog.tone === "amber"
-                  ? "bg-amber-600 hover:bg-amber-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
+            className={`h-11 rounded-lg px-6 text-base font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-slate-300 disabled:text-slate-500 ${
+              isDanger
+                ? "bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600"
+                : `${SIDEBAR_TONE.button} focus-visible:outline-[#014083]`
             }`}
           >
             {dialog.confirmLabel}
