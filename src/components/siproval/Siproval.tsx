@@ -17,7 +17,10 @@ import { Icon } from "@iconify/react";
 import { RootState } from "@/redux/store";
 import SiprovalDocumentHub from "./SiprovalDocumentHub";
 import { isPicByRole, useSiprovalAccess } from "./layout/useSiprovalAccess";
-import { availableSiprovalRoles, type SiprovalRole } from "./layout/siprovalRoles";
+import {
+  availableSiprovalRoles,
+  type SiprovalRole,
+} from "./layout/siprovalRoles";
 import {
   SIPROVAL_EASE,
   SiprovalFadeUp,
@@ -60,8 +63,9 @@ export default function Siproval() {
         showAlert({
           type: "success",
           message: "Anda telah berhasil keluar dari akun SIPROVAL.",
-          description: "Sesi telah diakhiri. Silakan login kembali jika diperlukan.",
-        })
+          description:
+            "Sesi telah diakhiri. Silakan login kembali jika diperlukan.",
+        }),
       );
     } catch {
       // jika ada error, tetap redirect ke login
@@ -119,7 +123,11 @@ export default function Siproval() {
     const desktopQuery = window.matchMedia(DESKTOP_NAV_MEDIA_QUERY);
     const close = () => setMobileMenuOpen(false);
     const onPointerDown = (event: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(event.target as Node)) close();
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(event.target as Node)
+      )
+        close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
@@ -172,7 +180,12 @@ export default function Siproval() {
   // Daftar ruang kerja yang dapat diakses user ini (sama dengan pemilih aktor di sidebar)
   const getAvailableRoles = (): SiprovalRole[] =>
     user
-      ? availableSiprovalRoles({ isPic: isPicAdmin, hasTuAccess, isKatim, isKabalai })
+      ? availableSiprovalRoles({
+          isPic: isPicAdmin,
+          hasTuAccess,
+          isKatim,
+          isKabalai,
+        })
       : [];
 
   const availableRoles = getAvailableRoles();
@@ -193,7 +206,11 @@ export default function Siproval() {
       }`}
     >
       <Icon
-        icon={mobileMenuOpen ? "solar:close-circle-linear" : "solar:hamburger-menu-linear"}
+        icon={
+          mobileMenuOpen
+            ? "solar:close-circle-linear"
+            : "solar:hamburger-menu-linear"
+        }
         width={20}
       />
     </button>
@@ -216,7 +233,10 @@ export default function Siproval() {
         }`}
       >
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
-          <Link href="/siproval" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
+          <Link
+            href="/siproval"
+            className="flex items-center gap-2.5 sm:gap-3 group shrink-0"
+          >
             <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg bg-white p-1 flex items-center justify-center shadow-2xs transition-transform duration-300 group-hover:scale-105">
               <Image
                 src="/assets/images/bpom.webp"
@@ -383,7 +403,9 @@ export default function Siproval() {
                             </div>
                             <div className="text-left">
                               <p className="text-xs font-bold">Keluar Akun</p>
-                              <p className="text-[11px] text-slate-400">Akhiri sesi login SIPROVAL</p>
+                              <p className="text-[11px] text-slate-400">
+                                Akhiri sesi login SIPROVAL
+                              </p>
                             </div>
                           </button>
                         </div>
@@ -429,7 +451,9 @@ export default function Siproval() {
                 useNextLink={true}
                 label="Masuk"
                 className={`text-xs font-semibold px-3.5 sm:px-4 py-2 ${
-                  headerSolid ? "bg-[#003d73] text-white" : "bg-white text-[#001d3d]"
+                  headerSolid
+                    ? "bg-[#003d73] text-white"
+                    : "bg-white text-[#001d3d]"
                 }`}
               />
               {mobileMenuToggle}
@@ -459,7 +483,11 @@ export default function Siproval() {
                   </span>
                 </div>
               )}
-              <a href="#beranda" onClick={closeMobileMenu} className={MOBILE_MENU_ITEM_CLASS}>
+              <a
+                href="#beranda"
+                onClick={closeMobileMenu}
+                className={MOBILE_MENU_ITEM_CLASS}
+              >
                 <Icon icon="solar:home-2-linear" width={18} />
                 <span>Beranda</span>
               </a>
@@ -474,7 +502,11 @@ export default function Siproval() {
                 <Icon icon="solar:download-minimalistic-linear" width={18} />
                 <span>Unduh Buku Panduan</span>
               </a>
-              <Link href={WHATS_NEW_URL} onClick={closeMobileMenu} className={MOBILE_MENU_ITEM_CLASS}>
+              <Link
+                href={WHATS_NEW_URL}
+                onClick={closeMobileMenu}
+                className={MOBILE_MENU_ITEM_CLASS}
+              >
                 <Icon icon="solar:stars-linear" width={18} />
                 <span>What&apos;s New</span>
                 <span className="ml-auto text-[10px] font-extrabold tracking-wide uppercase px-2 py-0.5 rounded-full bg-blue-100 text-[#005baa]">
@@ -593,7 +625,7 @@ export default function Siproval() {
               transition={{ duration: 0.95, delay: 0.2, ease: SIPROVAL_EASE }}
               className="text-[30px] min-[400px]:text-[34px] sm:text-5xl lg:text-[50px] xl:text-[58px] 2xl:text-[64px] font-extrabold text-white tracking-[-0.025em] leading-[1.1] mb-3 sm:mb-5"
             >
-              SIPROVAL BBPOM di Mataram 2.0
+              SIPROVAL BBPOM di Mataram 2.1
             </motion.h1>
 
             <motion.p
@@ -606,7 +638,6 @@ export default function Siproval() {
               evaluasi, anggaran, dan pelaporan kinerja Balai Besar POM di
               Mataram.
             </motion.p>
-
           </motion.div>
         </div>
       </section>
