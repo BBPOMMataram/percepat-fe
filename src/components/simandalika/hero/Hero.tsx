@@ -6,8 +6,12 @@ import DynamicText from "./DynamicText";
 import SimandalikaText from "./SimandalikaText";
 import PaulaHeroCalendar from "./PaulaHeroCalendar";
 import NotificationBell from "./NotificationBell";
+import { useSelector } from "react-redux";
+import { RootState } from "@/redux/store";
 
 const Hero = () => {
+    const user = useSelector((state: RootState) => state.auth.user);
+
     return (
         <div className="pt-4 sm:pt-6 lg:pt-8 pb-6 flex flex-col items-center px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative z-10">
             {/* Top Navigation Bar: Central Notification Bell */}
@@ -26,7 +30,7 @@ const Hero = () => {
                     </div>
                     <div className="space-y-1">
                         <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-wider text-slate-800">
-                            Selamat Datang di
+                            Selamat Datang{user && <> <span className="text-[rgb(0,201,81)]">{user.call_name || user.name}</span></>} di
                         </h2>
                         <div className="flex justify-center lg:justify-start">
                             <SimandalikaText />

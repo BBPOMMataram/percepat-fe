@@ -14,3 +14,6 @@ export * from "./TableControlBar";
 export * from "./TableSaveBar";
 export * from "./ImportPreviewPanel";
 export * from "./ImportUndoNotice";
+export * from "./DocumentImportPreviewPanel";
+export * from "./SectionHeaderCell";
+export * from "./WaitingDataLabel";

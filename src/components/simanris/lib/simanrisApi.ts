@@ -33,6 +33,16 @@ import type {
   SimanrisPicItem,
   SimanrisPicListData,
   SimanrisPublicSummary,
+  ManrisProposalFilters,
+  ManrisProposalItem,
+  ManrisProposalListData,
+  ManrisProposalPayload,
+  ManrisVerificationStatus,
+  RiskProposalFilters,
+  RiskProposalItem,
+  RiskProposalListData,
+  RiskProposalPayload,
+  RiskProposalStatus,
   SurveyCampaignDetail,
   SurveyCampaignSummary,
   SurveyHistoryItem,
@@ -47,6 +57,17 @@ import type {
   SupportingDataResponse,
   TemplateVersionItem,
   TestingAttachmentItem,
+  KatimAssignmentHistoryItem,
+  KatimAssignmentListData,
+  ManagedUserListData,
+  ManrisTeamHistoryItem,
+  ManrisTeamListData,
+  SubmissionPeriodItem,
+  SubmissionPeriodListData,
+  SubmissionPeriodPayload,
+  SubmissionStatus,
+  SubmissionType,
+  TestingMonitoringData,
   TestingDetailResponse,
   TestingListResponse,
   TestingPayload,
@@ -112,6 +133,58 @@ export function extractApiErrorMessage(err: unknown, fallback = "Terjadi kesalah
   return fallback;
 }
 
+/** Buang parameter kosong agar query string bersih. */
+function cleanParams(params: Record<string, unknown>): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "" || value === false) continue;
+    out[key] = typeof value === "number" ? value : String(value);
+  }
+  return out;
+}
+
+/** Unduh berkas biner dari API SIMANRIS (cookie sesi ikut terkirim). */
+async function downloadBlob(path: string, params: Record<string, string | number>, fallbackName: string): Promise<void> {
+  const res = await api.get(simanrisUrl(path), { params, responseType: "blob" });
+  const disposition = String(res.headers?.["content-disposition"] ?? "");
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  const fileName = match ? decodeURIComponent(match[1]) : fallbackName;
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+const MULTIPART = { headers: { "Content-Type": "multipart/form-data" } };
+
+function toManrisFormData(payload: ManrisProposalPayload): FormData {
+  const fd = new FormData();
+  const put = (key: string, value: string | number | boolean | null | undefined) => {
+    if (value === undefined || value === null) return;
+    fd.append(key, typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+  };
+  put("period_id", payload.period_id);
+  put("function_id", payload.function_id);
+  put("total_risks", payload.total_risks);
+  put("has_risk_changes", payload.has_risk_changes);
+  if (payload.has_risk_changes) {
+    put("change_type", payload.change_type ?? "");
+    put("new_risk_count", payload.new_risk_count ?? 0);
+    put("modified_risk_count", payload.modified_risk_count ?? 0);
+    put("change_summary", payload.change_summary ?? "");
+  }
+  put("supporting_drive_link", payload.supporting_drive_link);
+  put("notulensi_text", payload.notulensi_text ?? "");
+  put("notulensi_link", payload.notulensi_link ?? "");
+  if (payload.notulensi_file) fd.append("notulensi_file", payload.notulensi_file);
+  if (payload.remove_notulensi_file) put("remove_notulensi_file", true);
+  return fd;
+}
+
 export const simanrisApi = {
   // ---------------------------------------------------------------------
   // Identitas & hak akses (Fase 1)
@@ -164,6 +237,81 @@ export const simanrisApi = {
   async listSurveys(): Promise<SurveyCampaignSummary[]> {
     const res = await api.get<SimanrisApiResponse<SurveyCampaignSummary[]>>(simanrisUrl("/surveys"));
     return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Usulan Risiko (Fase 3)
+
+  async listRiskProposals(filters: RiskProposalFilters = {}): Promise<RiskProposalListData> {
+    const res = await api.get<SimanrisApiResponse<RiskProposalListData>>(simanrisUrl("/risk-proposals"), {
+      params: cleanParams({ ...filters, mine_only: filters.mine_only ? 1 : undefined }),
+    });
+    return res.data.data;
+  },
+
+  async createRiskProposal(payload: RiskProposalPayload): Promise<RiskProposalItem> {
+    const res = await api.post<SimanrisApiResponse<RiskProposalItem>>(simanrisUrl("/risk-proposals"), payload);
+    return res.data.data;
+  },
+
+  async updateRiskProposal(id: number, payload: RiskProposalPayload): Promise<RiskProposalItem> {
+    const res = await api.put<SimanrisApiResponse<RiskProposalItem>>(simanrisUrl(`/risk-proposals/${id}`), payload);
+    return res.data.data;
+  },
+
+  async reviewRiskProposal(id: number, status: RiskProposalStatus, review_notes?: string | null): Promise<RiskProposalItem> {
+    const res = await api.patch<SimanrisApiResponse<RiskProposalItem>>(simanrisUrl(`/risk-proposals/${id}/status`), {
+      status,
+      review_notes: review_notes || null,
+    });
+    return res.data.data;
+  },
+
+  async deleteRiskProposal(id: number): Promise<void> {
+    await api.delete(simanrisUrl(`/risk-proposals/${id}`));
+  },
+
+  async downloadRiskProposalsExcel(filters: RiskProposalFilters = {}): Promise<void> {
+    await downloadBlob("/risk-proposals/export", cleanParams({ ...filters, page: undefined, per_page: undefined, mine_only: filters.mine_only ? 1 : undefined }), "SIMANRIS_Usulan_Risiko.xlsx");
+  },
+
+  // ------------------------------------------------------------------ Usulan Manris (Fase 4)
+
+  async listManrisProposals(filters: ManrisProposalFilters = {}): Promise<ManrisProposalListData> {
+    const res = await api.get<SimanrisApiResponse<ManrisProposalListData>>(simanrisUrl("/manris-proposals"), {
+      params: cleanParams({ ...filters }),
+    });
+    return res.data.data;
+  },
+
+  async createManrisProposal(payload: ManrisProposalPayload): Promise<ManrisProposalItem> {
+    const res = await api.post<SimanrisApiResponse<ManrisProposalItem>>(simanrisUrl("/manris-proposals"), toManrisFormData(payload), MULTIPART);
+    return res.data.data;
+  },
+
+  /** POST (bukan PUT) karena PHP tidak mem-parsing multipart pada PUT. */
+  async updateManrisProposal(id: number, payload: ManrisProposalPayload): Promise<ManrisProposalItem> {
+    const res = await api.post<SimanrisApiResponse<ManrisProposalItem>>(simanrisUrl(`/manris-proposals/${id}`), toManrisFormData(payload), MULTIPART);
+    return res.data.data;
+  },
+
+  async verifyManrisProposal(id: number, verification_status: ManrisVerificationStatus, verification_notes?: string | null): Promise<ManrisProposalItem> {
+    const res = await api.patch<SimanrisApiResponse<ManrisProposalItem>>(simanrisUrl(`/manris-proposals/${id}/verify`), {
+      verification_status,
+      verification_notes: verification_notes || null,
+    });
+    return res.data.data;
+  },
+
+  async deleteManrisProposal(id: number): Promise<void> {
+    await api.delete(simanrisUrl(`/manris-proposals/${id}`));
+  },
+
+  async downloadManrisNotulensi(id: number, fileName: string): Promise<void> {
+    await downloadBlob(`/manris-proposals/${id}/notulensi`, {}, fileName);
+  },
+
+  async downloadManrisProposalsExcel(filters: ManrisProposalFilters = {}): Promise<void> {
+    await downloadBlob("/manris-proposals/export", cleanParams({ ...filters, page: undefined, per_page: undefined }), "SIMANRIS_Usulan_Manris.xlsx");
   },
 
   /** Survei yang masih perlu diisi pegawai ini (null bila tidak ada) — untuk pop-up pengingat. */
@@ -837,5 +985,150 @@ export const simanrisApi = {
     const query = new URLSearchParams({ file: fileName });
     if (originalName) query.set("name", originalName);
     return `${simanrisUrl("/testing/attachments/download")}?${query.toString()}`;
+  },
+
+  // ------------------------------------------------------------------ Kelola Tanggal Pengisian
+
+  async getSubmissionStatus(type: SubmissionType, periodId?: number | null): Promise<SubmissionStatus> {
+    const res = await api.get<SimanrisApiResponse<SubmissionStatus>>(simanrisUrl("/submission-periods/status"), {
+      params: cleanParams({ type, period_id: periodId ?? undefined }),
+    });
+    return res.data.data;
+  },
+
+  async listSubmissionPeriods(filters: { submission_type?: string; year?: number | string; state?: string } = {}): Promise<SubmissionPeriodListData> {
+    const res = await api.get<SimanrisApiResponse<SubmissionPeriodListData>>(simanrisUrl("/submission-periods"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
+  },
+
+  async createSubmissionPeriod(payload: SubmissionPeriodPayload): Promise<SubmissionPeriodItem> {
+    const res = await api.post<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl("/submission-periods"), payload);
+    return res.data.data;
+  },
+
+  async updateSubmissionPeriod(id: number, payload: SubmissionPeriodPayload): Promise<SubmissionPeriodItem> {
+    const res = await api.put<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl(`/submission-periods/${id}`), payload);
+    return res.data.data;
+  },
+
+  async closeSubmissionPeriod(id: number, notes?: string | null): Promise<SubmissionPeriodItem> {
+    const res = await api.post<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl(`/submission-periods/${id}/close`), { notes: notes || null });
+    return res.data.data;
+  },
+
+  async reopenSubmissionPeriod(id: number, endsAt: string, reason: string): Promise<SubmissionPeriodItem> {
+    const res = await api.post<SimanrisApiResponse<SubmissionPeriodItem>>(simanrisUrl(`/submission-periods/${id}/reopen`), {
+      ends_at: endsAt,
+      reason,
+    });
+    return res.data.data;
+  },
+
+  async deleteSubmissionPeriod(id: number): Promise<void> {
+    await api.delete(simanrisUrl(`/submission-periods/${id}`));
+  },
+
+  // ------------------------------------------------------------------ Kelola Tim Manris
+
+  async listManrisTeams(filters: { fungsi_id?: number | string; search?: string } = {}): Promise<ManrisTeamListData> {
+    const res = await api.get<SimanrisApiResponse<ManrisTeamListData>>(simanrisUrl("/manris-teams"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
+  },
+
+  async searchTeamCandidates(search: string): Promise<SimanrisEmployeeCandidate[]> {
+    const res = await api.get<SimanrisApiResponse<SimanrisEmployeeCandidate[]>>(simanrisUrl("/manris-teams/candidates"), {
+      params: cleanParams({ search }),
+    });
+    return res.data.data;
+  },
+
+  async addManrisTeamMembers(payload: {
+    nama_tim: string;
+    fungsi_id: number;
+    katim_id: number | null;
+    user_ids: string[];
+    allow_cross_function: boolean;
+  }): Promise<{ message: string }> {
+    const res = await api.post<{ status: string; message: string }>(simanrisUrl("/manris-teams/members"), payload);
+    return { message: res.data.message };
+  },
+
+  async updateManrisTeam(payload: {
+    old_nama_tim: string;
+    old_fungsi_id: number;
+    nama_tim: string;
+    fungsi_id: number;
+    katim_id: number | null;
+    allow_cross_function: boolean;
+  }): Promise<{ message: string }> {
+    const res = await api.put<{ status: string; message: string }>(simanrisUrl("/manris-teams"), payload);
+    return { message: res.data.message };
+  },
+
+  async removeManrisTeamMember(id: number): Promise<{ message: string }> {
+    const res = await api.delete<{ status: string; message: string }>(simanrisUrl(`/manris-teams/members/${id}`));
+    return { message: res.data.message };
+  },
+
+  async getManrisTeamHistory(): Promise<ManrisTeamHistoryItem[]> {
+    const res = await api.get<SimanrisApiResponse<ManrisTeamHistoryItem[]>>(simanrisUrl("/manris-teams/history"));
+    return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Kelola Katim
+
+  async listKatimAssignments(filters: { search?: string; function_id?: number | string; needs_attention?: boolean } = {}): Promise<KatimAssignmentListData> {
+    const res = await api.get<SimanrisApiResponse<KatimAssignmentListData>>(simanrisUrl("/katim-assignments"), {
+      params: cleanParams({ ...filters, needs_attention: filters.needs_attention ? 1 : undefined }),
+    });
+    return res.data.data;
+  },
+
+  async updateKatimAssignment(
+    ikskId: number,
+    payload: { function_id: number | null; primary_katim_user_id: string | null; notes: string | null },
+  ): Promise<{ message: string }> {
+    const res = await api.put<{ status: string; message: string }>(simanrisUrl(`/katim-assignments/${ikskId}`), payload);
+    return { message: res.data.message };
+  },
+
+  async getKatimAssignmentHistory(ikskId: number): Promise<KatimAssignmentHistoryItem[]> {
+    const res = await api.get<SimanrisApiResponse<KatimAssignmentHistoryItem[]>>(simanrisUrl(`/katim-assignments/${ikskId}/history`));
+    return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Kelola User
+
+  async listManagedUsers(filters: {
+    search?: string;
+    role?: string;
+    function_id?: number | string;
+    status?: string;
+    page?: number;
+    per_page?: number;
+  } = {}): Promise<ManagedUserListData> {
+    const res = await api.get<SimanrisApiResponse<ManagedUserListData>>(simanrisUrl("/users"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
+  },
+
+  // ------------------------------------------------------------------ Daftar Entry Data Pengujian
+
+  async getTestingMonitoring(filters: {
+    period_id?: number | string;
+    year?: number | string;
+    semester?: number | string;
+    function_id?: number | string;
+    search?: string;
+  } = {}): Promise<TestingMonitoringData> {
+    const res = await api.get<SimanrisApiResponse<TestingMonitoringData>>(simanrisUrl("/testing-monitoring"), {
+      params: cleanParams(filters),
+    });
+    return res.data.data;
   },
 };

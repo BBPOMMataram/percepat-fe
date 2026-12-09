@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Download, Filter, RotateCcw } from "lucide-react";
+import { Download, RotateCcw } from "lucide-react";
 import type { DashboardCategoryDistributionData, MasterOptionsData } from "../types";
 import {
   buildChartExportFilename,
@@ -98,7 +98,6 @@ export function CategoryComparisonChart({
         {onFilterChange && (
           <div data-export-ignore="true" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <Filter className="h-3 w-3 text-[#005baa]" />
               Filter Grafik:
             </span>
 

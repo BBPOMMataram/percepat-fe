@@ -1,14 +1,27 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Icon } from "@iconify/react";
 import type { ConfirmDialogState } from "../types/tableTypes";
 import { ImportPreviewPanel } from "./ImportPreviewPanel";
+import { DocumentImportPreviewPanel } from "./DocumentImportPreviewPanel";
+import { SIDEBAR_TONE } from "../constants/tableConstants";
 
 export interface ConfirmDialogModalProps {
   dialog: ConfirmDialogState | null;
   onClose: () => void;
 }
+
+/** Tanda seru bulat sebagai penanda peringatan (satu-satunya ikon di dialog ini). */
+const WarningBadge: React.FC<{ danger?: boolean }> = ({ danger }) => (
+  <span
+    aria-hidden="true"
+    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base font-extrabold leading-none text-white ${
+      danger ? "bg-red-600" : "bg-amber-500"
+    }`}
+  >
+    !
+  </span>
+);
 
 export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
   dialog,
@@ -23,6 +36,10 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
   if (!dialog) return null;
 
   const confirmBlocked = Boolean(dialog.acknowledgeLabel) && !acknowledged;
+  const hasPreview = Boolean(dialog.preview || dialog.documentPreviews?.length);
+
+  // Satu warna dasar (biru sidebar). Merah hanya untuk aksi hapus agar tidak salah tekan.
+  const isDanger = dialog.tone === "rose";
 
   return (
     <div
@@ -35,107 +52,83 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
       }}
     >
       <div
-        className={`w-full ${dialog.preview ? "max-w-4xl max-h-[90vh] flex flex-col" : "max-w-md"} rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200`}
+        className={`w-full ${hasPreview ? "max-w-4xl max-h-[90vh] flex flex-col" : "max-w-md"} rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200`}
       >
-        <div className={`p-6 space-y-4 ${dialog.preview ? "min-h-0 overflow-y-auto" : ""}`}>
-          <div className="flex items-start gap-3">
-            <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                dialog.tone === "rose"
-                  ? "bg-rose-100 text-rose-700"
-                  : dialog.tone === "amber"
-                    ? "bg-amber-100 text-amber-700"
-                    : "bg-emerald-100 text-emerald-700"
-              }`}
-            >
-              <Icon icon={dialog.icon} width={22} />
-            </span>
-            <div className="space-y-1">
-              <h3
-                id="confirm-dialog-title"
-                className="text-sm font-bold text-slate-900"
-              >
-                {dialog.title}
-              </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                {dialog.message}
-              </p>
-            </div>
-          </div>
+        <div className={`shrink-0 px-6 py-4 ${SIDEBAR_TONE.solid}`}>
+          <h3 id="confirm-dialog-title" className="text-lg font-bold">
+            {dialog.title}
+          </h3>
+        </div>
+
+        <div className={`p-6 space-y-4 ${hasPreview ? "min-h-0 overflow-y-auto" : ""}`}>
+          <p className="text-base leading-relaxed text-slate-800">
+            {dialog.message}
+          </p>
 
           {dialog.note && (
             <div
-              className={`flex items-start gap-2 rounded-xl border p-3 text-[11px] font-semibold leading-relaxed ${
-                dialog.tone === "rose"
-                  ? "border-rose-200 bg-rose-50 text-rose-800"
-                  : dialog.tone === "amber"
-                    ? "border-amber-200 bg-amber-50 text-amber-900"
-                    : "border-emerald-200 bg-emerald-50 text-emerald-900"
+              role="note"
+              className={`flex items-start gap-3 rounded-lg border-2 p-3 ${
+                isDanger
+                  ? "border-red-500 bg-red-50 text-red-900"
+                  : "border-amber-400 bg-amber-50 text-amber-950"
               }`}
             >
-              <Icon
-                icon="solar:danger-triangle-bold"
-                width={15}
-                className="shrink-0 mt-0.5"
-              />
-              <span>{dialog.note}</span>
+              <WarningBadge danger={isDanger} />
+              <p className="text-base font-bold leading-snug">{dialog.note}</p>
             </div>
           )}
 
           {dialog.details && dialog.details.length > 0 && (
-            <ul className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-700 max-h-48 overflow-y-auto">
+            <ul className="max-h-48 list-disc space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 py-3 pl-8 pr-3 text-sm text-slate-800">
               {dialog.details.map((d, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <Icon
-                    icon="solar:check-read-linear"
-                    width={13}
-                    className="text-slate-400 shrink-0 mt-0.5"
-                  />
-                  <span>{d}</span>
-                </li>
+                <li key={i}>{d}</li>
               ))}
             </ul>
           )}
 
           {dialog.warnings && dialog.warnings.length > 0 && (
-            <ul className="space-y-1 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-900">
-              {dialog.warnings.map((w, i) => (
-                <li key={i} className="flex items-start gap-1.5">
-                  <Icon
-                    icon="solar:info-circle-bold"
-                    width={13}
-                    className="text-amber-600 shrink-0 mt-0.5"
-                  />
-                  <span>{w}</span>
-                </li>
-              ))}
-            </ul>
+            <div
+              role="note"
+              className="flex items-start gap-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-3 text-amber-950"
+            >
+              <WarningBadge />
+              <ul className="list-disc space-y-1 pl-5 text-sm font-semibold">
+                {dialog.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </div>
           )}
 
           {dialog.preview && <ImportPreviewPanel preview={dialog.preview} />}
-
-          {dialog.acknowledgeLabel && (
-            <label className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] font-semibold leading-relaxed text-rose-900 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={acknowledged}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setAcknowledged(e.target.checked)
-                }
-                className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600 cursor-pointer"
-              />
-              <span>{dialog.acknowledgeLabel}</span>
-            </label>
+          {dialog.documentPreviews && dialog.documentPreviews.length > 0 && (
+            <DocumentImportPreviewPanel documents={dialog.documentPreviews} />
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-4">
+        {/* Di luar area gulir agar selalu terlihat di atas tombol */}
+        {dialog.acknowledgeLabel && (
+          <label className="mx-6 mb-4 flex shrink-0 cursor-pointer items-start gap-3 rounded-lg border-2 border-red-500 bg-red-50 p-3 text-base font-bold leading-snug text-red-900">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                setAcknowledged(e.target.checked)
+              }
+              className="mt-0.5 h-5 w-5 shrink-0 accent-red-600 cursor-pointer"
+            />
+            <span>{dialog.acknowledgeLabel}</span>
+          </label>
+        )}
+
+        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
           {!dialog.hideCancel && (
             <button
               type="button"
               autoFocus
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              className="h-11 rounded-lg border border-slate-300 bg-white px-5 text-base font-semibold text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#014083] cursor-pointer"
             >
               {dialog.cancelLabel || "Batal"}
             </button>
@@ -149,12 +142,10 @@ export const ConfirmDialogModal: React.FC<ConfirmDialogModalProps> = ({
               onClose();
               action();
             }}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold text-white shadow-xs transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-              dialog.tone === "rose"
-                ? "bg-rose-600 hover:bg-rose-700"
-                : dialog.tone === "amber"
-                  ? "bg-amber-600 hover:bg-amber-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
+            className={`h-11 rounded-lg px-6 text-base font-semibold transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-slate-300 disabled:text-slate-500 ${
+              isDanger
+                ? "bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600"
+                : `${SIDEBAR_TONE.button} focus-visible:outline-[#014083]`
             }`}
           >
             {dialog.confirmLabel}

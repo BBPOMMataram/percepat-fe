@@ -69,6 +69,10 @@ export interface UndoTabImportResponse {
 export interface UploadExcelParams {
   file: File;
   year: number;
+  // Pratinjau per tab tanpa menyimpan
+  dryRun?: boolean;
+  // User sudah memeriksa pratinjau dan tetap menyimpan walau ada tab yang strukturnya meragukan
+  acknowledgeMismatch?: boolean;
   userId?: number | string | null;
   baseUrl?: string;
 }
@@ -156,6 +160,12 @@ export const uploadExcel = async (params: UploadExcelParams) => {
   const formData = new FormData();
   formData.append("file", params.file);
   formData.append("year", String(params.year));
+  if (params.dryRun) {
+    formData.append("dry_run", "1");
+  }
+  if (params.acknowledgeMismatch) {
+    formData.append("acknowledge_mismatch", "1");
+  }
   return api.post(
     `${baseUrl}/api/test-local-table/upload${authQuery}`,
     formData,

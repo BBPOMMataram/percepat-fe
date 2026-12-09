@@ -17,6 +17,7 @@ import {
   paginateRows,
 } from "@/components/siproval/katim/table/utils/pagination";
 import { isHorizontalMonthLayout } from "@/components/siproval/katim/table/utils/tableDetection";
+import { SectionHeaderCell, FormulaCellValue } from "@/components/siproval/katim/table/components";
 
 const baseUrl = (
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000"
@@ -2203,16 +2204,9 @@ export default function TestLocalTablePic() {
                             }`;
                           }
 
-                          // Section row: cIdx >= 2 renders empty dash
+                          // Baris section (cIdx >= 2): judul kolom tampil, sel lain "-"
                           if (isSectionRow && cIdx >= 2) {
-                            return (
-                              <td
-                                key={col.key}
-                                className="py-2.5 px-3 border-r border-slate-100 last:border-r-0 bg-slate-50/40 text-center text-slate-300 font-mono"
-                              >
-                                -
-                              </td>
-                            );
+                            return <SectionHeaderCell key={col.key} value={val} />;
                           }
 
                           return (
@@ -2236,7 +2230,9 @@ export default function TestLocalTablePic() {
                                   : "bg-slate-200/80 text-slate-600 font-medium"
                               }`}
                             >
-                              {val !== "" ? formatDisplayCellValue(val, col) : <span className="text-slate-300 font-mono">-</span>}
+                              <FormulaCellValue row={row} col={col} columns={effectiveColumnsSchema}>
+                                {val !== "" ? formatDisplayCellValue(val, col) : <span className="text-slate-300 font-mono">-</span>}
+                              </FormulaCellValue>
                             </td>
                           );
                         })}

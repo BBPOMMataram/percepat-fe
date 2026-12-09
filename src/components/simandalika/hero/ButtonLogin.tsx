@@ -1,4 +1,4 @@
-/* eslint-disable react/no-unescaped-entities */
+ 
 "use client";
 
 import { useEffect } from "react";
@@ -30,7 +30,6 @@ const ButtonLogin = () => {
     <StyledWrapper>
       {user ? (
         <div className="user-profile-box">
-          <span className="user-name text-lg font-bold">Hai, {user.call_name}</span>
           <button onClick={handleLogout} className="logout-button" type="button">
             Logout
           </button>
@@ -57,21 +56,7 @@ const StyledWrapper = styled.div`
 
   .user-profile-box {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 6px;
-    width: 160px;
-  }
-
-  .user-name {
-    // font-size: 13px;
-    // font-weight: 800;
-    color: #004281;
-    text-align: center;
-    width: 100%;
-    word-break: break-word;
-    white-space: normal;
-    line-height: 1.2;
   }
 
   .logout-button {

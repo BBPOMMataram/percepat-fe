@@ -154,7 +154,7 @@ export default function PemeliharaanSimpelBmn() {
         fetchAuthMap(extractPelaporIds(items)).then(authMap => {
             setMergedDataAll(applyMergeAll(dataAll, authMap));
         });
-    }, [dataAll]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [dataAll]);  
 
     // ─── Initial load — 2 fetch paralel, lalu 1x get-user-batch ─────────────
 

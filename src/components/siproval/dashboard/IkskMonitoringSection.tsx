@@ -1,7 +1,7 @@
 "use client";
 
-// Bagian monitoring capaian 30 indikator IKSK per bulan (filter bulan, 4 kartu ringkasan, tabel rincian).
-// Dipakai bersama oleh Dashboard Katim dan Dashboard TU agar isi & sumber datanya seragam:
+// Bagian monitoring capaian indikator IKSK per bulan (filter bulan, 4 kartu ringkasan, tabel rincian).
+// Dipakai bersama oleh Dashboard Katim, TU dan Kepala Balai agar isi & sumber datanya seragam:
 // data diambil dari rekap "A. Capaian RAPK Mataram" di RHPK lokal (endpoint form-catatan), tanpa angka bawaan.
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -200,7 +200,7 @@ export default function IkskMonitoringSection({
               Periode Evaluasi Capaian:{" "}
             </span>
             <span className="text-[11px] text-slate-500 hidden sm:inline">
-              Menampilkan capaian 30 indikator IKSK dan arahan Kepala Balai pada bulan terpilih
+              Menampilkan capaian {indicators.length > 0 ? `${indicators.length} ` : ""}indikator IKSK dan arahan Kepala Balai pada bulan terpilih
             </span>
           </div>
         </div>

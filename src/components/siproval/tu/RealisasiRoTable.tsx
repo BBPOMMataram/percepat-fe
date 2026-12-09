@@ -162,7 +162,7 @@ function evaluateFormulaClient(
   const safeExpr = expr.replace(/,/g, ".");
   if (/^[\d.+\-*/()\s]+$/.test(safeExpr)) {
     try {
-      // eslint-disable-next-line no-new-func
+       
       const res = Function(`"use strict"; return (${safeExpr})`)();
       if (typeof res === "number" && !isNaN(res) && isFinite(res)) {
         return { val: res, display: res.toFixed(2) };
@@ -256,7 +256,7 @@ export default function RealisasiRoTable() {
   const [editedCells, setEditedCells] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<
-    "all" | "tercapai" | "belum" | "tahunan" | "edited"
+    "all" | "tahunan" | "edited"
   >("all");
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -509,6 +509,10 @@ export default function RealisasiRoTable() {
 
   // Filtering & Search
   const filteredRows = useMemo(() => {
+    // Tombol filter Tahunan/Diubah hanya tampil bila ada datanya; bila datanya sudah tidak ada
+    // (mis. setelah simpan atau ganti bulan), filter dianggap mati agar tabel tidak kosong tanpa jalan kembali.
+    const hasEdits = Object.keys(editedCells).length > 0;
+    const hasAnnual = rows.some((r) => r.status === "na" || !!r.is_annual_target);
     return rows.filter((r) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -525,10 +529,10 @@ export default function RealisasiRoTable() {
         }
       }
 
-      if (filterStatus === "tercapai") return r.status === "tercapai";
-      if (filterStatus === "belum") return r.status === "belum";
-      if (filterStatus === "tahunan") return r.status === "na" || !!r.is_annual_target;
-      if (filterStatus === "edited") {
+      if (filterStatus === "tahunan" && hasAnnual) {
+        return r.status === "na" || !!r.is_annual_target;
+      }
+      if (filterStatus === "edited" && hasEdits) {
         const hasEditedTarget = isCellEdited(r.target_tahunan?.cell);
         const hasEditedMonth = Object.values(r.month_columns || (r as any).month_data || {}).some((c: any) =>
           isCellEdited(c?.cell),
@@ -983,7 +987,7 @@ export default function RealisasiRoTable() {
 
   if (showYearList) {
     return (
-      <div className="space-y-4 sm:space-y-5">
+      <div className="space-y-3">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <Link href="/siproval/tu" className="hover:text-[#005baa]">
@@ -1013,42 +1017,42 @@ export default function RealisasiRoTable() {
         )}
 
         {/* Overview Cards (Sama persis seperti Budget Mapping) */}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   Total Tahun
                 </p>
-                <p className="mt-1 text-xl font-bold text-slate-900">
+                <p className="mt-0.5 text-base font-bold leading-tight text-slate-900">
                   {roYears.length}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   Realisasi RO
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-900">Per Tahun</p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
+                <p className="mt-0.5 text-xs font-bold leading-tight text-slate-900">Per Tahun</p>
+                <p className="text-[10px] leading-snug text-slate-500">
                   Data capaian output dan target tahunan
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
+          <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   Sumber Data
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-900">Database Lokal</p>
-                <p className="mt-0.5 text-[11px] text-slate-500 truncate max-w-44">
+                <p className="mt-0.5 text-xs font-bold leading-tight text-slate-900">Database Lokal</p>
+                <p className="text-[10px] leading-snug text-slate-500 truncate max-w-44">
                   Tersinkron Otomatis RHPK
                 </p>
               </div>
@@ -1059,10 +1063,10 @@ export default function RealisasiRoTable() {
         {/* Header section with Action Buttons */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 sm:text-lg">
+            <h2 className="text-sm font-bold text-slate-900">
               Daftar Tahun Realisasi RO
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-[11px] text-slate-500">
               Pilih tahun yang ingin kamu kelola untuk melihat rincian capaian output dan target bulanan.
             </p>
           </div>
@@ -1076,7 +1080,7 @@ export default function RealisasiRoTable() {
                 setNewYearName(`Realisasi RO ${nextYear}`);
                 setShowCreateYearModal(true);
               }}
-              className="inline-flex items-center rounded-xl bg-[#005baa] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#004b8d] active:scale-95"
+              className="inline-flex items-center rounded-lg bg-[#005baa] px-3 py-1.5 text-[11px] font-bold text-white shadow-xs transition hover:bg-[#004b8d] active:scale-95"
             >
               <span>Buat Tahun Baru</span>
             </button>
@@ -1088,7 +1092,7 @@ export default function RealisasiRoTable() {
                 setUploadYear(activeYear);
                 setUploadFile(null);
               }}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-95"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-95"
             >
               <span>Tambah File Excel RO</span>
             </button>
@@ -1096,7 +1100,7 @@ export default function RealisasiRoTable() {
         </div>
 
         {/* Grid of Year Cards */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {roYears.map((item) => (
             <div
               key={item.year}
@@ -1106,31 +1110,31 @@ export default function RealisasiRoTable() {
                 fetchData(selectedMonth, item.year);
                 router.push(`/siproval/tu/realisasi-ro?year=${item.year}`);
               }}
-              className="group block cursor-pointer rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition duration-200 hover:border-blue-200 hover:shadow-md"
+              className="group block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-xs transition duration-200 hover:border-blue-200 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-lg bg-blue-50 px-2 py-0.5 text-xs font-bold text-[#005baa]">
+                <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-[#005baa]">
                   TA {item.year}
                 </span>
                 {item.is_locked && (
-                  <span className="shrink-0 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                  <span className="shrink-0 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-1 py-px text-[9px] font-bold text-emerald-700">
                     File Fix
                   </span>
                 )}
               </div>
 
-              <h3 className="mt-2.5 truncate text-sm font-bold text-slate-900 group-hover:text-[#005baa]">
+              <h3 className="mt-2 truncate text-xs font-bold text-slate-900 group-hover:text-[#005baa]">
                 Realisasi RO {item.year}
               </h3>
-              <p className="mt-0.5 truncate text-[11px] text-slate-500" title={item.spreadsheet_name || undefined}>
+              <p className="mt-0.5 truncate text-[10px] text-slate-500" title={item.spreadsheet_name || undefined}>
                 {item.spreadsheet_name || "Pemantauan Rincian Output & Target"}
               </p>
-              <p className="mt-1.5 text-[11px] text-slate-500">
+              <p className="mt-1 text-[10px] text-slate-500">
                 Diunggah: {item.uploaded_at_formatted || "-"}
               </p>
 
-              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs">
-                <span className="font-semibold text-[#005baa]">Buka Rincian &rarr;</span>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
+                <span className="whitespace-nowrap font-semibold text-[#005baa]">Buka Rincian &rarr;</span>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1140,7 +1144,7 @@ export default function RealisasiRoTable() {
                   }}
                   disabled={deletingYear === item.year}
                   title={`Hapus Tahun Anggaran ${item.year}`}
-                  className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                  className="rounded-md px-1 py-0.5 text-[10px] font-semibold text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
                 >
                   {deletingYear === item.year ? "Menghapus..." : "Hapus"}
                 </button>
@@ -1601,46 +1605,18 @@ export default function RealisasiRoTable() {
               </button>
             </div>
 
-            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+            {(tahunanCount > 0 || pendingCount > 0) && (
+              <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+            )}
 
-            {/* Filter Status buttons */}
-            <button
-              type="button"
-              onClick={() => setFilterStatus("all")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                filterStatus === "all"
-                  ? "bg-slate-200 text-slate-800"
-                  : "text-slate-500 hover:bg-slate-100"
-              }`}
-            >
-              Semua ({totalRO})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterStatus("tercapai")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                filterStatus === "tercapai"
-                  ? "bg-emerald-600 text-white"
-                  : "text-emerald-700 hover:bg-emerald-50"
-              }`}
-            >
-              Tercapai ({tercapaiCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterStatus("belum")}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                filterStatus === "belum"
-                  ? "bg-amber-600 text-white"
-                  : "text-amber-700 hover:bg-amber-50"
-              }`}
-            >
-              Belum ({belumTercapaiCount})
-            </button>
+            {/* Filter tambahan: klik sekali untuk menyaring, klik lagi untuk kembali ke semua baris */}
             {tahunanCount > 0 && (
               <button
                 type="button"
-                onClick={() => setFilterStatus("tahunan")}
+                aria-pressed={filterStatus === "tahunan"}
+                onClick={() =>
+                  setFilterStatus(filterStatus === "tahunan" ? "all" : "tahunan")
+                }
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                   filterStatus === "tahunan"
                     ? "bg-slate-600 text-white"
@@ -1653,7 +1629,10 @@ export default function RealisasiRoTable() {
             {pendingCount > 0 && (
               <button
                 type="button"
-                onClick={() => setFilterStatus("edited")}
+                aria-pressed={filterStatus === "edited"}
+                onClick={() =>
+                  setFilterStatus(filterStatus === "edited" ? "all" : "edited")
+                }
                 className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                   filterStatus === "edited"
                     ? "bg-indigo-600 text-white"

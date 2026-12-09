@@ -738,18 +738,7 @@ export default function RekapRhpkModule({
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {onChangeView && (
               <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
-                <button
-                  type="button"
-                  onClick={() => onChangeView("rekap")}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    activeView === "rekap"
-                      ? "bg-white text-[#005baa] shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <Icon icon="solar:clipboard-check-bold" width={14} />
-                  <span>Rekap RHPK Digital</span>
-                </button>
+                {/* Urutan sama dengan halaman Rekap RHPK: Tabel File Rekap Balai lebih dulu */}
                 <button
                   type="button"
                   onClick={() => onChangeView("sheet")}
@@ -761,6 +750,18 @@ export default function RekapRhpkModule({
                 >
                   <Icon icon="solar:table-2-bold" width={14} />
                   <span>{sheetViewLabel || "Tabel File Rekap Balai"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeView("rekap")}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    activeView === "rekap"
+                      ? "bg-white text-[#005baa] shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon icon="solar:clipboard-check-bold" width={14} />
+                  <span>Rekap RHPK Digital</span>
                 </button>
               </div>
             )}

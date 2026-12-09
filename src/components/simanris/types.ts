@@ -953,7 +953,13 @@ export type SimanrisAbility =
   | "manris.export"
   | "survey.fill"
   | "survey.results"
-  | "survey.manage";
+  | "survey.manage"
+  | "testing.entry"
+  | "testing.monitor"
+  | "user.manage"
+  | "team.manage"
+  | "katim.manage"
+  | "submission_period.manage";
 
 /** Respons GET /api/simanris/me */
 export interface SimanrisMe {
@@ -972,6 +978,9 @@ export interface SimanrisMe {
   simanris_function_name: string | null;
   is_simanris_pic: boolean;
   pic_function_ids: number[];
+  /** Anggota Tim Manris (bbpo_auth.anggotas) dan fungsi SIMANRIS timnya. */
+  is_tim_manris?: boolean;
+  team_function_ids?: number[];
   is_authenticated: boolean;
   permissions: SimanrisAbility[];
   /** Izin berlingkup fungsi → daftar ID fungsi SIMANRIS yang diizinkan. */
@@ -1195,4 +1204,416 @@ export interface SurveyMyResponse extends Omit<SurveyHistoryItem, "answered_coun
       other_text: string | null;
     }[];
   }[];
+}
+
+// ============================================================================
+// Fase 3 — Usulan Risiko
+// ============================================================================
+
+export type RiskProposalStatus = "submitted" | "reviewed" | "accepted" | "rejected";
+
+export const RISK_PROPOSAL_STATUS_LABELS: Record<RiskProposalStatus, string> = {
+  submitted: "Diajukan",
+  reviewed: "Ditinjau",
+  accepted: "Diterima",
+  rejected: "Ditolak",
+};
+
+export interface RiskProposalItem {
+  id: number;
+  period_id: number;
+  period_name: string | null;
+  function_id: number;
+  function_code: string | null;
+  function_name: string | null;
+  risk_description: string;
+  cause_or_reason: string;
+  potential_impact: string | null;
+  status: RiskProposalStatus;
+  status_label: string;
+  review_notes: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  submitted_by_name: string;
+  submitted_by_group_jabatan: string | null;
+  submitted_by_function_name: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  is_mine: boolean;
+  can_edit: boolean;
+  can_delete: boolean;
+  can_review: boolean;
+}
+
+export interface RiskProposalSummary {
+  total: number;
+  mine: number;
+  by_status: Record<RiskProposalStatus, number>;
+  by_function: {
+    function_id: number;
+    code: string;
+    name: string;
+    total: number;
+    by_status: Record<RiskProposalStatus, number>;
+  }[];
+}
+
+export interface SimanrisPagination {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface RiskProposalListData {
+  items: RiskProposalItem[];
+  pagination: SimanrisPagination;
+  summary: RiskProposalSummary;
+}
+
+export interface RiskProposalFilters {
+  period_id?: number | "";
+  function_id?: number | "";
+  status?: RiskProposalStatus | "";
+  search?: string;
+  mine_only?: boolean;
+  page?: number;
+  per_page?: number;
+}
+
+export interface RiskProposalPayload {
+  period_id: number;
+  function_id: number;
+  risk_description: string;
+  cause_or_reason: string;
+  potential_impact?: string | null;
+}
+
+// ============================================================================
+// Fase 4 — Usulan Manris
+// ============================================================================
+
+export type ManrisChangeType = "same_as_last_year" | "new_only" | "modified_only" | "both";
+export type ManrisVerificationStatus = "pending" | "verified" | "revision";
+
+export const MANRIS_VERIFICATION_LABELS: Record<ManrisVerificationStatus, string> = {
+  pending: "Menunggu verifikasi",
+  verified: "Terverifikasi",
+  revision: "Perlu perbaikan",
+};
+
+export interface ManrisProposalItem {
+  id: number;
+  period_id: number;
+  period_name: string | null;
+  function_id: number;
+  function_code: string | null;
+  function_name: string | null;
+  total_risks: number;
+  has_risk_changes: boolean;
+  change_type: ManrisChangeType;
+  change_type_label: string;
+  new_risk_count: number;
+  modified_risk_count: number;
+  change_summary: string | null;
+  supporting_drive_link: string;
+  notulensi_text: string | null;
+  notulensi_link: string | null;
+  notulensi_file: { original_name: string | null; size: number | null; mime: string | null } | null;
+  verification_status: ManrisVerificationStatus;
+  verification_label: string;
+  verification_notes: string | null;
+  verified_by_name: string | null;
+  verified_at: string | null;
+  submitted_by_name: string;
+  submitted_by_function_name: string | null;
+  updated_by_name: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  is_mine: boolean;
+  can_edit: boolean;
+  can_delete: boolean;
+  can_verify: boolean;
+}
+
+export interface ManrisCompletenessFunction {
+  function_id: number;
+  code: string;
+  name: string;
+  reported: boolean;
+  proposal_id: number | null;
+  total_risks: number | null;
+  new_risk_count: number | null;
+  modified_risk_count: number | null;
+  change_type: ManrisChangeType | null;
+  change_type_label: string | null;
+  verification_status: ManrisVerificationStatus | null;
+  submitted_by_name: string | null;
+  updated_at: string | null;
+}
+
+export interface ManrisCompleteness {
+  period_id: number;
+  period_name: string | null;
+  functions_total: number;
+  functions_reported: number;
+  total_risks: number;
+  total_new: number;
+  total_modified: number;
+  functions: ManrisCompletenessFunction[];
+}
+
+export interface ManrisProposalListData {
+  items: ManrisProposalItem[];
+  pagination: SimanrisPagination;
+  completeness: ManrisCompleteness | null;
+}
+
+export interface ManrisProposalFilters {
+  period_id?: number | "";
+  function_id?: number | "";
+  verification_status?: ManrisVerificationStatus | "";
+  search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface ManrisProposalPayload {
+  period_id: number;
+  function_id: number;
+  total_risks: number;
+  has_risk_changes: boolean;
+  change_type?: Exclude<ManrisChangeType, "same_as_last_year"> | null;
+  new_risk_count?: number;
+  modified_risk_count?: number;
+  change_summary?: string | null;
+  supporting_drive_link: string;
+  notulensi_text?: string | null;
+  notulensi_link?: string | null;
+  notulensi_file?: File | null;
+  remove_notulensi_file?: boolean;
+}
+
+// ===================================================================== Modul PIC SIMANRIS
+
+export type SubmissionType = "survey" | "risk_proposal" | "manris_proposal";
+export type SubmissionState = "upcoming" | "open" | "ended" | "closed";
+
+export const SUBMISSION_STATE_STYLES: Record<SubmissionState, string> = {
+  upcoming: "border-slate-200 bg-slate-50 text-slate-700",
+  open: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  ended: "border-amber-200 bg-amber-50 text-amber-800",
+  closed: "border-red-200 bg-red-50 text-red-700",
+};
+
+export interface SubmissionPeriodItem {
+  id: number;
+  name: string;
+  submission_type: SubmissionType;
+  type_label: string;
+  year: number;
+  semester: number | null;
+  period_id: number | null;
+  period: { id: number; period_name: string; year: number; semester: number } | null;
+  starts_at: string;
+  ends_at: string;
+  status: "active" | "closed";
+  state: SubmissionState;
+  state_label: string;
+  notes: string | null;
+  closed_at: string | null;
+  reopened_at: string | null;
+  created_by_name: string | null;
+  updated_by_name: string | null;
+  updated_at: string | null;
+  can_delete: boolean;
+  can_close: boolean;
+  can_reopen: boolean;
+}
+
+export interface SubmissionPeriodListData {
+  items: SubmissionPeriodItem[];
+  types: { value: SubmissionType; label: string }[];
+}
+
+export interface SubmissionPeriodPayload {
+  name: string;
+  submission_type: SubmissionType;
+  year: number;
+  semester: number | null;
+  period_id: number | null;
+  /** "YYYY-MM-DDTHH:mm" dalam WITA */
+  starts_at: string;
+  ends_at: string;
+  notes?: string | null;
+}
+
+export interface SubmissionStatus {
+  submission_type: SubmissionType;
+  type_label: string;
+  enforced: boolean;
+  is_open: boolean;
+  current: SubmissionPeriodItem | null;
+  next: SubmissionPeriodItem | null;
+  message: string | null;
+}
+
+export interface ManrisTeamMember {
+  id: number;
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  nip: string | null;
+  is_active: boolean;
+  group_jabatan: string | null;
+  employee_fungsi_name: string | null;
+  cross_function: boolean;
+  joined_at: string | null;
+}
+
+export interface ManrisTeamKatimOption {
+  katim_id: number;
+  user_id: string;
+  name: string;
+  iksk_id: number | null;
+  iksk_label: string | null;
+}
+
+export interface ManrisTeam {
+  key: string;
+  nama_tim: string;
+  fungsi_id: number | null;
+  fungsi_name: string | null;
+  simanris_function_id: number | null;
+  katim: ManrisTeamKatimOption | null;
+  katim_inconsistent: boolean;
+  member_count: number;
+  members: ManrisTeamMember[];
+}
+
+export interface ManrisTeamListData {
+  schema_ready: boolean;
+  message: string | null;
+  teams: ManrisTeam[];
+  summary: { teams: number; members: number };
+  options: {
+    fungsis: { id: number; name: string; simanris_function_id: number | null }[];
+    katims: ManrisTeamKatimOption[];
+    team_names: string[];
+  };
+}
+
+export interface ManrisTeamHistoryItem {
+  id: number;
+  action: string;
+  by: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string | null;
+}
+
+export interface KatimAssignmentKatim {
+  katim_id: number;
+  user_id: string;
+  name: string;
+  nip: string | null;
+  fungsi_name: string | null;
+  is_active: boolean;
+  is_primary: boolean;
+}
+
+export interface KatimAssignmentItem {
+  iksk_id: number;
+  nomor: number | null;
+  kode: string | null;
+  name: string;
+  sasaran: string | null;
+  katims: KatimAssignmentKatim[];
+  function_id: number | null;
+  function_name: string | null;
+  primary_katim_user_id: string | null;
+  primary_katim_name: string | null;
+  primary_valid: boolean;
+  notes: string | null;
+  updated_by_name: string | null;
+  updated_at: string | null;
+  issues: string[];
+}
+
+export interface KatimAssignmentListData {
+  items: KatimAssignmentItem[];
+  summary: { iksk_total: number; with_function: number; multi_katim: number; needs_attention: number };
+  functions: { id: number; code: string; name: string }[];
+}
+
+export interface KatimAssignmentHistoryItem {
+  id: number;
+  by: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  created_at: string | null;
+}
+
+export type ManagedUserRole = "pic_simanris" | "tim_manris" | "katim" | "pimpinan" | "staf";
+
+export const MANAGED_USER_ROLE_LABELS: Record<ManagedUserRole, string> = {
+  pic_simanris: "PIC SIMANRIS",
+  tim_manris: "Tim Manris",
+  katim: "Katim",
+  pimpinan: "Pimpinan",
+  staf: "Staf",
+};
+
+export interface ManagedUser {
+  id: string;
+  name: string;
+  email: string | null;
+  nip: string | null;
+  jabatan: string | null;
+  is_active: boolean;
+  group_jabatan: string | null;
+  auth_fungsi_id: number | null;
+  auth_fungsi_name: string | null;
+  simanris_function_id: number | null;
+  simanris_function_name: string | null;
+  roles: ManagedUserRole[];
+  is_pic_simanris: boolean;
+  admin_record_id: number | null;
+  admin_record_active: boolean | null;
+  pic_functions: string[];
+  teams: { nama_tim: string; fungsi_id: number | null; fungsi_name: string | null }[];
+  katim_iksks: { iksk_id: number; label: string; is_primary: boolean }[];
+}
+
+export interface ManagedUserListData {
+  items: ManagedUser[];
+  pagination: SimanrisPagination;
+  summary: { total: number; active: number; pic_simanris: number; tim_manris: number; katim: number; without_function: number };
+  team_schema_ready: boolean;
+  functions: { id: number; code: string; name: string }[];
+}
+
+export interface TestingMonitoringRow {
+  period_id: number;
+  period_name: string;
+  year: number;
+  semester: number;
+  function_id: number | null;
+  function_code: string | null;
+  function_name: string;
+  total_eligible: number;
+  not_started: number;
+  draft: number;
+  completed: number;
+  completion_percentage: number;
+  last_updated: string | null;
+}
+
+export interface TestingMonitoringData {
+  rows: TestingMonitoringRow[];
+  totals: { total_eligible: number; not_started: number; draft: number; completed: number; completion_percentage: number };
+  eligibility_rule: string;
+  filters: {
+    periods: { id: number; year: number; semester: number; period_name: string }[];
+    functions: { id: number; code: string; name: string }[];
+  };
 }
