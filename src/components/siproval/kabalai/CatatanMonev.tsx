@@ -4,15 +4,17 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
-import TargetRealisasiTuChart from "@/components/siproval/tu/TargetRealisasiTuChart";
+// Grafik disembunyikan sementara (9 Des 2026):
+// import TargetRealisasiTuChart from "@/components/siproval/tu/TargetRealisasiTuChart";
 import SimetrisNkoDashboard from "../dashboard/SimetrisNkoDashboard";
 import IkskMonitoringSection, {
   IKSK_MONTHS,
+  IKSK_RINCIAN_TABLE_VISIBLE,
   IkskFilter,
 } from "../dashboard/IkskMonitoringSection";
 
 // Dashboard Kepala Balai memakai tata letak & komponen yang sama dengan Dashboard Katim dan TU
-// (banner, monitoring capaian IKSK, NKO & Kerangka Kerja Logis, grafik TU), dengan tombol khusus pimpinan.
+// (banner, monitoring capaian IKSK, NKO & Kerangka Kerja Logis), dengan tombol khusus pimpinan.
 // Seluruh tampilan untuk Kepala Balai bersifat baca saja; arahan diberikan lewat menu Monitoring & Evaluasi.
 const BANNER_BUTTON_BASE =
   "inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs transition active:scale-95";
@@ -69,13 +71,15 @@ export default function CatatanMonev() {
             <Link href={KABALAI_RHPK_PATH} className={BANNER_BUTTON_PRIMARY}>
               <span>RHPK (Read-Only)</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => setFilterRequest({ filter: "belum", nonce: Date.now() })}
-              className={BANNER_BUTTON_WARNING}
-            >
-              <span>IKSK Belum Tercapai ({counts.belum})</span>
-            </button>
+            {IKSK_RINCIAN_TABLE_VISIBLE && (
+              <button
+                type="button"
+                onClick={() => setFilterRequest({ filter: "belum", nonce: Date.now() })}
+                className={BANNER_BUTTON_WARNING}
+              >
+                <span>IKSK Belum Tercapai ({counts.belum})</span>
+              </button>
+            )}
             <Link href={KABALAI_ARAHAN_PATH} className={BANNER_BUTTON_GHOST}>
               <span>Tambah Arahan Pimpinan</span>
             </Link>
@@ -104,7 +108,8 @@ export default function CatatanMonev() {
               hideTopBar={true}
             />
 
-            <TargetRealisasiTuChart isKabalaiView={true} />
+            {/* Grafik disembunyikan sementara (permintaan 9 Des 2026); buka komentar ini dan import-nya untuk mengaktifkan kembali.
+            <TargetRealisasiTuChart isKabalaiView={true} /> */}
           </div>
         }
       />

@@ -38,6 +38,7 @@ import {
   getMonthColor,
 } from "./table/constants/tableConstants";
 import { computePagination, paginateRows } from "./table/utils/pagination";
+import { registeredKatimIds } from "./table/utils/accountNames";
 import {
   getFillModeColumnKeys,
   getFillModeMonths,
@@ -148,6 +149,7 @@ import {
   getMonthNumberFromText,
   getRowExplicitMonth,
   formatDisplayCellValue,
+  toSafeLinkUrl,
 } from "./table/utils/tableFormatting";
 
 export {
@@ -4540,13 +4542,15 @@ export default function TestLocalTableKatim({
                             const isCollabNumeric =
                               col.type !== "formula" &&
                               col.type !== "readonly" &&
+                              // sama dengan backend: kolom kumulatif biasa tidak dijumlahkan antar-Katim
+                              col.type !== "editable_cumulative" &&
                               !isCollab &&
                               // kolom teks (link/URL data dukung, bukti, dokumen) bukan angka kolaboratif
                               !/(link|url|tautan|data\s*dukung|bukti|dokumen|nama|alamat|uraian)/i.test(
                                 col.label || "",
                               ) &&
-                              Array.isArray(col.allowed_katim_ids) &&
-                              col.allowed_katim_ids.length > 1;
+                              // satu kolom = satu Katim: hanya akun terdaftar sebagai Katim yang dihitung
+                              registeredKatimIds(col.allowed_katim_ids, katims).length > 1;
 
                             if (isCollabNumeric) {
                               const contribs = (row.cells?.[
@@ -4681,6 +4685,7 @@ export default function TestLocalTableKatim({
 
                             // Kolom standar editable (input angka/teks)
                             if (canEditCell) {
+                              const editableLinkUrl = toSafeLinkUrl(val);
                               return (
                                 <td
                                   key={col.key}
@@ -4690,6 +4695,17 @@ export default function TestLocalTableKatim({
                                       : "bg-emerald-50/20"
                                   }`}
                                 >
+                                  {editableLinkUrl && (
+                                    <a
+                                      href={editableLinkUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="mb-1 inline-block text-[10px] font-semibold text-[#005baa] underline hover:text-[#004281]"
+                                      title={editableLinkUrl}
+                                    >
+                                      Buka tautan
+                                    </a>
+                                  )}
                                   {col.col_letter === "D" ||
                                   (col.label || "")
                                     .toLowerCase()
@@ -4946,13 +4962,26 @@ export default function TestLocalTableKatim({
                                 <div className="flex items-center justify-between gap-1.5">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span>
-                                      <FormulaCellValue
-                                        row={row}
-                                        col={col}
-                                        columns={effectiveColumnsSchema}
-                                      >
-                                        {formatDisplayCellValue(val, col)}
-                                      </FormulaCellValue>
+                                      {toSafeLinkUrl(val) ? (
+                                        // Link data dukung dsb.: bisa diklik, dibuka di tab baru
+                                        <a
+                                          href={toSafeLinkUrl(val) as string}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="break-all text-[#005baa] underline hover:text-[#004281]"
+                                          title={String(val)}
+                                        >
+                                          Buka tautan
+                                        </a>
+                                      ) : (
+                                        <FormulaCellValue
+                                          row={row}
+                                          col={col}
+                                          columns={effectiveColumnsSchema}
+                                        >
+                                          {formatDisplayCellValue(val, col)}
+                                        </FormulaCellValue>
+                                      )}
                                     </span>
                                     {showStatusBadge &&
                                       (isRowFilled ? (

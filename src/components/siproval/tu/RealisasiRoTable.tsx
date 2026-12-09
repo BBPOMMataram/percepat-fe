@@ -185,7 +185,25 @@ type FileInfo = {
   status_label?: string;
 };
 
-export default function RealisasiRoTable() {
+export interface RealisasiRoTableProps {
+  /** Baca saja (mis. Katim): sel tidak bisa diubah, tombol simpan/unggah/hapus/sinkron disembunyikan */
+  readOnly?: boolean;
+  /** Prefiks endpoint baca (tahun & data). TU: "/api/tu"; Katim: "/api/katim" */
+  apiPrefix?: string;
+  /** Alamat halaman ini (dipakai untuk pindah tahun) */
+  pagePath?: string;
+  /** Tautan & label induk pada breadcrumb */
+  parentHref?: string;
+  parentLabel?: string;
+}
+
+export default function RealisasiRoTable({
+  readOnly = false,
+  apiPrefix = "/api/tu",
+  pagePath = "/siproval/tu/realisasi-ro",
+  parentHref = "/siproval/tu",
+  parentLabel = "Tata Usaha",
+}: RealisasiRoTableProps = {}) {
   const { user } = useSelector((state: RootState) => state.auth);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -266,7 +284,7 @@ export default function RealisasiRoTable() {
   const fetchRoYears = async () => {
     try {
       const query = user?.id ? `?user_id=${user.id}` : "";
-      const res = await api.get(`${baseUrl}/api/tu/realisasi-ro-years${query}`);
+      const res = await api.get(`${baseUrl}${apiPrefix}/realisasi-ro-years${query}`);
       const list = res.data?.data?.years || res.data?.years || [];
       if (Array.isArray(list) && list.length > 0) {
         setRoYears(list);
@@ -300,7 +318,7 @@ export default function RealisasiRoTable() {
       await fetchRoYears();
       setActiveYear(newYearInput);
       setShowYearList(false);
-      router.push(`/siproval/tu/realisasi-ro?year=${newYearInput}`);
+      router.push(`${pagePath}?year=${newYearInput}`);
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || "Gagal menambahkan tahun anggaran baru.");
     } finally {
@@ -332,7 +350,7 @@ export default function RealisasiRoTable() {
       await fetchRoYears();
       setActiveYear(uploadYear);
       setShowYearList(false);
-      router.push(`/siproval/tu/realisasi-ro?year=${uploadYear}`);
+      router.push(`${pagePath}?year=${uploadYear}`);
     } catch (err: any) {
       setErrorMsg(err.response?.data?.message || "Gagal mengunggah file Excel.");
     } finally {
@@ -374,7 +392,7 @@ export default function RealisasiRoTable() {
       const query = user?.id
         ? `?month=${month}&user_id=${user.id}`
         : `?month=${month}`;
-      const res = await api.get(`${baseUrl}/api/tu/realisasi-ro/${targetYear}${query}`);
+      const res = await api.get(`${baseUrl}${apiPrefix}/realisasi-ro/${targetYear}${query}`);
 
       if (res.data && res.data.data) {
         const d = res.data.data;
@@ -413,6 +431,7 @@ export default function RealisasiRoTable() {
 
   // Handle cell edit
   const handleCellChange = (cellCoord: string, value: string) => {
+    if (readOnly) return;
     setEditedCells((prev) => ({
       ...prev,
       [cellCoord]: value,
@@ -721,6 +740,7 @@ export default function RealisasiRoTable() {
             <input
               type="text"
               value={cellVal}
+              readOnly={readOnly}
               onChange={(e) => handleCellChange(cellCoord, e.target.value)}
               placeholder={displayCap ? `${displayCap}%` : "0%"}
               className={`w-full rounded-md border text-center font-mono text-[11px] font-bold px-1 py-1 transition focus:outline-none focus:ring-2 focus:ring-[#005baa] ${
@@ -775,6 +795,7 @@ export default function RealisasiRoTable() {
             <input
               type="text"
               value={cellVal}
+              readOnly={readOnly}
               onChange={(e) => handleCellChange(cellCoord, e.target.value)}
               className={`w-full rounded-lg border text-center font-mono text-xs font-bold px-2 py-1 transition focus:outline-none focus:ring-2 focus:ring-[#005baa] ${
                 isEdited
@@ -813,7 +834,8 @@ export default function RealisasiRoTable() {
           <textarea
             rows={2}
             value={cellVal === "-" ? "" : cellVal}
-            onChange={(e) => handleCellChange(cellCoord, e.target.value)}
+            readOnly={readOnly}
+              onChange={(e) => handleCellChange(cellCoord, e.target.value)}
             placeholder="Isi catatan..."
             className={`w-full rounded-lg border text-xs px-2 py-1 leading-relaxed transition resize-y focus:outline-none focus:ring-2 focus:ring-[#005baa] ${
               isEdited
@@ -836,7 +858,8 @@ export default function RealisasiRoTable() {
         <input
           type="text"
           value={cellVal === "-" ? "" : cellVal}
-          onChange={(e) => handleCellChange(cellCoord, e.target.value)}
+          readOnly={readOnly}
+              onChange={(e) => handleCellChange(cellCoord, e.target.value)}
           className={`w-full rounded-lg border text-xs px-2 py-1 transition focus:outline-none focus:ring-2 focus:ring-[#005baa] ${
             isEdited
               ? "bg-amber-50 border-amber-400 text-amber-900 ring-1 ring-amber-400"
@@ -990,8 +1013,8 @@ export default function RealisasiRoTable() {
       <div className="space-y-3">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Link href="/siproval/tu" className="hover:text-[#005baa]">
-            Tata Usaha
+          <Link href={parentHref} className="hover:text-[#005baa]">
+            {parentLabel}
           </Link>
           <Icon icon="solar:alt-arrow-right-linear" width={14} className="text-slate-400" />
           <span className="font-bold text-slate-800">Realisasi RO</span>
@@ -1072,6 +1095,8 @@ export default function RealisasiRoTable() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {!readOnly && (
+              <>
             <button
               type="button"
               onClick={() => {
@@ -1096,6 +1121,8 @@ export default function RealisasiRoTable() {
             >
               <span>Tambah File Excel RO</span>
             </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -1108,7 +1135,7 @@ export default function RealisasiRoTable() {
                 setActiveYear(item.year);
                 setShowYearList(false);
                 fetchData(selectedMonth, item.year);
-                router.push(`/siproval/tu/realisasi-ro?year=${item.year}`);
+                router.push(`${pagePath}?year=${item.year}`);
               }}
               className="group block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 shadow-xs transition duration-200 hover:border-blue-200 hover:shadow-md"
             >
@@ -1135,6 +1162,7 @@ export default function RealisasiRoTable() {
 
               <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
                 <span className="whitespace-nowrap font-semibold text-[#005baa]">Buka Rincian &rarr;</span>
+                {!readOnly && (
                 <button
                   type="button"
                   onClick={(e) => {
@@ -1148,6 +1176,7 @@ export default function RealisasiRoTable() {
                 >
                   {deletingYear === item.year ? "Menghapus..." : "Hapus"}
                 </button>
+                )}
               </div>
             </div>
           ))}
@@ -1294,10 +1323,10 @@ export default function RealisasiRoTable() {
               className="flex items-center gap-1.5 text-xs text-slate-500"
             >
               <Link
-                href="/siproval/tu"
+                href={parentHref}
                 className="hover:text-[#005baa] transition"
               >
-                Tata Usaha
+                {parentLabel}
               </Link>
               <Icon
                 icon="solar:alt-arrow-right-linear"
@@ -1308,7 +1337,7 @@ export default function RealisasiRoTable() {
                 type="button"
                 onClick={() => {
                   setShowYearList(true);
-                  router.push("/siproval/tu/realisasi-ro");
+                  router.push(pagePath);
                 }}
                 className="hover:text-[#005baa] transition"
               >
@@ -1332,7 +1361,7 @@ export default function RealisasiRoTable() {
                   const y = Number(e.target.value);
                   setActiveYear(y);
                   fetchData(selectedMonth, y);
-                  router.push(`/siproval/tu/realisasi-ro?year=${y}`);
+                  router.push(`${pagePath}?year=${y}`);
                 }}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-[#005baa] focus:border-[#005baa] focus:outline-none"
               >
@@ -1375,6 +1404,8 @@ export default function RealisasiRoTable() {
               </button>
             )}
 
+            {!readOnly && (
+              <>
             {/* Primary Navigation: Eksport Laporan Berita Acara */}
             <Link
               href={`/siproval/tu/laporan-evaluasi?year=${activeYear}&month=${encodeURIComponent(selectedMonth)}`}
@@ -1414,6 +1445,8 @@ export default function RealisasiRoTable() {
             >
               <span>Unggah Excel</span>
             </button>
+              </>
+            )}
 
             {/* Utility Action: Refresh Data */}
             <button
@@ -1887,6 +1920,7 @@ export default function RealisasiRoTable() {
                         <input
                           type="text"
                           value={tgtTahunanVal}
+                          readOnly={readOnly}
                           onChange={(e) =>
                             handleCellChange(tgtTahunanCellCoord, e.target.value)
                           }

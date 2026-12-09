@@ -7,6 +7,7 @@ import { Icon } from "@iconify/react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import api from "@/utils/api";
+import { useConfirmAction } from "@/components/siproval/katim/table/components/useConfirmAction";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000";
@@ -90,6 +91,8 @@ const QUARTERS: QuarterConfig[] = [
 ];
 
 export default function MatriksRekomendasiTu() {
+  // Konfirmasi bersama untuk aksi yang mengubah/menghapus data (dialog Batal / Ya, Lanjutkan)
+  const { confirmAction, confirmDialog } = useConfirmAction();
   const { user } = useSelector((state: RootState) => state.auth);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -382,13 +385,13 @@ export default function MatriksRekomendasiTu() {
       ? "Semua Triwulan (TW 1 s/d TW 4)"
       : `${q} (Bulan ${qCfg?.month || ""})`;
 
-    if (
-      !confirm(
-        `Tarik data indikator, kendala, rekomendasi, dan RTL untuk ${label} dari Tab 'A. Capaian RAPK Mataram'?\n\nData kendala & rekomendasi di database akan disinkronkan sesuai data file recap RAPK.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: "Tarik data dari Rekap RAPK?",
+      message: `Data indikator, kendala, rekomendasi, dan RTL untuk ${label} akan ditarik dari Tab 'A. Capaian RAPK Mataram'.`,
+      target: `Matriks Rekomendasi Tahun ${selectedYear}`,
+      note: "Data kendala & rekomendasi di database akan disinkronkan sesuai file rekap RAPK.",
+    });
+    if (!confirmed) return;
     setSyncing(true);
     setError("");
     setNotification(null);
@@ -607,7 +610,14 @@ export default function MatriksRekomendasiTu() {
   };
 
   const handleDeleteItem = async (id: number, no: number) => {
-    if (!confirm(`Hapus baris rekomendasi No. ${no}?`)) return;
+    const confirmed = await confirmAction({
+      danger: true,
+      title: "Hapus baris rekomendasi?",
+      message: "Baris ini akan dihapus dari Matriks Rekomendasi.",
+      target: `Rekomendasi No. ${no}`,
+      note: "Tindakan ini tidak bisa dibatalkan.",
+    });
+    if (!confirmed) return;
     try {
       const query = user?.id ? `?user_id=${encodeURIComponent(String(user.id))}` : "";
       await api.delete(`${baseUrl}/api/tu/matriks-rekomendasi/${id}${query}`);
@@ -881,6 +891,8 @@ export default function MatriksRekomendasiTu() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
+
       {/* Compact Header & Prioritized Action Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
         <div>

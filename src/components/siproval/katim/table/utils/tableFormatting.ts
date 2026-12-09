@@ -432,3 +432,18 @@ export const formatDisplayCellValue = (val: any, col?: any): string => {
 
   return String(val);
 };
+
+/**
+ * Alamat tautan yang aman untuk dibuka dari sel tabel (mis. kolom "Link Data Dukung").
+ * Hanya http/https; nilai lain (teks biasa, javascript:, dsb.) menghasilkan null.
+ */
+export function toSafeLinkUrl(value: unknown): string | null {
+  const text = String(value ?? "").trim();
+  if (!/^https?:\/\/\S+$/i.test(text)) return null;
+  try {
+    const url = new URL(text);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}

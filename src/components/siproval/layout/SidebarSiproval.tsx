@@ -49,6 +49,14 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       active: "/siproval/katim/rekap-rhpk",
     },
     {
+      name: "Realisasi RO",
+      headerTitle: "Realisasi RO",
+      description: "Pemantauan target, realisasi, dan capaian Rincian Output (baca saja)",
+      icon: "solar:document-medicine-bold",
+      url: "/siproval/katim/realisasi-ro",
+      active: "/siproval/katim/realisasi-ro",
+    },
+    {
       name: "Arahan Pimpinan",
       description: "Daftar arahan dan evaluasi Kepala Balai untuk tim Anda",
       icon: "solar:chat-round-line-bold",

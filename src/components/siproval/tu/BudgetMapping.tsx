@@ -6,6 +6,7 @@ import { Icon } from "@iconify/react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import api from "@/utils/api";
+import { useConfirmAction } from "@/components/siproval/katim/table/components/useConfirmAction";
 
 const baseUrl = process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000";
 
@@ -58,6 +59,8 @@ function normalizeYears(rawInput: unknown): BudgetYear[] {
 }
 
 export default function BudgetMapping() {
+  // Konfirmasi bersama untuk aksi yang mengubah/menghapus data (dialog Batal / Ya, Lanjutkan)
+  const { confirmAction, confirmDialog } = useConfirmAction();
   const thisYear = new Date().getFullYear();
   const { user } = useSelector((state: RootState) => state.auth);
   const [years, setYears] = useState<BudgetYear[]>([]);
@@ -93,13 +96,14 @@ export default function BudgetMapping() {
   const [deletingYear, setDeletingYear] = useState<number | null>(null);
 
   const handleDeleteYear = async (yr: number) => {
-    if (
-      !confirm(
-        `Apakah Anda yakin ingin menghapus Tahun Anggaran ${yr}?\n\nSeluruh data alokasi bulanan, rincian kegiatan, dan file template untuk tahun ini akan dihapus permanen.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      danger: true,
+      title: "Hapus tahun anggaran?",
+      message: "Seluruh data alokasi bulanan, rincian kegiatan, dan file template untuk tahun ini akan dihapus permanen.",
+      target: `Tahun Anggaran ${yr}`,
+      note: "Tindakan ini tidak bisa dibatalkan.",
+    });
+    if (!confirmed) return;
     setDeletingYear(yr);
     try {
       const res = await api.delete(`${baseUrl}/api/budget-mapping/years/${yr}`);
@@ -243,6 +247,8 @@ export default function BudgetMapping() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {confirmDialog}
+
       {/* Header section with Action Buttons */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
