@@ -46,6 +46,8 @@ type PengujianSummary = {
   year: number;
   month: number;
   month_name: string;
+  /** Asal sampel yang ditampilkan (disaring server), mis. "DIPA BBPOM Mataram" */
+  origin_label?: string;
   groups: PengujianGroup[];
 };
 
@@ -135,7 +137,8 @@ export default function PengujianSummarySection({
         <div>
           <h3 className="text-sm font-bold text-slate-900">Rekap Pengujian Sampel</h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            Dari tab Data Detil Pengujian &middot; angka s.d. {monthTitle} {summary?.year || year}
+            {summary?.origin_label ? `Sampel ${summary.origin_label} · ` : ""}angka s.d. {monthTitle}{" "}
+            {summary?.year || year}
             , tambahan bulan ini dalam kurung
           </p>
         </div>
