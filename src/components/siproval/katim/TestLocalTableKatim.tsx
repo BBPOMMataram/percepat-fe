@@ -323,6 +323,8 @@ export default function TestLocalTableKatim({
 
   // State untuk Modal Upload / Import Excel
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
+  // PIC/Admin: tab yang judul kolomnya salah diganti total sesuai file
+  const [replaceHeaders, setReplaceHeaders] = useState<boolean>(false);
   const [uploadMode, setUploadMode] = useState<"tab" | "spreadsheet">("tab");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState<boolean>(false);
@@ -362,6 +364,7 @@ export default function TestLocalTableKatim({
   const closeUploadModal = () => {
     setShowUploadModal(false);
     setUploadFile(null);
+    setReplaceHeaders(false);
     setUploadError("");
     setUploadInfo("");
   };
@@ -2483,6 +2486,7 @@ export default function TestLocalTableKatim({
           tabId: activeTab.id,
           file: uploadFile,
           dryRun: true,
+          replaceHeaders: replaceHeaders && isPicEffective,
           userId: user?.id,
           baseUrl,
         });
@@ -2492,12 +2496,15 @@ export default function TestLocalTableKatim({
         const unchanged: string[] = summary.unchanged_months || [];
         const locked: string[] = summary.locked_months || [];
         const isUpdateMode = summary.mode === "update";
+        const headerReplaced = Boolean(summary.header_replaced);
 
         if (isUpdateMode && updated.length === 0 && added.length === 0) {
           setUploadInfo(
             locked.length > 0
               ? `Tidak ada data yang dapat diperbarui: ${locked.length} bulan yang berubah sedang DIKUNCI (${locked.join(", ")}). Hubungi PIC/Admin untuk membuka kunci bulan.`
-              : "Data pada file Excel sama persis dengan data di sistem. Tidak ada perubahan yang perlu disimpan.",
+              : replaceHeaders
+                ? "Judul kolom dan data pada file sudah sama dengan di sistem. Tidak ada perubahan yang perlu disimpan."
+                : "Data pada file Excel sama persis dengan data di sistem. Tidak ada perubahan yang perlu disimpan.",
           );
           return;
         }
@@ -2506,7 +2513,11 @@ export default function TestLocalTableKatim({
         if (summary.sheet_title) {
           details.push(`Sheet yang dibaca: "${summary.sheet_title}"`);
         }
-        if (isUpdateMode) {
+        if (headerReplaced) {
+          details.push(
+            `Judul kolom dan ${summary.final_row_count} baris tab akan diganti sesuai file (sebelumnya ${summary.previous_row_count} baris)`,
+          );
+        } else if (isUpdateMode) {
           if (updated.length > 0)
             details.push(
               `${updated.length} bulan akan DIPERBARUI: ${updated.join(", ")}`,
@@ -2541,7 +2552,7 @@ export default function TestLocalTableKatim({
         const needsAcknowledge = Boolean(preview?.needs_acknowledge);
 
         setConfirmDialog({
-          tone: needsAcknowledge ? "rose" : "amber",
+          tone: needsAcknowledge || headerReplaced ? "rose" : "amber",
           icon: "solar:upload-square-bold",
           title: "Apakah Anda yakin?",
           message: `Data pada tab "${activeTab.title}" akan diperbarui menggunakan file "${uploadFile.name}". Periksa pratinjau di bawah sebelum menyimpan.`,
@@ -2576,6 +2587,7 @@ export default function TestLocalTableKatim({
         file: uploadFile,
         year: selectedYear,
         dryRun: true,
+        replaceHeaders: replaceHeaders && isPicEffective,
         userId: user?.id,
         baseUrl,
       });
@@ -2633,6 +2645,7 @@ export default function TestLocalTableKatim({
           tabId: activeTab.id,
           file: uploadFile,
           acknowledgeMismatch,
+          replaceHeaders: replaceHeaders && isPicEffective,
           userId: user?.id,
           baseUrl,
         });
@@ -2653,6 +2666,7 @@ export default function TestLocalTableKatim({
           file: uploadFile,
           year: selectedYear,
           acknowledgeMismatch,
+          replaceHeaders: replaceHeaders && isPicEffective,
           userId: user?.id,
           baseUrl,
         });
@@ -5306,6 +5320,9 @@ export default function TestLocalTableKatim({
           setUploadFile(picked);
         }}
         onSubmit={handleRequestUploadExcel}
+        canReplaceHeaders={isPicEffective}
+        replaceHeaders={replaceHeaders}
+        onReplaceHeadersChange={setReplaceHeaders}
       />
 
       {/* Pop-up Konfirmasi Dialog */}
