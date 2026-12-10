@@ -377,6 +377,16 @@ export function getRowExplicitMonth(
 }
 
 /**
+ * Bulatkan ke 'digits' desimal seperti tampilan Excel (setengah dibulatkan menjauhi nol), tahan galat pecahan biner
+ * (mis. 3.905 * 100 = 390.49999… tetap menjadi 3.91, bukan 3.90).
+ */
+export const roundHalfUp = (value: number, digits: number): number => {
+  const factor = Math.pow(10, digits);
+  const scaled = Math.round(Number((Math.abs(value) * factor).toPrecision(12))) / factor;
+  return value < 0 ? -scaled : scaled; // setengah menjauhi nol, seperti Excel
+};
+
+/**
  * Format tampilan nilai sel (persentase, rasio, angka, atau '-')
  */
 export const formatDisplayCellValue = (val: any, col?: any): string => {
@@ -385,7 +395,7 @@ export const formatDisplayCellValue = (val: any, col?: any): string => {
   if (col) {
     // Kolom berformat persen di Excel menyimpan rasio (1 = 100%, 1.05 = 105%)
     if ((col as any).percent_scale === "ratio" && !isNaN(Number(val))) {
-      const pct = Math.round(Number(val) * 100 * 100) / 100;
+      const pct = roundHalfUp(Number(val) * 100, 2);
       return `${pct.toFixed(2)}%`;
     }
     const lbl = (col.label || "").toLowerCase();
@@ -415,19 +425,25 @@ export const formatDisplayCellValue = (val: any, col?: any): string => {
       const num = Number(val);
       // Jika nilai berupa rasio desimal 0 s.d. 1 (misal 1 -> 100.00%, 0.875 -> 87.50%, 0.9 -> 90.00%)
       if (num <= 1 && num > 0) {
-        const pct = num * 100;
-        const rounded = Math.round(pct * 100) / 100;
+        const rounded = roundHalfUp(num * 100, 2);
         return `${rounded.toFixed(2)}%`;
       }
       // Jika nilai sudah berupa persentase 0..100 (misal 100 -> 100.00%, 87.5 -> 87.50%)
       if (num > 1) {
-        const rounded = Math.round(num * 100) / 100;
+        const rounded = roundHalfUp(num, 2);
         return `${rounded.toFixed(2)}%`;
       }
       if (num === 0) {
         return "0.00%";
       }
     }
+  }
+
+  // Hasil rumus disimpan presisi penuh (seperti Excel); tampilan diringkas: 2 desimal, atau 4 desimal untuk rasio 0–1.
+  // Angka bulat & angka yang desimalnya sudah pendek tampil apa adanya.
+  const num = typeof val === "number" ? val : /^-?\d+\.\d+$/.test(String(val).trim()) ? Number(val) : NaN;
+  if (Number.isFinite(num) && !Number.isInteger(num)) {
+    return String(roundHalfUp(num, Math.abs(num) <= 1 ? 4 : 2));
   }
 
   return String(val);
