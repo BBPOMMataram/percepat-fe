@@ -29,7 +29,6 @@ import { CategoryComparisonChart } from "../charts/category-comparison-chart";
 import { HighRiskTrendChart } from "../charts/high-risk-trend-chart";
 import { HighResidualRisksTable } from "../tables/high-residual-risks-table";
 import { RiskHeatmap } from "../charts/risk-heatmap";
-import { DataQualityCard } from "../cards/data-quality-card";
 import { RiskDetailModal } from "../shared/RiskDetailModal";
 import { DataQualityModal } from "../shared/DataQualityModal";
 
@@ -409,9 +408,9 @@ export function DashboardContent() {
         />
       </div>
 
-      {/* Row 4: Peta Matriks Risiko 5x5 & Ringkasan Kualitas Data */}
+      {/* Row 4: Peta Matriks Risiko 5x5 */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <div className="xl:col-span-7">
+        <div className="xl:col-span-12">
           <RiskHeatmap
             data={matrix}
             loading={globalLoading || matrixLoading}
@@ -432,13 +431,6 @@ export function DashboardContent() {
               });
               tableRef.current?.scrollIntoView({ behavior: "smooth" });
             }}
-          />
-        </div>
-        <div className="xl:col-span-5">
-          <DataQualityCard
-            data={dataQuality}
-            loading={globalLoading}
-            onOpenModal={() => setQualityModalOpen(true)}
           />
         </div>
       </div>
