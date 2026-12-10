@@ -6,12 +6,20 @@ import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import { Icon } from "@iconify/react";
 import api from "@/utils/api";
-import TargetRealisasiTuChart from "@/components/siproval/tu/TargetRealisasiTuChart";
+// Grafik disembunyikan sementara (9 Des 2026):
+// import TargetRealisasiTuChart from "@/components/siproval/tu/TargetRealisasiTuChart";
 import SimetrisNkoDashboard from "../dashboard/SimetrisNkoDashboard";
-import IkskMonitoringSection, { IkskFilter } from "../dashboard/IkskMonitoringSection";
+import IkskMonitoringSection, {
+  IKSK_RINCIAN_TABLE_VISIBLE,
+  IkskFilter,
+} from "../dashboard/IkskMonitoringSection";
+import PengujianSummarySection from "../dashboard/PengujianSummarySection";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000";
+
+/** Tabel "Rekapitulasi Data Asli Indikator Tim" disembunyikan sementara (permintaan 9 Des 2026). */
+const SHOW_TEAM_RECAP_TABLE = false;
 
 const MONTHS = [
   "JANUARI",
@@ -127,7 +135,8 @@ export default function DashboardKatim() {
       }
     };
 
-    fetchDashboardMetrics();
+    // Data ini hanya dipakai tabel rekap tim; tidak diambil selama tabelnya disembunyikan.
+    if (SHOW_TEAM_RECAP_TABLE) fetchDashboardMetrics();
   }, [user?.id]);
 
   // Specific indicators assigned to this Katim
@@ -166,13 +175,15 @@ export default function DashboardKatim() {
             >
               <span>Entry Data RHPK</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => scrollToTable("belum")}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 active:scale-95"
-            >
-              <span>IKSK Belum Tercapai ({currentPerluEvaluasi})</span>
-            </button>
+            {IKSK_RINCIAN_TABLE_VISIBLE && (
+              <button
+                type="button"
+                onClick={() => scrollToTable("belum")}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition hover:bg-amber-400 active:scale-95"
+              >
+                <span>IKSK Belum Tercapai ({currentPerluEvaluasi})</span>
+              </button>
+            )}
             <Link
               href="/siproval/katim/arahan-pimpinan"
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25 active:scale-95"
@@ -207,15 +218,24 @@ export default function DashboardKatim() {
           hideTopBar={true}
         />
 
-        <TargetRealisasiTuChart isKabalaiView={true} />
+        {/* Grafik disembunyikan sementara (permintaan 9 Des 2026); buka komentar ini dan import-nya untuk mengaktifkan kembali.
+        <TargetRealisasiTuChart isKabalaiView={true} /> */}
       </div>
           </>
         }
       />
 
 
+      {/* Rekap pengujian sampel: hanya tampil untuk Katim berfungsi Pengujian (dicek server) */}
+      <PengujianSummarySection
+        selectedMonth={selectedMonth}
+        tabHref={(g) =>
+          `/siproval/katim/entry-data-rhpk?${g.iksk_id ? `iksk_id=${g.iksk_id}&` : ""}spreadsheet_id=${g.spreadsheet_id}&tab_id=${g.tab_id}`
+        }
+      />
+
       {/* Bagian 3: Rekapitulasi Data Asli Indikator Tim (Khusus Tim Katim Saat Ini) */}
-      {myAssignedIndicators.length > 0 && (
+      {SHOW_TEAM_RECAP_TABLE && myAssignedIndicators.length > 0 && (
         <div className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
           <div className="border-b border-slate-100 bg-gradient-to-r from-blue-50/60 to-emerald-50/40 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>

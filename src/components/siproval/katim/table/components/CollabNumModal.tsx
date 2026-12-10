@@ -4,6 +4,7 @@ import React from "react";
 import { Icon } from "@iconify/react";
 import type { CollabNumModalState, ActiveTabDetail } from "../types/tableTypes";
 import { isCumulativeCol } from "../utils/tableDetection";
+import { registeredKatimIds } from "../utils/accountNames";
 
 export interface CollabNumModalProps {
   modal: CollabNumModalState | null;
@@ -75,9 +76,8 @@ export const CollabNumModal: React.FC<CollabNumModalProps> = ({
               Daftar Kontribusi per Katim:
             </label>
             <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden bg-slate-50/50 max-h-56 overflow-y-auto">
-              {modal.col.allowed_katim_ids &&
-              modal.col.allowed_katim_ids.length > 0 ? (
-                modal.col.allowed_katim_ids.map((kId: string | number) => {
+              {registeredKatimIds(modal.col.allowed_katim_ids, katims).length > 0 ? (
+                registeredKatimIds(modal.col.allowed_katim_ids, katims).map((kId: string | number) => {
                   const strId = String(kId);
                   const katimProfile = katims.find(
                     (k: any) =>

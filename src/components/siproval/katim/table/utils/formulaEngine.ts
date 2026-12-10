@@ -453,11 +453,12 @@ export const recalculateRowFormulas = (
           res > 0 &&
           (colLbl.includes("sarprod fortif") ||
             colLbl.includes("pangan fortifikasi"));
+        // Sama dengan server (RhpkFormulaEngine): hasil disimpan presisi penuh seperti Excel, tidak dibulatkan
+        // ke 2 desimal (agar rumus berikutnya tidak memakai angka yang sudah dibulatkan). Tampilan 2 desimal
+        // diatur formatDisplayCellValue. Kolom fortifikasi tetap dibulatkan ke atas 1 desimal.
         updatedCells[col.key] = isIksk16RoundUp
           ? Math.ceil(Math.round(res * 10 * 1e6) / 1e6) / 10
-          : res > 0 && res <= 1
-            ? Math.round(res * 10000) / 10000
-            : Math.round(res * 100) / 100;
+          : Number(res.toPrecision(15));
       } else if (typeof res === "number") {
         updatedCells[col.key] = 0; // #DIV/0! -> 0 (sama dengan server)
       }

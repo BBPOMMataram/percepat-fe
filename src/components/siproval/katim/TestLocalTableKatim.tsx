@@ -38,6 +38,7 @@ import {
   getMonthColor,
 } from "./table/constants/tableConstants";
 import { computePagination, paginateRows } from "./table/utils/pagination";
+import { registeredKatimIds } from "./table/utils/accountNames";
 import {
   getFillModeColumnKeys,
   getFillModeMonths,
@@ -148,6 +149,7 @@ import {
   getMonthNumberFromText,
   getRowExplicitMonth,
   formatDisplayCellValue,
+  toSafeLinkUrl,
 } from "./table/utils/tableFormatting";
 
 export {
@@ -295,6 +297,8 @@ export default function TestLocalTableKatim({
   // Pagination & Filter state untuk tabel dengan banyak baris (misal KIE Medsos)
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  // Bulan baris yang baru ditambahkan; dipakai sekali untuk membuka halaman tempat baris itu berada
+  const [pendingNewRowMonth, setPendingNewRowMonth] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showExcelModal, setShowExcelModal] = useState<boolean>(false);
   const [excelFile, setExcelFile] = useState<File | null>(null);
@@ -1704,8 +1708,36 @@ export default function TestLocalTableKatim({
       cells: newCells,
     };
 
-    // Prepend new row ke urutan teratas (paling atas) dan sesuaikan row_index seluruh baris
-    const updatedRows = [newRow, ...currentRows].map((r, idx) => ({
+    // Sisipkan baris baru sesuai urutan bulan: tepat di bawah baris terakhir bulan itu (atau bulan sebelumnya),
+    // bukan di paling atas, agar "Tabel Lengkap" tetap urut Januari -> Desember.
+    const rowMonthOf = (r: RowData): number => {
+      const m = Number(r.month);
+      if (m >= 1 && m <= 12) return m;
+      const fromText = getMonthNumberFromText(
+        String(r.cells?.[monthColKey || "col_2"] ?? r.month_name ?? ""),
+      );
+      return fromText && fromText >= 1 && fromText <= 12 ? fromText : 0;
+    };
+    let insertAt = 0;
+    if (targetMonthNum >= 1 && targetMonthNum <= 12) {
+      let lastSameOrEarlier = -1;
+      currentRows.forEach((r, i) => {
+        const m = rowMonthOf(r);
+        if (m >= 1 && m <= targetMonthNum) lastSameOrEarlier = i;
+      });
+      if (lastSameOrEarlier >= 0) {
+        insertAt = lastSameOrEarlier + 1;
+      } else {
+        const firstLater = currentRows.findIndex((r) => rowMonthOf(r) > targetMonthNum);
+        insertAt = firstLater >= 0 ? firstLater : 0;
+      }
+    }
+
+    const updatedRows = [
+      ...currentRows.slice(0, insertAt),
+      newRow,
+      ...currentRows.slice(insertAt),
+    ].map((r, idx) => ({
       ...r,
       row_index: idx,
     }));
@@ -1721,30 +1753,36 @@ export default function TestLocalTableKatim({
     const updateColKey = monthColKey || (!noCol ? "col_0" : "col_2");
     const updateVal = targetMonthName;
 
-    // Baris baru disisipkan di indeks 0 sehingga seluruh baris lain bergeser +1:
+    // Baris pada/di bawah posisi sisipan bergeser +1:
     // geser juga row_index perubahan yang belum disimpan agar tidak menimpa baris yang salah
     setDirtyUpdates((prev) => {
       const shifted: typeof prev = {};
       Object.values(prev).forEach((up) => {
-        const ri = up.row_index !== undefined ? up.row_index + 1 : undefined;
+        const ri =
+          up.row_index !== undefined
+            ? up.row_index >= insertAt
+              ? up.row_index + 1
+              : up.row_index
+            : undefined;
         const k =
           ri !== undefined ? `row_${ri}_${up.key}` : `m_${up.month}_${up.key}`;
         shifted[k] = { ...up, row_index: ri };
       });
-      shifted[`row_0_${updateColKey}`] = {
+      shifted[`row_${insertAt}_${updateColKey}`] = {
         month: targetMonthNum,
-        row_index: 0,
+        row_index: insertAt,
         key: updateColKey,
         value: updateVal,
       };
       return shifted;
     });
 
-    setCurrentPage(1);
+    // Halaman tabel dipindah ke baris baru setelah tabel dirender ulang (lihat efek pendingNewRowMonth)
+    setPendingNewRowMonth(targetMonthNum);
     scrollToTableTop();
 
     setSuccessMsg(
-      `Baris baru untuk bulan ${targetMonthName} berhasil ditambahkan di urutan paling atas! Silakan lengkapi isian lalu klik Simpan Perubahan.`,
+      `Baris baru untuk bulan ${targetMonthName} ditambahkan di bawah data ${targetMonthName}. Silakan lengkapi isian lalu klik Simpan Perubahan.`,
     );
   };
 
@@ -3544,6 +3582,20 @@ export default function TestLocalTableKatim({
   const totalPages = pagination.totalPages;
   const safeCurrentPage = pagination.currentPage;
 
+  // Setelah "Tambah Baris": buka halaman yang memuat baris baru (baris itu kini berada di bawah data bulannya,
+  // bukan selalu di halaman pertama).
+  useEffect(() => {
+    if (pendingNewRowMonth === null) return;
+    let idx = -1;
+    filteredRows.forEach((r, i) => {
+      if (r.is_new_client_row && Number(r.month) === pendingNewRowMonth) idx = i;
+    });
+    if (idx >= 0 && pagination.isEnabled && pagination.pageSize > 0) {
+      setCurrentPage(Math.floor(idx / pagination.pageSize) + 1);
+    }
+    setPendingNewRowMonth(null);
+  }, [pendingNewRowMonth, filteredRows, pagination.isEnabled, pagination.pageSize]);
+
   const paginatedRows = useMemo(
     () => paginateRows(filteredRows, pagination),
     [filteredRows, pagination],
@@ -4540,13 +4592,15 @@ export default function TestLocalTableKatim({
                             const isCollabNumeric =
                               col.type !== "formula" &&
                               col.type !== "readonly" &&
+                              // sama dengan backend: kolom kumulatif biasa tidak dijumlahkan antar-Katim
+                              col.type !== "editable_cumulative" &&
                               !isCollab &&
                               // kolom teks (link/URL data dukung, bukti, dokumen) bukan angka kolaboratif
                               !/(link|url|tautan|data\s*dukung|bukti|dokumen|nama|alamat|uraian)/i.test(
                                 col.label || "",
                               ) &&
-                              Array.isArray(col.allowed_katim_ids) &&
-                              col.allowed_katim_ids.length > 1;
+                              // satu kolom = satu Katim: hanya akun terdaftar sebagai Katim yang dihitung
+                              registeredKatimIds(col.allowed_katim_ids, katims).length > 1;
 
                             if (isCollabNumeric) {
                               const contribs = (row.cells?.[
@@ -4681,6 +4735,7 @@ export default function TestLocalTableKatim({
 
                             // Kolom standar editable (input angka/teks)
                             if (canEditCell) {
+                              const editableLinkUrl = toSafeLinkUrl(val);
                               return (
                                 <td
                                   key={col.key}
@@ -4690,6 +4745,17 @@ export default function TestLocalTableKatim({
                                       : "bg-emerald-50/20"
                                   }`}
                                 >
+                                  {editableLinkUrl && (
+                                    <a
+                                      href={editableLinkUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="mb-1 inline-block text-[10px] font-semibold text-[#005baa] underline hover:text-[#004281]"
+                                      title={editableLinkUrl}
+                                    >
+                                      Buka tautan
+                                    </a>
+                                  )}
                                   {col.col_letter === "D" ||
                                   (col.label || "")
                                     .toLowerCase()
@@ -4946,13 +5012,26 @@ export default function TestLocalTableKatim({
                                 <div className="flex items-center justify-between gap-1.5">
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span>
-                                      <FormulaCellValue
-                                        row={row}
-                                        col={col}
-                                        columns={effectiveColumnsSchema}
-                                      >
-                                        {formatDisplayCellValue(val, col)}
-                                      </FormulaCellValue>
+                                      {toSafeLinkUrl(val) ? (
+                                        // Link data dukung dsb.: bisa diklik, dibuka di tab baru
+                                        <a
+                                          href={toSafeLinkUrl(val) as string}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="break-all text-[#005baa] underline hover:text-[#004281]"
+                                          title={String(val)}
+                                        >
+                                          Buka tautan
+                                        </a>
+                                      ) : (
+                                        <FormulaCellValue
+                                          row={row}
+                                          col={col}
+                                          columns={effectiveColumnsSchema}
+                                        >
+                                          {formatDisplayCellValue(val, col)}
+                                        </FormulaCellValue>
+                                      )}
                                     </span>
                                     {showStatusBadge &&
                                       (isRowFilled ? (
