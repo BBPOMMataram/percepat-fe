@@ -72,7 +72,7 @@ export function FunctionDistributionChart({
   return (
     <div
       ref={cardRef}
-      className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-4"
+      className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs flex flex-col gap-4"
     >
       <div className="space-y-3 border-b border-slate-100 pb-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -206,7 +206,7 @@ export function FunctionDistributionChart({
           description="Pastikan periode memiliki dataset Excel terpublikasi."
         />
       ) : (
-        <div className="space-y-3 pt-1">
+        <div className="flex flex-1 flex-col justify-evenly gap-3 pt-1">
           {items.map((item, idx) => {
             const pct = item.percentage ?? 0;
             const color = PROGRESS_COLORS[idx % PROGRESS_COLORS.length];
