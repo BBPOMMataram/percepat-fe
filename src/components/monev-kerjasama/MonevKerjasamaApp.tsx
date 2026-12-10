@@ -31,6 +31,7 @@ import {
   KerjasamaModal,
   UserModal,
 } from './MonevModals';
+import ExcelImportModal from './ExcelImportModal';
 
 const BREADCRUMB_NAMES: Record<MonevTab, string> = {
   dash: 'Dashboard',
@@ -157,6 +158,7 @@ export default function MonevKerjasamaApp() {
     open: false,
     item: null,
   });
+  const [excelImportOpen, setExcelImportOpen] = useState(false);
   const [modalSubmitting, setModalSubmitting] = useState(false);
 
   // Confirm delete dialog
@@ -1251,14 +1253,26 @@ export default function MonevKerjasamaApp() {
                   </p>
                 </div>
                 {(canRole(me.role, 'ks_add') || me.role === 'admin') && (
-                  <button
-                    type="button"
-                    onClick={() => setKsModal({ open: true, item: null })}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-[12.5px] font-semibold text-white shadow-xs transition hover:bg-emerald-700"
-                  >
-                    <span>+</span>
-                    Tambah Kerja Sama
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setExcelImportOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-[12.5px] font-semibold text-emerald-800 shadow-xs transition hover:bg-emerald-100"
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                      </svg>
+                      Impor Excel (.xlsx)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setKsModal({ open: true, item: null })}
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-[12.5px] font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                    >
+                      <span>+</span>
+                      Tambah Kerja Sama
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -2073,6 +2087,25 @@ export default function MonevKerjasamaApp() {
         submitting={modalSubmitting}
         onClose={() => setUserModal({ open: false, item: null })}
         onSubmit={handleSaveUser}
+      />
+
+      <ExcelImportModal
+        open={excelImportOpen}
+        token={token}
+        role={me.role}
+        existingInstansi={insList}
+        existingKerjasama={ksList}
+        onClose={() => setExcelImportOpen(false)}
+        onSuccess={({ instansiAdded, kerjasamaAdded, rlAdded }) => {
+          setExcelImportOpen(false);
+          showToast(
+            `Berhasil mengimpor ${kerjasamaAdded} MoU/PKS (${instansiAdded} mitra baru, ${rlAdded} ruang lingkup).`,
+            'info',
+          );
+          loadView('ks', token, true);
+          loadView('dash', token, true);
+        }}
+        onError={(msg) => showToast(msg, 'error')}
       />
 
       <ConfirmDialog
