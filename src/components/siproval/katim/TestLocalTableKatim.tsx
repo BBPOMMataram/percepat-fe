@@ -3437,8 +3437,51 @@ export default function TestLocalTableKatim({
     );
   }, [displayedColumnsSchema]);
 
+  // Tabel File Rekap Balai: kolom beku = Indikator, Target tahunan, dan kolom Target Bulanan yang tampil.
+  // Lebar tetap agar posisi beku (left) tiap kolom tepat. Kelas ditulis utuh supaya terbaca Tailwind.
+  const REKAP_FROZEN_LEFT = [
+    "left-0", "left-[200px]", "left-[272px]", "left-[328px]", "left-[384px]", "left-[440px]",
+    "left-[496px]", "left-[552px]", "left-[608px]", "left-[664px]", "left-[720px]", "left-[776px]",
+    "left-[832px]", "left-[888px]",
+  ];
+  const REKAP_FROZEN_WIDTH = {
+    indikator: "w-[200px] min-w-[200px] max-w-[200px]",
+    targetTahun: "w-[72px] min-w-[72px] max-w-[72px]",
+    targetBulan: "w-[56px] min-w-[56px] max-w-[56px]",
+  } as const;
+  const rekapFrozenCols = useMemo(() => {
+    const frozen = new Map<string, { left: string; width: string }>();
+    if (!isRekapBalaiView) return frozen;
+    const kindOf = (col: ColumnSchema): keyof typeof REKAP_FROZEN_WIDTH | null => {
+      const label = (col.label || "").trim().toLowerCase();
+      const parent = String(col.parent_header || "").toLowerCase();
+      if (parent.includes("target bulanan")) return "targetBulan";
+      if (col.parent_header) return null;
+      if (label === "indikator") return "indikator";
+      if (/^target\s+\d{4}/.test(label)) return "targetTahun";
+      return null;
+    };
+    displayedColumnsSchema.forEach((col) => {
+      const kind = kindOf(col);
+      if (!kind || frozen.size >= REKAP_FROZEN_LEFT.length) return;
+      frozen.set(col.key, {
+        left: REKAP_FROZEN_LEFT[frozen.size],
+        width: REKAP_FROZEN_WIDTH[kind],
+      });
+    });
+    return frozen;
+  }, [isRekapBalaiView, displayedColumnsSchema]);
+  const lastRekapFrozenKey = Array.from(rekapFrozenCols.keys()).pop();
+
+  /** Kelas beku untuk sel header grup (mis. "TARGET BULANAN") yang kolom pertamanya dibekukan. */
+  const rekapFrozenGroupClass = (firstColKey: string | undefined): string => {
+    const info = firstColKey ? rekapFrozenCols.get(firstColKey) : undefined;
+    return info ? `sticky ${info.left} z-30` : "";
+  };
+
   const getColWidthStyle = (col: ColumnSchema) => {
     const label = (col.label || "").toLowerCase();
+    if (rekapFrozenCols.has(col.key)) return "";
     if (col.col_letter === "A" || label.includes("periode"))
       return "w-[130px] min-w-[130px]";
     if (col.col_letter === "B" || label === "upt")
@@ -3460,6 +3503,21 @@ export default function TestLocalTableKatim({
 
   const leftStickyConfig = useMemo(() => {
     const title = (activeTab?.title || "").toLowerCase();
+
+    // Tabel File Rekap Balai: No & Sasaran Kegiatan ikut bergeser; yang beku Indikator, Target tahunan,
+    // dan Target Bulanan. "count" tetap 2 agar perilaku baris section tidak berubah.
+    if (rekapFrozenCols.size > 0) {
+      return {
+        count: 2,
+        getClasses: (cIdx: number, isHeader: boolean, bgClass?: string) => {
+          const col = displayedColumnsSchema[cIdx];
+          const info = col ? rekapFrozenCols.get(col.key) : undefined;
+          if (!info) return "";
+          const edge = col.key === lastRekapFrozenKey ? "shadow-r border-r-2 border-slate-300" : "border-r border-slate-200";
+          return `sticky ${info.left} ${info.width} ${isHeader ? "z-30 bg-slate-100 text-slate-900" : `z-10 ${bgClass || "bg-white"} text-slate-900`} ${edge}`;
+        },
+      };
+    }
 
     // Tab 140 / KIE dan DuMas: 3 freeze columns (No [45px], DIPA Badan POM [140px], Layanan Informasi [240px])
     if (title.includes("kie dan dumas") || activeTab?.id === 140) {
@@ -3566,7 +3624,7 @@ export default function TestLocalTableKatim({
       count: 0,
       getClasses: () => "",
     };
-  }, [activeTab?.title, activeTab?.id, displayedHeaderGroups]);
+  }, [activeTab?.title, activeTab?.id, displayedHeaderGroups, rekapFrozenCols, displayedColumnsSchema, lastRekapFrozenKey]);
 
   const rawRowsCount = activeTab?.rows_data?.length || 0;
   const totalRows = filteredRows.length;
@@ -3760,7 +3818,11 @@ export default function TestLocalTableKatim({
 
             <div
               id="main-rhpk-table-container"
-              className="w-full overflow-x-auto"
+              className={`w-full overflow-x-auto ${
+                isRekapBalaiView
+                  ? "max-h-[calc(100vh-160px)] overflow-y-auto overscroll-contain"
+                  : ""
+              }`}
             >
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="border-b border-slate-200 bg-slate-50 sticky top-0 z-20">
@@ -3893,7 +3955,7 @@ export default function TestLocalTableKatim({
                                 isCyanHeader
                                   ? "bg-cyan-300 text-cyan-950 border-cyan-400 shadow-2xs font-extrabold"
                                   : `${mColor.header} border-slate-300`
-                              }`}
+                              } ${rekapFrozenGroupClass(grp.cols[0]?.key)}`}
                             >
                               <div className="flex items-center justify-center gap-1.5">
                                 <span>{grp.parent}</span>
@@ -3953,7 +4015,18 @@ export default function TestLocalTableKatim({
                               }
                             });
 
-                            return subChunks.map((chunk, cIdx) => (
+                            let chunkStart = 0;
+                            return subChunks.map((chunk, cIdx) => {
+                              const firstCol = grp.cols[chunkStart];
+                              chunkStart += chunk.count;
+                              const frozenCls =
+                                chunk.count === 1 && firstCol
+                                  ? leftStickyConfig.getClasses(
+                                      displayedColumnsSchema.findIndex((c) => c.key === firstCol.key),
+                                      true,
+                                    )
+                                  : "";
+                              return (
                               <th
                                 key={`subgrp-${gIdx}-${cIdx}-${chunk.sub_parent}`}
                                 colSpan={chunk.count}
@@ -3962,11 +4035,12 @@ export default function TestLocalTableKatim({
                                   isCyanHeader
                                     ? "bg-cyan-100 text-cyan-950 border-cyan-400 shadow-inner"
                                     : "bg-slate-100 text-slate-800 border-slate-200"
-                                }`}
+                                } ${frozenCls}`}
                               >
                                 {chunk.sub_parent}
                               </th>
-                            ));
+                              );
+                            });
                           })}
                         </tr>
                       )}
