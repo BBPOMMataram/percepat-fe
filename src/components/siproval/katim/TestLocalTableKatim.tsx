@@ -3473,6 +3473,18 @@ export default function TestLocalTableKatim({
   }, [isRekapBalaiView, displayedColumnsSchema]);
   const lastRekapFrozenKey = Array.from(rekapFrozenCols.keys()).pop();
 
+  // Tabel File Rekap Balai: keterangan petunjuk pengisian dari file Excel (mis. "menggunakan koma dan tanpa
+  // satuan%", "(kumulatif)") tidak ditampilkan di judul kolom agar header ringkas. Data kolom tidak berubah.
+  const rekapHeaderText = (text: string | null | undefined): string => {
+    const raw = String(text ?? "");
+    if (!isRekapBalaiView) return raw;
+    return raw
+      .replace(/\(\s*kumulatif\s*\)/gi, " ")
+      .replace(/menggunakan\s+koma\s+dan\s+tanpa\s+satuan\s*%?/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim() || raw;
+  };
+
   /** Kelas beku untuk sel header grup (mis. "TARGET BULANAN") yang kolom pertamanya dibekukan. */
   const rekapFrozenGroupClass = (firstColKey: string | undefined): string => {
     const info = firstColKey ? rekapFrozenCols.get(firstColKey) : undefined;
@@ -3923,7 +3935,7 @@ export default function TestLocalTableKatim({
                                     );
                                   })()}
                                   <div className="text-xs font-bold leading-tight">
-                                    {col.label}
+                                    {rekapHeaderText(col.label)}
                                   </div>
                                   {col.sub_label &&
                                     col.sub_label !== col.label && (
@@ -3958,7 +3970,7 @@ export default function TestLocalTableKatim({
                               } ${rekapFrozenGroupClass(grp.cols[0]?.key)}`}
                             >
                               <div className="flex items-center justify-center gap-1.5">
-                                <span>{grp.parent}</span>
+                                <span>{rekapHeaderText(grp.parent)}</span>
                                 {isGrpLocked && (
                                   <span className="inline-flex items-center gap-0.5 rounded bg-slate-200/90 text-slate-700 px-1.5 py-0.5 text-[9px] font-bold lowercase tracking-normal">
                                     <Icon
@@ -4249,7 +4261,7 @@ export default function TestLocalTableKatim({
                               )}
                             </div>
                             <div className="text-xs leading-tight">
-                              {col.label}
+                              {rekapHeaderText(col.label)}
                             </div>
                           </th>
                         );
