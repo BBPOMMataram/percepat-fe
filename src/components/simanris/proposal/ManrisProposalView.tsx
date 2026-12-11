@@ -83,18 +83,24 @@ function changeSummaryText(item: Pick<ManrisProposalItem, "change_type" | "new_r
 
 /**
  * Menu Usulan Manris (/simanris/usulan-manris) — laporan inisiasi manajemen risiko per fungsi.
- * - Semua pegawai (staf, outsourcing, Katim, PIC, Admin MR) dapat mengisi untuk fungsi mana pun.
+ * - Katim terikat pada fungsinya: hanya dapat mengisi/mengubah Usulan Manris untuk fungsi itu. Admin MR: semua fungsi.
  * - Pimpinan: lihat & ekspor saja.
- * - Ubah/hapus: penginput, PIC fungsi, Admin MR. Verifikasi: Admin MR.
+ * - Ubah/hapus: penginput, Katim fungsi itu, PIC fungsi, Admin MR. Verifikasi: Admin MR.
  * Satu laporan per fungsi per periode; aturan ditegakkan ulang di backend.
  */
 export function ManrisProposalView() {
   const { me, can } = useSimanrisActor();
-  const canCreate = can("manris.create");
+  // Izin isi berlingkup fungsi: tombol muncul bila ada izin untuk setidaknya satu fungsi.
+  const canCreate = Boolean(me?.permissions.includes("manris.create"));
   const canExport = can("manris.export");
 
   const [periods, setPeriods] = useState<PeriodItem[]>([]);
   const [functions, setFunctions] = useState<RiskFunctionItem[]>([]);
+  const fillScope = me?.function_scopes?.["manris.create"];
+  const fillFunctions = useMemo(
+    () => (fillScope ? functions.filter((f) => fillScope.includes(f.id)) : functions),
+    [functions, fillScope],
+  );
   const [filters, setFilters] = useState<ManrisProposalFilters>({ page: 1, per_page: 20 });
   const [searchInput, setSearchInput] = useState("");
   const [data, setData] = useState<ManrisProposalListData | null>(null);
@@ -172,6 +178,7 @@ export function ManrisProposalView() {
 
   const readOnlyReason = useMemo(() => {
     if (canCreate) return null;
+    if (me?.is_katim && !me.is_pimpinan) return "Fungsi Anda belum terdeteksi sehingga belum dapat mengisi Usulan Manris. Hubungi PIC SIMANRIS.";
     if (me?.is_pimpinan) return "Pimpinan memiliki akses lihat dan ekspor pada Usulan Manris.";
     return "Akun Anda hanya memiliki akses lihat pada Usulan Manris.";
   }, [canCreate, me]);
@@ -186,6 +193,11 @@ export function ManrisProposalView() {
             Laporan inisiasi manajemen risiko per fungsi: jumlah risiko, ada atau tidaknya risiko baru/berubah, link data dukung,
             dan notulensi rapat pembahasan. Setiap fungsi cukup satu laporan per periode.
           </p>
+          {fillScope && fillFunctions.length > 0 && (
+            <p className="mt-1 text-xs font-semibold text-[#004281]">
+              Anda hanya dapat mengisi untuk fungsi: {fillFunctions.map((f) => f.name).join(", ")}.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {canExport && (
@@ -215,7 +227,7 @@ export function ManrisProposalView() {
       {data?.completeness && (
         <CompletenessCard
           completeness={data.completeness}
-          canCreate={canCreate}
+          canFill={(functionId) => can("manris.create", functionId)}
           onFill={(functionId) => setFormTarget({ item: null, functionId })}
           onOpen={openReported}
         />
@@ -365,7 +377,7 @@ export function ManrisProposalView() {
         <ManrisFormModal
           target={formTarget.item}
           periods={periods}
-          functions={functions}
+          functions={formTarget.item ? functions : fillFunctions}
           defaultPeriodId={typeof filters.period_id === "number" ? filters.period_id : periods[0]?.id}
           defaultFunctionId={formTarget.functionId ?? me?.simanris_function_id ?? undefined}
           onClose={() => setFormTarget(null)}
@@ -387,12 +399,12 @@ export function ManrisProposalView() {
 
 function CompletenessCard({
   completeness,
-  canCreate,
+  canFill,
   onFill,
   onOpen,
 }: {
   completeness: ManrisCompleteness;
-  canCreate: boolean;
+  canFill: (functionId: number) => boolean;
   onFill: (functionId: number) => void;
   onOpen: (proposalId: number | null) => void;
 }) {
@@ -437,7 +449,7 @@ function CompletenessCard({
             ) : (
               <>
                 <p className="mt-1 text-[11px] text-slate-500">Belum melapor</p>
-                {canCreate && (
+                {canFill(f.function_id) && (
                   <button type="button" onClick={() => onFill(f.function_id)} className="mt-1.5 text-[11px] font-semibold text-[#005baa] hover:underline">
                     Isi sekarang
                   </button>

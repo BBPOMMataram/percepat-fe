@@ -45,7 +45,8 @@ function StatusPill({ status }: { status: RiskProposalStatus }) {
 /**
  * Menu Usulan Risiko (/simanris/usulan-risiko).
  * - Pegawai (staf, outsourcing, PIC, Admin MR): ajukan usulan untuk fungsi mana pun, ubah/hapus milik sendiri.
- * - Katim & Pimpinan: mode lihat (Read-Only) + ekspor.
+ * - Katim: tidak membuat usulan; meninjau & mengubah status usulan pegawai di fungsinya sendiri (daftar langsung terfilter ke fungsinya).
+ * - Pimpinan: mode lihat (Read-Only) + ekspor.
  * - Admin MR / PIC fungsi: tinjau & ubah status usulan.
  * Semua aturan ditegakkan ulang di backend (HTTP 403).
  */
@@ -78,6 +79,14 @@ export function RiskProposalView() {
       })
       .catch((err) => setError(extractApiErrorMessage(err, "Gagal memuat data periode dan fungsi.")));
   }, []);
+
+  // Katim membuka daftar langsung di fungsinya sendiri (masih bisa diganti ke "Semua fungsi").
+  useEffect(() => {
+    const fnId = me?.simanris_function_id;
+    if (me?.is_katim && !me.is_admin_mr && fnId) {
+      setFilters((f) => (f.function_id === undefined ? { ...f, function_id: fnId } : f));
+    }
+  }, [me]);
 
   const load = useCallback(async () => {
     if (filters.period_id === undefined) return;
@@ -128,7 +137,7 @@ export function RiskProposalView() {
   const summary = data?.summary;
   const readOnlyReason = useMemo(() => {
     if (canCreate) return null;
-    if (me?.is_katim) return "Akun dengan grup jabatan Ketua Tim hanya memiliki akses lihat pada daftar usulan risiko.";
+    if (me?.is_katim) return "Sebagai Ketua Tim, Anda meninjau usulan risiko pegawai di fungsi Anda. Usulan risiko baru diajukan oleh pegawai.";
     if (me?.is_pimpinan) return "Pimpinan memiliki akses lihat dan ekspor pada daftar usulan risiko.";
     return "Akun Anda hanya memiliki akses lihat pada daftar usulan risiko.";
   }, [canCreate, me]);
