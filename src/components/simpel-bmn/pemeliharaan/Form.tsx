@@ -30,7 +30,7 @@ export default function FormPemeliharaanSimpelBmn() {
     const router = useRouter();
 
     const listTipeBarang = [
-        'lab', 'non-lab', 'non-bmn'
+        'non-lab', 'lab'
     ];
 
     const getKaTu = () => {
@@ -254,13 +254,10 @@ export default function FormPemeliharaanSimpelBmn() {
 
                                 switch (tipeBarang) {
                                     case 'lab':
-                                        labelTipeBarang = 'BMN (ALAT LAB)';
+                                        labelTipeBarang = 'ALAT LAB';
                                         break;
                                     case 'non-lab':
-                                        labelTipeBarang = 'BMN (NON ALAT LAB)';
-                                        break;
-                                    case 'non-bmn':
-                                        labelTipeBarang = 'NON BMN';
+                                        labelTipeBarang = 'UMUM (NON ALAT LAB)';
                                         break;
                                     default:
                                         labelTipeBarang = tipeBarang.toUpperCase();
