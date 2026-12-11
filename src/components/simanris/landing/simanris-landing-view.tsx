@@ -182,7 +182,7 @@ function DraggableGlass({
       className={`absolute z-30 ${className}`}
     >
       <motion.div
-        ref={glass.ref}
+        ref={glass.attach}
         drag
         dragConstraints={constraintsRef}
         dragElastic={0.18}
@@ -301,7 +301,7 @@ export function SimanrisLandingView() {
         ========================================================================= */}
         <header className="pointer-events-none sticky top-0 z-40 w-full px-3 pt-4 sm:px-6">
           <div
-            ref={nav.ref}
+            ref={nav.attach}
             style={{ borderRadius: 9999, ...nav.style }}
             className="lg-glass pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 pl-2.5 pr-2"
           >

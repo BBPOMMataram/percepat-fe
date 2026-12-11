@@ -191,7 +191,8 @@ export function useGlass<T extends HTMLElement = HTMLDivElement>({ radius, bezel
     </svg>
   ) : null;
 
-  return { ref: setNode, style, defs };
+  // Sengaja tidak dinamai "ref": React Compiler menganggap properti bernama ref sebagai ref dan melarang dibaca saat render.
+  return { attach: setNode, style, defs };
 }
 
 /** Panel kaca siap pakai (div). */
@@ -211,7 +212,7 @@ export function Glass({
   const glass = useGlass<HTMLDivElement>({ radius, bezel, strength, blur });
   return (
     <div
-      ref={glass.ref}
+      ref={glass.attach}
       className={`lg-glass ${className}`}
       style={{ borderRadius: radius >= 999 ? 9999 : radius, ...style, ...glass.style }}
       {...rest}
