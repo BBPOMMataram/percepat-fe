@@ -6,6 +6,7 @@ import {
   useEffect,
   useId,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type HTMLAttributes,
   type ReactNode,
@@ -28,20 +29,22 @@ import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion
 // ---------------------------------------------------------------------------
 const RefractContext = createContext(false);
 
+function detectRefract(): boolean {
+  try {
+    const legacy = document.documentElement.classList.contains("legacy-win");
+    const chromium = /Chrome\/\d+/.test(navigator.userAgent) && !/Firefox\//.test(navigator.userAgent);
+    const reduced = window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
+    const supported = typeof CSS !== "undefined" && CSS.supports("backdrop-filter", "url(#lg) blur(1px)");
+    return !legacy && chromium && supported && !reduced;
+  } catch {
+    return false;
+  }
+}
+const noopSubscribe = () => () => {};
+
+/** Dukungan refraksi SVG (tanpa setState di dalam effect). Server: selalu false. */
 export function useRefractSupport(): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    try {
-      const legacy = document.documentElement.classList.contains("legacy-win");
-      const chromium = /Chrome\/\d+/.test(navigator.userAgent) && !/Firefox\//.test(navigator.userAgent);
-      const reduced = window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
-      const supported = typeof CSS !== "undefined" && CSS.supports("backdrop-filter", "url(#lg) blur(1px)");
-      setOk(!legacy && chromium && supported && !reduced);
-    } catch {
-      setOk(false);
-    }
-  }, []);
-  return ok;
+  return useSyncExternalStore(noopSubscribe, detectRefract, () => false);
 }
 
 export function RefractProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
@@ -142,22 +145,19 @@ export function useGlass<T extends HTMLElement = HTMLDivElement>({ radius, bezel
   useEffect(() => {
     const el = node;
     if (!enabled || !el) return;
-    let frame = 0;
     const build = () => {
       const w = Math.round(el.offsetWidth);
       const h = Math.round(el.offsetHeight);
       if (w < 8 || h < 8) return;
       setMap((prev) => (prev && prev.w === w && prev.h === h ? prev : { url: makeDisplacementMap(w, h, radius, bezel, magnify), w, h }));
     };
-    build();
-    const ro = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(build);
-    });
+    // Peta awal dibuat asinkron (bukan setState langsung di effect) dan diperbarui saat ukuran berubah.
+    const first = window.setTimeout(build, 0);
+    const ro = new ResizeObserver(build);
     ro.observe(el);
     return () => {
+      window.clearTimeout(first);
       ro.disconnect();
-      cancelAnimationFrame(frame);
     };
   }, [enabled, node, radius, bezel, magnify]);
 

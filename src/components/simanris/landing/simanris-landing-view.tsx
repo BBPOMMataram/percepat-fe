@@ -22,22 +22,17 @@ import { Glass, LiquidBackground, LiquidGlassStyles, RefractProvider, useGlass, 
 // MOTION CURVES & ANIMATION HELPERS
 // ============================================================================
 const EASE_SNAPPY = [0.16, 1, 0.3, 1] as const;
+/** Tahun hak cipta (WITA), dihitung sekali di tingkat modul — bukan saat render. */
+const COPYRIGHT_YEAR = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Makassar", year: "numeric" }).format(new Date());
 
 function AnimatedNumber({ value }: { value: number }) {
   const shouldReduceMotion = useReducedMotion();
-  const [displayValue, setDisplayValue] = useState(shouldReduceMotion ? value : 0);
+  const [displayValue, setDisplayValue] = useState(0);
 
   useEffect(() => {
-    if (shouldReduceMotion) {
-      setDisplayValue(value);
-      return;
-    }
+    if (shouldReduceMotion || value === 0) return;
     let start = 0;
     const end = value;
-    if (end === 0) {
-      setDisplayValue(0);
-      return;
-    }
     const duration = 1000;
     const stepTime = 16;
     const totalSteps = duration / stepTime;
@@ -56,7 +51,7 @@ function AnimatedNumber({ value }: { value: number }) {
     return () => clearInterval(timer);
   }, [value, shouldReduceMotion]);
 
-  return <span>{displayValue}</span>;
+  return <span>{shouldReduceMotion || value === 0 ? value : displayValue}</span>;
 }
 
 // Kata-kata menyala bertahap saat di-scroll (gaya pernyataan singkat seperti landing SIPROVAL).
@@ -261,8 +256,24 @@ export function SimanrisLandingView() {
     }
   };
 
+  // Muat awal: setState hanya di dalam callback Promise (bukan langsung di effect).
   useEffect(() => {
-    void fetchData();
+    let alive = true;
+    simanrisApi
+      .getPublicSummary()
+      .then((summary) => {
+        if (alive) setOverview(publicSummaryToOverview(summary));
+      })
+      .catch((err) => {
+        console.error("Gagal memuat data ringkasan SIMANRIS:", err);
+        if (alive) setError("Data ringkasan belum bisa dimuat dari server SIMANRIS.");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const userDisplayName = user?.name || user?.email || null;
@@ -751,7 +762,7 @@ export function SimanrisLandingView() {
               </div>
             </div>
             <div className="lg-mono relative z-10 mt-10 border-t border-white/70 pt-6 text-[11px] uppercase tracking-[0.16em] text-[#4a5a75]">
-              © {new Date().getFullYear()} Balai Besar Pengawas Obat dan Makanan di Mataram
+              © {COPYRIGHT_YEAR} Balai Besar Pengawas Obat dan Makanan di Mataram
             </div>
           </Glass>
         </footer>
