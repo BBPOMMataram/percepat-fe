@@ -111,24 +111,24 @@ export default function MainSimpelBmn() {
                                 <div className="flex gap-2 flex-wrap justify-center lg:justify-start">
                                     <Link
                                         href="/simpel-bmn/pemeliharaan"
-                                        className="btn btn-primary">
+                                        className="btn btn-primary w-56 justify-center rounded-lg">
                                         DATA PEMELIHARAAN
                                     </Link>
 
                                     <Link
                                         href="/simpel-bmn/pemeliharaan-rutin"
-                                        className="btn btn-secondary">
+                                        className="btn btn-secondary w-56 justify-center rounded-lg">
                                         PEMELIHARAAN RUTIN ASET
                                     </Link>
 
                                     <motion.a
                                         href="/simpel-bmn/pemeliharaan/form"
-                                        className="btn btn-error">
+                                        className="btn btn-error w-56 justify-center rounded-lg">
                                         AJUKAN PEMELIHARAAN
                                     </motion.a>
 
                                     {/* MODAL TRACKING PEMELIHARAAN  */}
-                                    <motion.button className="btn btn-accent" onClick={openModalTracking}>
+                                    <motion.button className="btn btn-accent w-56 justify-center rounded-lg" onClick={openModalTracking}>
                                         TRACKING PEMELIHARAAN
                                     </motion.button>
                                     <dialog id="my_modal_2" className="modal" ref={modalTrackingRef}>
