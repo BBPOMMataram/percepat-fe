@@ -167,7 +167,8 @@ function SimanrisShellInner({
                 <div className="inline-flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/80 px-3 py-1.5 text-xs text-[#004281]">
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#005baa]" />
                   <span className="font-semibold">{roleLabel(me)}</span>
-                  {me.simanris_function_name && (
+                  {/* Pimpinan (Kabalai/Katu) tidak terikat fungsi: jangan tampilkan fungsi dari data pegawai. */}
+                  {me.simanris_function_name && !me.is_pimpinan && (
                     <span className="text-slate-500">· {me.simanris_function_name}</span>
                   )}
                 </div>
