@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useDispatch, useSelector } from "react-redux";
@@ -15,8 +15,8 @@ import type { MotionValue } from "framer-motion";
 import { getUser } from "@/features/authSlice";
 import type { AppDispatch, RootState } from "@/redux/store";
 import { simanrisApi, setSimanrisActorHeaders } from "../lib/simanrisApi";
-import type { MasterOptionsData, OverviewData, SimanrisPublicSummary } from "../types";
-import { LiquidBackground, LiquidGlassDefs } from "./liquid-glass";
+import type { OverviewData, SimanrisPublicSummary } from "../types";
+import { Glass, LiquidBackground, LiquidGlassStyles, RefractProvider, useGlass, useRefractSupport } from "./liquid-glass";
 
 // ============================================================================
 // MOTION CURVES & ANIMATION HELPERS
@@ -71,12 +71,12 @@ function ScrubWord({
   range: [number, number];
   highlight: boolean;
 }) {
-  const opacity = useTransform(progress, range, [0.25, 1]);
+  const opacity = useTransform(progress, range, [0.18, 1]);
   const y = useTransform(progress, range, [6, 0]);
   return (
     <motion.span
       style={{ opacity, y }}
-      className={`inline-block mr-[0.28em] ${highlight ? "text-[#9fd0ff]" : "text-white"}`}
+      className={`inline-block mr-[0.26em] ${highlight ? "text-[#005baa]" : "text-[#0b1a33]"}`}
     >
       {word}
     </motion.span>
@@ -101,7 +101,7 @@ function WordScrub({
   return (
     <p
       ref={ref}
-      className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-bold leading-[1.32] tracking-[-0.025em] font-['Montserrat',sans-serif]"
+      className="lg-display text-[28px] font-extrabold leading-[1.18] tracking-[-0.04em] sm:text-4xl md:text-[46px] lg:text-[54px]"
     >
       {words.map((word, i) => {
         const start = i / words.length;
@@ -151,49 +151,85 @@ function publicSummaryToOverview(summary: SimanrisPublicSummary): OverviewData {
   };
 }
 
+/** Lensa / benda kaca yang bisa diseret di hero (membiaskan teks di belakangnya). */
+function DraggableGlass({
+  constraintsRef,
+  className,
+  size,
+  radius,
+  bezel,
+  strength,
+  tint,
+  magnify = false,
+  floatDelay = 0,
+  label,
+  children,
+}: {
+  constraintsRef: RefObject<HTMLElement | null>;
+  className: string;
+  size: number;
+  radius: number;
+  bezel: number;
+  strength: number;
+  tint?: string;
+  magnify?: boolean;
+  floatDelay?: number;
+  label: string;
+  children?: ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const glass = useGlass<HTMLDivElement>({ radius, bezel, strength, blur: 0.6, magnify });
+  // Pembungkus melayang naik-turun; isinya yang diseret (agar dua animasi tidak berebut posisi y).
+  return (
+    <motion.div
+      animate={reduce ? undefined : { y: [0, -10, 0] }}
+      transition={reduce ? undefined : { duration: 6, repeat: Infinity, ease: "easeInOut", delay: floatDelay }}
+      className={`absolute z-30 ${className}`}
+    >
+      <motion.div
+        ref={glass.ref}
+        drag
+        dragConstraints={constraintsRef}
+        dragElastic={0.18}
+        whileDrag={{ scale: 1.06 }}
+        role="img"
+        aria-label={label}
+        className="lg-glass lg-glass-clear lg-grab relative"
+        style={{ width: size, height: size, borderRadius: radius >= 999 ? 9999 : radius, background: tint, ...glass.style }}
+      >
+        {glass.defs}
+        {children}
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Label kecil huruf mono, gaya eyebrow. */
+function Eyebrow({ children }: { children: ReactNode }) {
+  return (
+    <div className="lg-mono text-[11px] font-medium uppercase tracking-[0.24em] text-[#4a5a75]">{children}</div>
+  );
+}
+
 export function SimanrisLandingView() {
   const dispatch = useDispatch<AppDispatch>();
   const { user } = useSelector((state: RootState) => state.auth);
   const shouldReduceMotion = useReducedMotion();
+  const refract = useRefractSupport();
 
   const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [masterOptions, setMasterOptions] = useState<MasterOptionsData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  // Refraksi SVG hanya dinyalakan di Chromium modern; browser lama memakai kaca biasa.
-  const [refract, setRefract] = useState<boolean>(false);
 
-  // Scroll Target Refs for Parallax & Progressive Flow
-  const containerRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
-
-  // Global Page Scroll Progress
   const { scrollYProgress } = useScroll();
+  const { scrollYProgress: heroScroll } = useScroll({ target: heroRef, offset: ["start start", "end start"] });
+  const heroContentOpacity = useTransform(heroScroll, [0, 0.9], [1, 0.35]);
+  const windowY = useTransform(heroScroll, [0, 1], shouldReduceMotion ? ["0%", "0%"] : ["0%", "-6%"]);
 
-  // Hero Section Parallax
-  const { scrollYProgress: heroScroll } = useScroll({
-    target: heroRef,
-    offset: ["start start", "end start"],
-  });
+  const nav = useGlass<HTMLDivElement>({ radius: 999, bezel: 12, strength: 26 });
 
-  const heroWatermarkY = useTransform(
-    heroScroll,
-    [0, 1],
-    shouldReduceMotion ? ["0%", "0%"] : ["0%", "28%"]
-  );
-  const heroVisualY = useTransform(
-    heroScroll,
-    [0, 1],
-    shouldReduceMotion ? ["0%", "0%"] : ["0%", "14%"]
-  );
-  const heroContentOpacity = useTransform(
-    heroScroll,
-    [0, 0.85],
-    [1, 0.25]
-  );
-
-  // Load authenticated user info for actor headers & header chip
   useEffect(() => {
     if (!user) {
       void dispatch(getUser());
@@ -210,21 +246,16 @@ export function SimanrisLandingView() {
     }
   }, [user]);
 
-  // Landing bersifat publik: KPI diambil dari ringkasan agregat tanpa login
-  // (GET /public/summary). Master options hanya tersedia bila sudah login.
+  // Landing bersifat publik: KPI diambil dari ringkasan agregat tanpa login (GET /public/summary).
   const fetchData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [summary, masterData] = await Promise.all([
-        simanrisApi.getPublicSummary(),
-        simanrisApi.getMasterOptions().catch(() => null),
-      ]);
+      const summary = await simanrisApi.getPublicSummary();
       setOverview(publicSummaryToOverview(summary));
-      if (masterData) setMasterOptions(masterData);
     } catch (err) {
       console.error("Gagal memuat data ringkasan SIMANRIS:", err);
-      setError("Gagal menyinkronkan data ringkasan real-time dari server SIMANRIS.");
+      setError("Data ringkasan belum bisa dimuat dari server SIMANRIS.");
     } finally {
       setLoading(false);
     }
@@ -234,745 +265,497 @@ export function SimanrisLandingView() {
     void fetchData();
   }, []);
 
-  useEffect(() => {
-    try {
-      const legacy = document.documentElement.classList.contains("legacy-win");
-      const chromium = /Chrome\/\d+/.test(navigator.userAgent);
-      const reduced = window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
-      const supported =
-        typeof CSS !== "undefined" &&
-        CSS.supports("backdrop-filter", "url(#lg-refract) blur(1px)");
-      setRefract(!legacy && chromium && supported && !reduced);
-    } catch {
-      setRefract(false);
-    }
-  }, []);
-
-  const userDisplayName = user?.name || user?.email || "Pengguna Terotentikasi";
+  const userDisplayName = user?.name || user?.email || null;
+  const reveal = (delay = 0) => ({
+    initial: { opacity: 0, y: shouldReduceMotion ? 0 : 24 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, margin: "-60px" },
+    transition: { duration: 0.7, delay, ease: EASE_SNAPPY },
+  }) as const;
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative min-h-screen text-white selection:bg-white selection:text-[#004281] overflow-x-hidden font-['Plus_Jakarta_Sans',sans-serif] ${refract ? "lg-refract-on" : ""}`}
-    >
-      <LiquidGlassDefs />
-      <LiquidBackground />
+    <RefractProvider enabled={refract}>
+      <div className="lg-root lg-display relative min-h-screen overflow-x-hidden text-[#0b1a33] selection:bg-[#0b1a33] selection:text-white">
+        <LiquidGlassStyles />
+        <LiquidBackground />
 
-      {/* Top Scroll Indicator */}
-      <motion.div
-        className="fixed top-0 left-0 right-0 h-[2.5px] bg-[#9fd0ff] z-50 origin-left"
-        style={{ scaleX: scrollYProgress }}
-      />
+        {/* Indikator scroll */}
+        <motion.div
+          className="fixed left-0 right-0 top-0 z-50 h-[2px] origin-left bg-gradient-to-r from-[#1d4ed8] via-[#0ea5e9] to-[#14b8a6]"
+          style={{ scaleX: scrollYProgress }}
+        />
 
-      {/* =========================================================================
-          TOP NAVBAR
-      ========================================================================= */}
-      <header className="sticky top-0 z-40 w-full px-3 sm:px-6 pt-3 pointer-events-none">
-        <div className="lg-glass lg-refract pointer-events-auto relative mx-auto flex h-16 max-w-7xl items-center justify-between rounded-2xl px-4 sm:px-6">
-          {/* Brand & Emblem */}
-          <Link
-            href="/simanris"
-            className="group flex items-center gap-3 transition-opacity hover:opacity-95"
+        {/* =========================================================================
+            NAVBAR — pil kaca
+        ========================================================================= */}
+        <header className="pointer-events-none sticky top-0 z-40 w-full px-3 pt-4 sm:px-6">
+          <div
+            ref={nav.ref}
+            style={{ borderRadius: 9999, ...nav.style }}
+            className="lg-glass pointer-events-auto mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 pl-2.5 pr-2"
           >
-            <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/95 p-1.5 border border-white/70 shadow-sm transition-colors">
-              <Image
-                src="/assets/images/bpom_without_label.webp"
-                alt="Logo BBPOM di Mataram"
-                width={34}
-                height={34}
-                className="h-full w-auto object-contain"
-                priority
-              />
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-white font-['Montserrat',sans-serif]">
-                  SIMANRIS
-                </span>
-                <span className="rounded bg-white/15 px-2 py-0.5 text-[9px] font-bold text-white border border-white/30 uppercase tracking-wider font-['Montserrat',sans-serif]">
-                  BBPOM Mataram
-                </span>
-              </div>
-              <span className="text-[11px] font-medium text-white/80 tracking-wide">
-                Risk Management Intelligence
+            {nav.defs}
+            <Link href="/simanris" className="flex items-center gap-2.5 rounded-full pr-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white p-1.5 shadow-[inset_0_0_0_1px_rgba(11,26,51,0.06)]">
+                <Image
+                  src="/assets/images/bpom_without_label.webp"
+                  alt="Logo BBPOM di Mataram"
+                  width={28}
+                  height={28}
+                  className="h-full w-auto object-contain"
+                  priority
+                />
               </span>
-            </div>
-          </Link>
-
-          {/* Desktop Nav Items */}
-          <nav className="hidden md:flex items-center gap-8 text-[13px] font-medium text-white/80">
-            <a
-              href="#beranda"
-              className="text-white font-bold transition-colors"
-            >
-              Beranda
-            </a>
-            <a
-              href="#alur"
-              className="hover:text-white transition-colors"
-            >
-              Cara Kerja
-            </a>
-            <a
-              href="#ringkasan"
-              className="hover:text-white transition-colors"
-            >
-              Live Data
-            </a>
-            <Link
-              href="/"
-              className="text-white/70 hover:text-white transition-colors"
-            >
-              Portal Percepat
+              <span className="text-[15px] font-bold tracking-[-0.02em]">SIMANRIS</span>
             </Link>
-          </nav>
 
-          {/* Right Area: User Chip & CTA Button (Plain Blue, No Icon) */}
-          <div className="hidden sm:flex items-center gap-3">
-            <div className="flex items-center rounded-xl bg-white/10 border border-white/25 px-3 py-1.5 text-xs text-white">
-              <span className="max-w-[130px] lg:max-w-[180px] truncate font-medium text-white">
-                {userDisplayName}
-              </span>
-            </div>
-
-            <motion.div
-              whileHover={shouldReduceMotion ? {} : { scale: 1.02 }}
-              whileTap={shouldReduceMotion ? {} : { scale: 0.98 }}
-            >
-              <Link
-                href="/simanris/dashboard"
-                className="lg-btn-primary px-4 py-2 text-xs font-['Montserrat',sans-serif]"
-              >
-                <span>Masuk Dashboard</span>
-              </Link>
-            </motion.div>
-          </div>
-
-          {/* Mobile Menu Button */}
-          <div className="flex md:hidden items-center gap-2">
-            <Link
-              href="/simanris/dashboard"
-              className="lg-btn-primary px-3 py-1.5 text-xs font-['Montserrat',sans-serif]"
-            >
-              Dashboard
-            </Link>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg-btn-ghost px-2.5 py-1.5 text-xs font-semibold"
-              aria-label="Toggle menu"
-            >
-              {mobileMenuOpen ? "Tutup" : "Menu"}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Nav Drawer */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.25 }}
-              className="lg-glass pointer-events-auto relative mx-auto mt-2 max-w-7xl overflow-hidden rounded-2xl px-4 py-3 md:hidden space-y-2 text-xs"
-            >
-              <a
-                href="#beranda"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-lg px-3 py-2 font-medium text-white hover:bg-white/10"
-              >
+            <nav className="hidden items-center gap-7 text-[14px] font-medium text-[#33415c] md:flex">
+              <a href="#beranda" className="transition-colors hover:text-[#0b1a33]">
                 Beranda
               </a>
-              <a
-                href="#alur"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-lg px-3 py-2 font-medium text-white hover:bg-white/10"
-              >
+              <a href="#alur" className="transition-colors hover:text-[#0b1a33]">
                 Cara Kerja
               </a>
-              <a
-                href="#ringkasan"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-lg px-3 py-2 font-medium text-white hover:bg-white/10"
-              >
-                Live Data
+              <a href="#ringkasan" className="transition-colors hover:text-[#0b1a33]">
+                Data
               </a>
-              <div className="pt-2 border-t border-white/15 flex items-center justify-between">
-                <span className="text-white/80 truncate">{userDisplayName}</span>
-                <Link
-                  href="/simanris/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="font-bold text-sky-200 font-['Montserrat',sans-serif]"
-                >
-                  Buka Dashboard
-                </Link>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </header>
+              <Link href="/" className="transition-colors hover:text-[#0b1a33]">
+                Portal Percepat
+              </Link>
+            </nav>
 
-      <main className="relative z-10">
-        {/* =========================================================================
-            SECTION 1 — BERANDA / HERO
-        ========================================================================= */}
-        <section
-          id="beranda"
-          ref={heroRef}
-          className="relative min-h-[90vh] flex items-center justify-center overflow-hidden pt-12 pb-20 sm:pt-16 sm:pb-28 lg:pt-20 lg:pb-32"
-        >
-          {/* Subtle Ambient Radial Glow */}
-          <div className="pointer-events-none absolute -top-20 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-[radial-gradient(ellipse_at_center,rgba(125,196,255,0.22)_0%,rgba(0,66,129,0)_70%)] blur-3xl" />
+            <div className="flex items-center gap-2">
+              {userDisplayName && (
+                <span className="hidden max-w-[160px] truncate rounded-full px-3 text-[13px] font-medium text-[#4a5a75] lg:inline">
+                  {userDisplayName}
+                </span>
+              )}
+              <Link href="/simanris/dashboard" className="lg-btn-dark px-4 py-2 text-[13px]">
+                Masuk Dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                className="lg-btn-light px-3 py-2 text-[13px] md:hidden"
+                aria-expanded={mobileMenuOpen}
+                aria-label="Buka menu"
+              >
+                {mobileMenuOpen ? "Tutup" : "Menu"}
+              </button>
+            </div>
+          </div>
 
-          {/* Parallax Background Typography Watermark */}
-          <motion.div
-            aria-hidden="true"
-            style={{ y: heroWatermarkY }}
-            className="pointer-events-none select-none absolute left-1/2 top-[10%] -translate-x-1/2 w-full text-center overflow-hidden z-0"
-          >
-            <span className="block text-[16vw] font-black tracking-[-0.05em] leading-none text-white/[0.06] uppercase font-['Montserrat',sans-serif]">
-              SIMANRIS
-            </span>
-          </motion.div>
-
-          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 w-full">
-            <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-14 items-center">
-              {/* Left Column: Punchy Headline & Value Prop */}
+          <AnimatePresence>
+            {mobileMenuOpen && (
               <motion.div
-                style={{ opacity: heroContentOpacity }}
-                initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 25 }}
+                initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease: EASE_SNAPPY }}
-                className="lg:col-span-7 space-y-6"
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="pointer-events-auto mx-auto mt-2 max-w-5xl md:hidden"
               >
-                {/* Modern Pill Badge */}
-                <div className="lg-glass relative inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-xs font-bold tracking-wide text-white font-['Montserrat',sans-serif]">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-300 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-300" />
-                  </span>
-                  <span>BBPOM DI MATARAM // RISK PLATFORM</span>
-                </div>
-
-                {/* Primary Headline: Plain Solid Blue Accent */}
-                <div className="space-y-1">
-                  <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-5xl leading-[1.12] font-['Montserrat',sans-serif]">
-                    Kelola & Kendalikan <br />
-                    <span className="text-[#9fd0ff]">
-                      Risiko Organisasi
-                    </span>{" "}
-                    Lebih Cepat.
-                  </h1>
-                </div>
-
-                {/* Clear, Human Description */}
-                <p className="max-w-xl text-base text-white/85 sm:text-lg leading-relaxed font-normal">
-                  Satu sistem untuk mengidentifikasi masalah, kalkulasi matriks 5×5 secara otomatis,
-                  uji mitigasi dengan data dukung nyata, dan pantau penurunan risiko tanpa proses berbelit-belit.
-                </p>
-
-                {/* Action Buttons: Solid Plain Blue, No Icons */}
-                <div className="pt-2 flex flex-wrap items-center gap-3.5 sm:gap-4">
-                  <motion.div
-                    whileHover={shouldReduceMotion ? {} : { scale: 1.02 }}
-                    whileTap={shouldReduceMotion ? {} : { scale: 0.98 }}
-                  >
-                    <Link
-                      href="/simanris/dashboard"
-                      className="lg-btn-primary px-6 py-3.5 text-sm font-['Montserrat',sans-serif]"
-                    >
-                      <span>Masuk ke Dashboard</span>
-                    </Link>
-                  </motion.div>
-
-                  <motion.div
-                    whileHover={shouldReduceMotion ? {} : { scale: 1.02 }}
-                    whileTap={shouldReduceMotion ? {} : { scale: 0.98 }}
-                  >
+                <Glass radius={24} className="space-y-1 p-2 text-sm font-medium">
+                  {[
+                    ["#beranda", "Beranda"],
+                    ["#alur", "Cara Kerja"],
+                    ["#ringkasan", "Data"],
+                  ].map(([href, label]) => (
                     <a
-                      href="#alur"
-                      className="lg-btn-ghost px-5 py-3.5 text-sm font-semibold font-['Montserrat',sans-serif]"
+                      key={href}
+                      href={href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="relative z-10 block rounded-2xl px-4 py-2.5 hover:bg-white/50"
                     >
-                      <span>Lihat Cara Kerja</span>
+                      {label}
                     </a>
-                  </motion.div>
-                </div>
-
-                {/* Micro Key Feature Badges: Clean Typographic Border, No Icons */}
-                <div className="pt-6 border-t border-white/20 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-                  <div className="border-l-2 border-sky-300/80 pl-3">
-                    <div className="font-bold text-white font-['Montserrat',sans-serif]">Standar SAPA APIP</div>
-                    <div className="text-white/80 text-[11px]">Format Workbook Terverifikasi</div>
-                  </div>
-                  <div className="border-l-2 border-sky-300/80 pl-3">
-                    <div className="font-bold text-white font-['Montserrat',sans-serif]">Matriks 5 × 5 Otomatis</div>
-                    <div className="text-white/80 text-[11px]">Filter Risiko Tinggi (Skor ≥ 16)</div>
-                  </div>
-                  <div className="border-l-2 border-sky-300/80 pl-3">
-                    <div className="font-bold text-white font-['Montserrat',sans-serif]">Bukti & Jejak Rekam</div>
-                    <div className="text-white/80 text-[11px]">Tautan & Unggah Berkas Nyata</div>
-                  </div>
-                </div>
+                  ))}
+                  <Link href="/" className="relative z-10 block rounded-2xl px-4 py-2.5 text-[#4a5a75] hover:bg-white/50">
+                    Portal Percepat
+                  </Link>
+                </Glass>
               </motion.div>
-
-              {/* Right Column: Si Inges Mascot with Real Data Badges, No Icons */}
-              <motion.div
-                style={{ y: heroVisualY }}
-                initial={{ opacity: 0, scale: shouldReduceMotion ? 1 : 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.75, delay: 0.15, ease: EASE_SNAPPY }}
-                className="lg:col-span-5 relative flex items-center justify-center min-h-[460px] sm:min-h-[520px]"
-              >
-                {/* Ambient Lighting Halo */}
-                <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] sm:w-[440px] sm:h-[440px] rounded-full bg-[radial-gradient(circle,rgba(125,196,255,0.28)_0%,transparent_70%)] blur-2xl z-0" />
-
-                {/* Lensa kaca di belakang maskot */}
-                <div
-                  aria-hidden="true"
-                  className="lg-glass lg-refract pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[300px] w-[300px] sm:h-[380px] sm:w-[380px] rounded-full z-0"
-                />
-
-                {/* Concentric Orbit Rings */}
-                <svg
-                  className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] sm:w-[460px] sm:h-[460px] text-white/25 z-0"
-                  viewBox="0 0 400 400"
-                  fill="none"
-                >
-                  <circle cx="200" cy="200" r="185" stroke="currentColor" strokeWidth="1" strokeDasharray="4 6" />
-                  <circle cx="200" cy="200" r="135" stroke="currentColor" strokeWidth="1" strokeDasharray="2 4" opacity="0.6" />
-                  <circle cx="200" cy="200" r="85" stroke="currentColor" strokeWidth="1" opacity="0.35" />
-                  <line x1="20" y1="200" x2="380" y2="200" stroke="currentColor" strokeWidth="0.8" opacity="0.25" strokeDasharray="3 3" />
-                  <line x1="200" y1="20" x2="200" y2="380" stroke="currentColor" strokeWidth="0.8" opacity="0.25" strokeDasharray="3 3" />
-                </svg>
-
-                {/* Floating Telemetry Badge 1: Real Inherent High Data (No Icons, No Fake 41 Fallback) */}
-                <motion.div
-                  animate={shouldReduceMotion ? {} : { y: [0, -6, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                  className="lg-glass lg-refract absolute -left-2 sm:left-2 top-10 z-20 flex items-center rounded-2xl px-3.5 py-2"
-                >
-                  <div className="text-left font-['Montserrat',sans-serif]">
-                    <div className="text-[10px] font-bold text-white/80 uppercase tracking-wider">
-                      Prioritas Tinggi
-                    </div>
-                    <div className="text-xs font-black text-rose-200">
-                      {overview ? (
-                        <><AnimatedNumber value={overview.inherent_high} /> Risiko (≥ 16)</>
-                      ) : loading ? (
-                        "Memuat..."
-                      ) : (
-                        "- Risiko (≥ 16)"
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-
-                {/* Floating Telemetry Badge 2: Dataset Aktif (No Icons, No Fake Period Fallback) */}
-                <motion.div
-                  animate={shouldReduceMotion ? {} : { y: [0, 6, 0] }}
-                  transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
-                  className="lg-glass lg-refract absolute -right-2 sm:right-2 bottom-16 z-20 flex items-center rounded-2xl px-3.5 py-2"
-                >
-                  <div className="text-left font-['Montserrat',sans-serif]">
-                    <div className="text-[10px] font-bold text-white/80 uppercase tracking-wider">
-                      {overview?.period?.year ? `SAPA APIP ${overview.period.year}` : "SAPA APIP"}
-                    </div>
-                    <div className="text-xs font-black text-sky-100">
-                      {overview?.period?.period_name || (loading ? "Memuat..." : "Data Aktif")}
-                    </div>
-                  </div>
-                </motion.div>
-
-                {/* Floating Badge 3: Unit Kerja (Real count from API, No Fake 100% claim) */}
-                <motion.div
-                  animate={shouldReduceMotion ? {} : { y: [0, -5, 0] }}
-                  transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1.2 }}
-                  className="lg-glass absolute left-2 sm:left-6 bottom-4 z-20 hidden sm:flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-['Montserrat',sans-serif]"
-                >
-                  <span className="text-white font-bold">
-                    {overview?.functions_count ?? "-"} Unit Kerja
-                  </span>
-                  <span className="text-white/80">Terintegrasi</span>
-                </motion.div>
-
-                {/* Si Inges Character Render */}
-                <motion.div
-                  animate={shouldReduceMotion ? {} : { y: [-6, 6, -6] }}
-                  transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                  className="relative z-10 flex flex-col items-center"
-                >
-                  <Image
-                    src="/assets/images/inges-simanris.png"
-                    alt="Mascot Si Inges BBPOM di Mataram"
-                    width={764}
-                    height={1024}
-                    priority
-                    className="w-auto h-[380px] sm:h-[450px] lg:h-[500px] object-contain drop-shadow-[0_24px_48px_rgba(0,20,60,0.55)] select-none pointer-events-none"
-                  />
-                  {/* Pedestal Shadow under sandals */}
-                  <div className="w-48 sm:w-56 h-4 rounded-full bg-gradient-to-r from-transparent via-black/25 to-transparent blur-md -mt-2 z-0" />
-                </motion.div>
-              </motion.div>
-            </div>
-          </div>
-        </section>
-
-        {/* =========================================================================
-            SECTION 2 — CARA KERJA (pernyataan singkat)
-        ========================================================================= */}
-        <section id="alur" className="relative py-20 sm:py-28">
-          <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center">
-            <motion.span
-              initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, ease: EASE_SNAPPY }}
-              className="lg-glass relative inline-block rounded-full px-4 py-1.5 mb-6 text-[11px] font-bold uppercase tracking-[0.22em] text-white font-['Montserrat',sans-serif]"
-            >
-              Cara Kerja SIMANRIS
-            </motion.span>
-
-            <WordScrub
-              text="Petakan risiko sejak dini, hitung skor matriks 5×5 secara otomatis, uji pengendalian dengan bukti nyata, lalu pantau penurunan risiko residual setiap semester. SIMANRIS menyatukan semuanya dalam satu sistem."
-              highlightWords={["risiko", "5×5", "otomatis", "bukti", "residual", "simanris", "satu"]}
-            />
-          </div>
-        </section>
-
-        {/* =========================================================================
-            SECTION 3 — DATA SUMMARY / LIVE RISK ENGINE (Real Data Only, No Fake Fallbacks)
-        ========================================================================= */}
-        <section
-          id="ringkasan"
-          className="relative py-24 sm:py-32"
-        >
-          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            {/* Header Data Summary */}
-            <motion.div
-              initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, ease: EASE_SNAPPY }}
-              className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-14"
-            >
-              <div className="space-y-2 max-w-2xl">
-                <div className="inline-flex items-center text-xs font-bold uppercase tracking-widest text-sky-200 font-['Montserrat',sans-serif]">
-                  <span>[ 03 // LIVE DATA ENGINE ]</span>
-                </div>
-                <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl font-['Montserrat',sans-serif]">
-                  Data Riil Manajemen Risiko
-                </h2>
-                <p className="text-sm sm:text-base text-white/85">
-                  Angka aktual yang tersinkronisasi otomatis dengan data terpublikasi
-                  di database internal SIMANRIS BBPOM di Mataram.
-                </p>
-              </div>
-
-              {/* Action Buttons: Solid Plain Blue, No Icons */}
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={fetchData}
-                  disabled={loading}
-                  className="lg-btn-ghost px-3.5 py-2 text-xs font-semibold font-['Montserrat',sans-serif]"
-                >
-                  <span>{loading ? "Menyegarkan..." : "Segarkan Data"}</span>
-                </button>
-
-                <Link
-                  href="/simanris/dashboard"
-                  className="lg-btn-primary px-4 py-2 text-xs font-['Montserrat',sans-serif]"
-                >
-                  <span>Buka Dashboard</span>
-                </Link>
-              </div>
-            </motion.div>
-
-            {/* Error Banner if API fails */}
-            {error && (
-              <div className="mb-8 rounded-xl border border-rose-300/50 bg-rose-500/25 backdrop-blur-md p-4 text-xs text-rose-50 flex items-start justify-between gap-3">
-                <div className="flex-1">
-                  <div className="font-bold text-white font-['Montserrat',sans-serif]">Koneksi API SIMANRIS Terkendala</div>
-                  <div>{error} Silakan klik tombol &apos;Coba Lagi&apos; untuk mencoba ulang.</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={fetchData}
-                  className="font-bold underline text-white ml-2 shrink-0"
-                >
-                  Coba Lagi
-                </button>
-              </div>
             )}
+          </AnimatePresence>
+        </header>
 
-            {/* Real Metrics Composition */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              {/* Primary Metric: Total Peristiwa Risiko (No Fake Fallback, No Icons) */}
-              <motion.div
-                initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 25 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, ease: EASE_SNAPPY }}
-                className="lg-glass lg-refract relative lg:col-span-7 rounded-2xl p-8 sm:p-10 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="text-xs text-white/80 mb-4">
-                    <span className="font-bold tracking-wider uppercase text-sky-200 font-['Montserrat',sans-serif]">
-                      TOTAL PERISTIWA RISIKO TERDAFTAR
-                    </span>
-                  </div>
-
-                  {loading ? (
-                    <div className="h-20 w-48 animate-pulse rounded bg-white/15 my-2" />
-                  ) : (
-                    <div className="text-6xl sm:text-7xl lg:text-8xl font-black tracking-tight text-white font-['Montserrat',sans-serif] leading-none my-2">
-                      {overview ? <AnimatedNumber value={overview.total_records} /> : "-"}
-                    </div>
-                  )}
-
-                  <p className="mt-4 text-sm sm:text-base text-white/85 leading-relaxed max-w-lg">
-                    Peristiwa risiko aktif dari kompilasi seluruh unit kerja yang tercatat pada
-                    workbook manajemen risiko BBPOM di Mataram.
-                  </p>
-                </div>
-
-                <div className="mt-8 pt-5 border-t border-white/15 flex flex-wrap items-center justify-between gap-3 text-xs text-white/80">
-                  <span className="truncate max-w-[280px]">
-                    File: {overview?.batch?.file_name || (loading ? "Memuat file..." : "Belum ada file terpublikasi")}
-                  </span>
-                  <span className="text-sky-200 font-bold font-['Montserrat',sans-serif]">
-                    {overview?.total_records ? "Terdata di Database" : (loading ? "Memuat..." : "-")}
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Supporting Metrics Column */}
-              <div className="lg:col-span-5 flex flex-col gap-6">
-                {/* Metric Card 2: Risiko Inheren Tinggi (Real Data, No Fake Fallbacks, No Icons) */}
-                <motion.div
-                  initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 25 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.6, delay: 0.1, ease: EASE_SNAPPY }}
-                  className="lg-glass lg-hover relative rounded-2xl p-6 flex-1 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="text-xs mb-2">
-                      <span className="font-bold text-rose-200 uppercase tracking-wider font-['Montserrat',sans-serif]">
-                        Risiko Inheren Tinggi (≥ 16)
-                      </span>
-                    </div>
-
-                    {loading ? (
-                      <div className="h-10 w-24 animate-pulse rounded bg-white/15 my-1" />
-                    ) : (
-                      <div className="text-4xl sm:text-5xl font-black text-rose-200 font-['Montserrat',sans-serif] tracking-tight">
-                        {overview ? <AnimatedNumber value={overview.inherent_high} /> : "-"}
-                      </div>
-                    )}
-
-                    <p className="mt-2 text-xs text-white/85 leading-relaxed">
-                      Risiko prioritas utama yang wajib menjalani pengujian efektivitas pengendalian
-                      serta dilengkapi dokumen pendukung.
-                    </p>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
-                    <span className="text-white/80">Wajib Uji Petik</span>
-                  </div>
-                </motion.div>
-
-                {/* Metric Card 3: Fungsi & Periode (Real Data, No Fake Fallbacks, No Icons) */}
-                <motion.div
-                  initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 25 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.6, delay: 0.2, ease: EASE_SNAPPY }}
-                  className="lg-glass lg-hover relative rounded-2xl p-6 flex-1 flex flex-col justify-between"
-                >
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <div className="text-xs text-white/80 uppercase font-bold tracking-wider mb-1 font-['Montserrat',sans-serif]">
-                        Unit Kerja
-                      </div>
-                      {loading ? (
-                        <div className="h-9 w-16 animate-pulse rounded bg-white/15 my-1" />
-                      ) : (
-                        <div className="text-3xl sm:text-4xl font-black text-white font-['Montserrat',sans-serif]">
-                          {overview ? <AnimatedNumber value={overview.functions_count} /> : "-"}
-                        </div>
-                      )}
-                      <div className="text-[11px] text-white/80 mt-1">
-                        Fungsi Operasional
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-xs text-white/80 uppercase font-bold tracking-wider mb-1 font-['Montserrat',sans-serif]">
-                        Periode Aktif
-                      </div>
-                      <div className="text-xl sm:text-2xl font-black text-sky-100 tracking-tight truncate font-['Montserrat',sans-serif]">
-                        {overview?.period?.period_name || (loading ? "Memuat..." : "-")}
-                      </div>
-                      <div className="text-[11px] text-white/80 mt-1">
-                        {overview?.period?.year ? `Tahun Anggaran ${overview.period.year}` : (loading ? "Memuat..." : "Tahun Anggaran Berjalan")}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs text-white/80">
-                    <span>Kompilasi Seluruh Fungsi</span>
-                    <span className="text-sky-200 font-bold font-['Montserrat',sans-serif]">
-                      {overview?.total_records ? "Aktif di Sistem" : (loading ? "Memuat..." : "-")}
-                    </span>
-                  </div>
-                </motion.div>
-              </div>
-            </div>
-
-            {/* Seamless Transition Action Bar: Solid Plain Blue Button, No Icons */}
-            <motion.div
-              initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, ease: EASE_SNAPPY }}
-              className="lg-glass lg-refract relative mt-8 rounded-2xl p-6 sm:p-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+        <main className="relative z-10">
+          {/* =========================================================================
+              HERO
+          ========================================================================= */}
+          <section
+            id="beranda"
+            ref={heroRef}
+            className="relative flex min-h-[88vh] flex-col items-center justify-center px-4 pb-16 pt-14 text-center sm:px-6 sm:pt-20"
+          >
+            {/* Benda kaca yang bisa diseret — membiaskan judul di belakangnya */}
+            <DraggableGlass
+              constraintsRef={heroRef}
+              label="Lensa kaca yang bisa diseret"
+              className="right-[6%] top-[14%] hidden sm:block lg:right-[14%] lg:top-[16%]"
+              size={170}
+              radius={999}
+              bezel={85}
+              strength={46}
+              magnify
+              tint="linear-gradient(140deg, rgba(255,255,255,0.28), rgba(186,214,255,0.12))"
             >
-              <div className="space-y-1">
-                <div className="text-sm font-bold text-white font-['Montserrat',sans-serif]">
-                  Siap mengeksplorasi matriks risiko dan visualisasi sebaran?
-                </div>
-                <p className="text-xs text-white/85">
-                  Akses matriks heatmap 5×5, grafik tren risiko residual, perbandingan kategori, dan daftar register lengkap.
-                </p>
-              </div>
+              <span className="lg-mono pointer-events-none absolute -bottom-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] tracking-[0.18em] text-[#4a5a75]">
+                ← seret →
+              </span>
+            </DraggableGlass>
+            <DraggableGlass
+              constraintsRef={heroRef}
+              label="Cincin kaca"
+              className="bottom-[16%] left-[4%] hidden md:block lg:left-[9%]"
+              size={150}
+              radius={999}
+              bezel={22}
+              strength={44}
+              floatDelay={1.2}
+              tint="transparent"
+            >
+              <span className="pointer-events-none absolute inset-[22px] rounded-full bg-[#eef3fb]/0 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.7)]" />
+            </DraggableGlass>
+            <DraggableGlass
+              constraintsRef={heroRef}
+              label="Kotak kaca"
+              className="right-[4%] top-[58%] hidden lg:block"
+              size={104}
+              radius={30}
+              bezel={26}
+              strength={40}
+              floatDelay={2.1}
+              tint="linear-gradient(140deg, rgba(255,196,120,0.55), rgba(255,160,90,0.35))"
+            />
 
-              <div className="flex items-center gap-3 shrink-0">
-                <Link
-                  href="/simanris/dashboard"
-                  className="lg-btn-primary px-5 py-2.5 text-xs font-['Montserrat',sans-serif]"
-                >
-                  <span>Buka Dashboard Operasional</span>
-                </Link>
-              </div>
-            </motion.div>
-          </div>
-        </section>
-      </main>
+            <motion.div
+              style={{ opacity: heroContentOpacity }}
+              initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: EASE_SNAPPY }}
+              className="relative z-20 mx-auto flex max-w-5xl flex-col items-center"
+            >
+              <Glass radius={999} bezel={10} strength={20} className="inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-[#33415c]">
+                <span className="relative z-10 flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#0ea5e9] opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0ea5e9]" />
+                </span>
+                <span className="relative z-10">BBPOM di Mataram · Sistem Manajemen Risiko</span>
+              </Glass>
 
-      {/* =========================================================================
-          FOOTER (Clean, No Icons)
-      ========================================================================= */}
-      <footer className="relative z-10 border-t border-white/10 bg-[#001a38]/70 backdrop-blur-xl text-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-12">
-            {/* Identity Column */}
-            <div className="md:col-span-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 border border-white/10 shadow-sm">
-                  <Image
-                    src="/assets/images/bpom_without_label.webp"
-                    alt="Logo BBPOM di Mataram"
-                    width={36}
-                    height={36}
-                    className="h-full w-auto object-contain"
-                  />
-                </div>
-                <div>
-                  <div className="text-base font-extrabold tracking-tight text-white leading-tight font-['Montserrat',sans-serif]">
-                    SIMANRIS
-                  </div>
-                  <div className="text-[11px] text-blue-300 font-['Montserrat',sans-serif]">
-                    Sistem Informasi Manajemen Risiko
-                  </div>
-                </div>
-              </div>
+              <h1 className="mt-7 text-[44px] font-extrabold leading-[0.98] tracking-[-0.055em] sm:text-[60px] lg:text-[88px]">
+                Kelola &amp; Kendalikan
+                <br />
+                <span className="lg-gradient-text">Risiko Organisasi</span> Lebih Cepat.
+              </h1>
 
-              <p className="text-xs text-slate-300 leading-relaxed max-w-md">
-                Sistem informasi internal Balai Besar Pengawas Obat dan Makanan di Mataram untuk
-                penyelenggaraan manajemen risiko terintegrasi, transparan, dan akuntabel guna mendukung
-                pengawasan obat dan makanan yang optimal di Provinsi Nusa Tenggara Barat.
+              <p className="mt-7 max-w-2xl text-[17px] leading-relaxed text-[#4a5a75] sm:text-lg">
+                Satu sistem untuk mengidentifikasi masalah, kalkulasi matriks 5×5 secara otomatis, uji mitigasi dengan data
+                dukung nyata, dan pantau penurunan risiko tanpa proses berbelit-belit.
               </p>
 
-              <div className="pt-2 text-[11px] text-slate-400">
-                Bagian dari Ekosistem Layanan Terpadu <span className="font-bold text-white font-['Montserrat',sans-serif]">PERCEPAT</span>
+              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                <Link href="/simanris/dashboard" className="lg-btn-dark px-6 py-3.5 text-[15px]">
+                  Masuk ke Dashboard
+                </Link>
+                <a href="#alur" className="lg-btn-light px-6 py-3.5 text-[15px]">
+                  Lihat Cara Kerja
+                </a>
               </div>
-            </div>
 
-            {/* Address & Contact Column: Clean Text Without Icons */}
-            <div className="md:col-span-4 space-y-3 text-xs">
-              <div className="text-xs font-bold uppercase tracking-wider text-blue-300 font-['Montserrat',sans-serif]">
-                Kantor & Kontak Resmi
+              <div className="lg-mono mt-10 text-[11px] uppercase tracking-[0.22em] text-[#4a5a75]">
+                Standar SAPA APIP · Matriks 5×5 Otomatis · Bukti &amp; Jejak Rekam
               </div>
-              <div className="space-y-2.5 text-slate-300">
-                <div>
-                  <span className="font-semibold text-slate-200">Alamat: </span>
-                  <span className="leading-relaxed">
-                    Jl. Cendrawasih No. 8, Karang Taliwang, Kec. Cakranegara, Kota Mataram, Nusa Tenggara Barat 83239
+            </motion.div>
+          </section>
+
+          {/* =========================================================================
+              JENDELA KACA — Si Inges + data langsung
+          ========================================================================= */}
+          <section className="relative px-4 pb-24 sm:px-6">
+            <motion.div style={{ y: windowY }} {...reveal(0)} className="mx-auto max-w-6xl">
+              <Glass radius={32} bezel={22} strength={30} className="overflow-hidden">
+                {/* bilah jendela */}
+                <div className="relative z-10 flex items-center gap-2 border-b border-white/60 px-5 py-3.5">
+                  <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+                  <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
+                  <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+                  <span className="lg-mono ml-3 text-[11px] uppercase tracking-[0.2em] text-[#4a5a75]">simanris / ringkasan</span>
+                </div>
+
+                <div className="relative z-10 grid grid-cols-1 items-center gap-8 p-6 sm:p-10 lg:grid-cols-12">
+                  <div className="space-y-4 lg:col-span-7">
+                    <Eyebrow>Data langsung</Eyebrow>
+                    <h2 className="text-3xl font-extrabold leading-[1.05] tracking-[-0.045em] sm:text-[42px]">
+                      Ringkasan risiko yang selalu terbaru.
+                    </h2>
+
+                    <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
+                      <div className="lg-tile lg-hover rounded-[20px] p-4 text-left">
+                        <div className="relative z-10">
+                          <div className="lg-mono text-[10px] uppercase tracking-[0.18em] text-[#4a5a75]">Prioritas tinggi</div>
+                          <div className="mt-1.5 text-2xl font-extrabold tracking-[-0.04em] text-[#be123c]">
+                            {overview ? <AnimatedNumber value={overview.inherent_high} /> : loading ? "…" : "-"}
+                          </div>
+                          <div className="text-[12px] text-[#4a5a75]">risiko skor ≥ 16</div>
+                        </div>
+                      </div>
+                      <div className="lg-tile lg-hover rounded-[20px] p-4 text-left">
+                        <div className="relative z-10">
+                          <div className="lg-mono text-[10px] uppercase tracking-[0.18em] text-[#4a5a75]">
+                            {overview?.period?.year ? `SAPA APIP ${overview.period.year}` : "Dataset aktif"}
+                          </div>
+                          <div className="mt-1.5 truncate text-lg font-extrabold tracking-[-0.03em] text-[#004281]">
+                            {overview?.period?.period_name || (loading ? "…" : "-")}
+                          </div>
+                          <div className="text-[12px] text-[#4a5a75]">periode berjalan</div>
+                        </div>
+                      </div>
+                      <div className="lg-tile lg-hover rounded-[20px] p-4 text-left">
+                        <div className="relative z-10">
+                          <div className="lg-mono text-[10px] uppercase tracking-[0.18em] text-[#4a5a75]">Unit kerja</div>
+                          <div className="mt-1.5 text-2xl font-extrabold tracking-[-0.04em]">
+                            {overview ? <AnimatedNumber value={overview.functions_count} /> : loading ? "…" : "-"}
+                          </div>
+                          <div className="text-[12px] text-[#4a5a75]">terintegrasi</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative flex min-h-[360px] items-end justify-center lg:col-span-5">
+                    <div className="pointer-events-none absolute bottom-6 left-1/2 h-[300px] w-[300px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(14,165,233,0.25),transparent_70%)] blur-2xl" />
+                    <motion.div
+                      animate={shouldReduceMotion ? {} : { y: [-6, 6, -6] }}
+                      transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+                      className="relative z-10 flex flex-col items-center"
+                    >
+                      <Image
+                        src="/assets/images/inges-simanris.png"
+                        alt="Maskot Si Inges BBPOM di Mataram"
+                        width={764}
+                        height={1024}
+                        priority
+                        className="pointer-events-none h-[340px] w-auto select-none object-contain drop-shadow-[0_24px_40px_rgba(22,52,110,0.28)] sm:h-[400px]"
+                      />
+                      <div className="-mt-2 h-4 w-48 rounded-full bg-gradient-to-r from-transparent via-[#0b1a33]/20 to-transparent blur-md" />
+                    </motion.div>
+                  </div>
+                </div>
+              </Glass>
+            </motion.div>
+          </section>
+
+          {/* =========================================================================
+              CARA KERJA — pernyataan singkat
+          ========================================================================= */}
+          <section id="alur" className="relative px-4 py-24 sm:px-6 sm:py-32">
+            <div className="mx-auto max-w-5xl text-center">
+              <motion.div {...reveal(0)} className="mb-7 flex justify-center">
+                <Eyebrow>Cara kerja SIMANRIS</Eyebrow>
+              </motion.div>
+              <WordScrub
+                text="Petakan risiko sejak dini, hitung skor matriks 5×5 secara otomatis, uji pengendalian dengan bukti nyata, lalu pantau penurunan risiko residual setiap semester. SIMANRIS menyatukan semuanya dalam satu sistem."
+                highlightWords={["risiko", "5×5", "otomatis", "bukti", "residual", "simanris", "satu"]}
+              />
+            </div>
+          </section>
+
+          {/* =========================================================================
+              DATA RIIL
+          ========================================================================= */}
+          <section id="ringkasan" className="relative px-4 pb-28 sm:px-6">
+            <div className="mx-auto max-w-6xl">
+              <motion.div {...reveal(0)} className="mb-12 flex flex-col items-center text-center">
+                <Eyebrow>Data riil</Eyebrow>
+                <h2 className="mt-4 max-w-3xl text-4xl font-extrabold leading-[1.02] tracking-[-0.05em] sm:text-[56px]">
+                  Angka nyata, langsung dari sistem.
+                </h2>
+                <p className="mt-4 max-w-xl text-[16px] text-[#4a5a75]">
+                  Tersinkron otomatis dengan data terpublikasi SIMANRIS BBPOM di Mataram.
+                </p>
+                <div className="mt-6 flex gap-3">
+                  <button type="button" onClick={() => void fetchData()} disabled={loading} className="lg-btn-light px-4 py-2 text-[13px]">
+                    {loading ? "Menyegarkan…" : "Segarkan Data"}
+                  </button>
+                  <Link href="/simanris/dashboard" className="lg-btn-dark px-4 py-2 text-[13px]">
+                    Buka Dashboard
+                  </Link>
+                </div>
+              </motion.div>
+
+              {error && (
+                <Glass radius={20} className="mb-8 flex items-center justify-between gap-3 p-4 text-sm">
+                  <span className="relative z-10 text-[#be123c]">{error}</span>
+                  <button type="button" onClick={() => void fetchData()} className="lg-btn-dark relative z-10 shrink-0 px-4 py-1.5 text-[13px]">
+                    Coba Lagi
+                  </button>
+                </Glass>
+              )}
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <motion.div {...reveal(0)} className="lg:col-span-7">
+                  <Glass radius={28} bezel={20} strength={30} className="lg-hover flex h-full flex-col justify-between p-8 sm:p-10">
+                    <div className="relative z-10">
+                      <Eyebrow>Total peristiwa risiko terdaftar</Eyebrow>
+                      {loading ? (
+                        <div className="my-4 h-20 w-48 animate-pulse rounded-2xl bg-white/60" />
+                      ) : (
+                        <div className="my-3 text-7xl font-extrabold leading-none tracking-[-0.06em] sm:text-8xl lg:text-[120px]">
+                          {overview ? <AnimatedNumber value={overview.total_records} /> : "-"}
+                        </div>
+                      )}
+                      <p className="max-w-md text-[15px] leading-relaxed text-[#4a5a75]">
+                        Peristiwa risiko aktif dari kompilasi seluruh unit kerja pada workbook manajemen risiko BBPOM di Mataram.
+                      </p>
+                    </div>
+                    <div className="relative z-10 mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/70 pt-4 text-[13px] text-[#4a5a75]">
+                      <span className="max-w-[300px] truncate">
+                        {overview?.batch?.file_name || (loading ? "Memuat…" : "Belum ada file terpublikasi")}
+                      </span>
+                      <span className="lg-mono text-[11px] uppercase tracking-[0.16em] text-[#004281]">
+                        {overview?.total_records ? "Terdata" : loading ? "…" : "-"}
+                      </span>
+                    </div>
+                  </Glass>
+                </motion.div>
+
+                <div className="flex flex-col gap-5 lg:col-span-5">
+                  <motion.div {...reveal(0.08)} className="flex-1">
+                    <Glass radius={28} bezel={20} strength={28} className="lg-hover h-full p-7">
+                      <div className="relative z-10">
+                        <Eyebrow>Risiko inheren tinggi (≥ 16)</Eyebrow>
+                        {loading ? (
+                          <div className="my-3 h-12 w-24 animate-pulse rounded-xl bg-white/60" />
+                        ) : (
+                          <div className="my-2 text-6xl font-extrabold tracking-[-0.06em] text-[#be123c]">
+                            {overview ? <AnimatedNumber value={overview.inherent_high} /> : "-"}
+                          </div>
+                        )}
+                        <p className="text-[14px] leading-relaxed text-[#4a5a75]">
+                          Prioritas utama yang wajib menjalani uji efektivitas pengendalian beserta dokumen pendukung.
+                        </p>
+                      </div>
+                    </Glass>
+                  </motion.div>
+
+                  <motion.div {...reveal(0.16)} className="flex-1">
+                    <Glass radius={28} bezel={20} strength={28} className="lg-hover h-full p-7">
+                      <div className="relative z-10 grid grid-cols-2 gap-5">
+                        <div>
+                          <Eyebrow>Unit kerja</Eyebrow>
+                          {loading ? (
+                            <div className="my-2 h-10 w-16 animate-pulse rounded-xl bg-white/60" />
+                          ) : (
+                            <div className="mt-2 text-5xl font-extrabold tracking-[-0.06em]">
+                              {overview ? <AnimatedNumber value={overview.functions_count} /> : "-"}
+                            </div>
+                          )}
+                          <div className="mt-1 text-[13px] text-[#4a5a75]">Fungsi</div>
+                        </div>
+                        <div className="min-w-0">
+                          <Eyebrow>Periode aktif</Eyebrow>
+                          <div className="mt-2 truncate text-2xl font-extrabold tracking-[-0.04em] text-[#004281]">
+                            {overview?.period?.period_name || (loading ? "…" : "-")}
+                          </div>
+                          <div className="mt-1 text-[13px] text-[#4a5a75]">
+                            {overview?.period?.year ? `Tahun ${overview.period.year}` : loading ? "…" : "-"}
+                          </div>
+                        </div>
+                      </div>
+                    </Glass>
+                  </motion.div>
+                </div>
+              </div>
+
+              <motion.div {...reveal(0)} className="mt-5">
+                <Glass radius={28} bezel={18} strength={26} className="flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-7">
+                  <div className="relative z-10">
+                    <div className="text-lg font-bold tracking-[-0.02em]">Siap melihat matriks risiko dan sebarannya?</div>
+                    <p className="text-[14px] text-[#4a5a75]">Heatmap 5×5, tren risiko residual, dan perbandingan kategori ada di dashboard.</p>
+                  </div>
+                  <Link href="/simanris/dashboard" className="lg-btn-dark relative z-10 shrink-0 px-5 py-2.5 text-[14px]">
+                    Buka Dashboard
+                  </Link>
+                </Glass>
+              </motion.div>
+            </div>
+          </section>
+        </main>
+
+        {/* =========================================================================
+            FOOTER — kaca terang
+        ========================================================================= */}
+        <footer className="relative z-10 px-4 pb-8 sm:px-6">
+          <Glass radius={32} bezel={18} strength={22} className="mx-auto max-w-6xl p-8 sm:p-10">
+            <div className="relative z-10 grid grid-cols-1 gap-10 md:grid-cols-12">
+              <div className="space-y-4 md:col-span-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white p-1.5">
+                    <Image
+                      src="/assets/images/bpom_without_label.webp"
+                      alt="Logo BBPOM di Mataram"
+                      width={34}
+                      height={34}
+                      className="h-full w-auto object-contain"
+                    />
                   </span>
+                  <div>
+                    <div className="text-base font-extrabold tracking-[-0.02em]">SIMANRIS</div>
+                    <div className="text-[12px] text-[#4a5a75]">Sistem Informasi Manajemen Risiko</div>
+                  </div>
                 </div>
-                <div>
-                  <span className="font-semibold text-slate-200">Telepon: </span>
-                  <span>(0370) 621926</span>
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-200">Email: </span>
-                  <span>bpom_mataram@pom.go.id</span>
+                <p className="max-w-md text-[13px] leading-relaxed text-[#4a5a75]">
+                  Sistem informasi internal Balai Besar Pengawas Obat dan Makanan di Mataram untuk penyelenggaraan manajemen
+                  risiko terintegrasi, transparan, dan akuntabel guna mendukung pengawasan obat dan makanan yang optimal di
+                  Provinsi Nusa Tenggara Barat.
+                </p>
+                <div className="text-[12px] text-[#4a5a75]">
+                  Bagian dari ekosistem layanan terpadu <span className="font-bold text-[#0b1a33]">PERCEPAT</span>
                 </div>
               </div>
-            </div>
 
-            {/* Navigation Fast Links: Clean Text Without Icons */}
-            <div className="md:col-span-3 space-y-3 text-xs">
-              <div className="text-xs font-bold uppercase tracking-wider text-blue-300 font-['Montserrat',sans-serif]">
-                Navigasi SIMANRIS
+              <div className="space-y-3 text-[13px] md:col-span-4">
+                <Eyebrow>Kantor &amp; kontak</Eyebrow>
+                <div className="space-y-2 text-[#33415c]">
+                  <p>Jl. Cendrawasih No. 8, Karang Taliwang, Kec. Cakranegara, Kota Mataram, Nusa Tenggara Barat 83239</p>
+                  <p>Telepon: (0370) 621926</p>
+                  <p>Email: bpom_mataram@pom.go.id</p>
+                </div>
               </div>
-              <ul className="space-y-2 text-slate-300">
-                <li>
-                  <Link
-                    href="/simanris/dashboard"
-                    className="hover:text-white transition-colors"
-                  >
-                    Dashboard Operasional
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/simanris/survei"
-                    className="hover:text-white transition-colors"
-                  >
-                    Survei MR
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/simanris/usulan-risiko"
-                    className="hover:text-white transition-colors"
-                  >
-                    Usulan Risiko
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/"
-                    className="hover:text-white transition-colors"
-                  >
-                    Kembali ke Portal Percepat
-                  </Link>
-                </li>
-              </ul>
-            </div>
-          </div>
 
-          {/* Bottom Copyright */}
-          <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
-            <div>
-              © 2026 Balai Besar Pengawas Obat dan Makanan di Mataram. Hak Cipta Dilindungi.
+              <div className="space-y-3 text-[13px] md:col-span-3">
+                <Eyebrow>Navigasi</Eyebrow>
+                <ul className="space-y-2 text-[#33415c]">
+                  <li>
+                    <Link href="/simanris/dashboard" className="hover:text-[#0b1a33]">
+                      Dashboard
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/simanris/survei" className="hover:text-[#0b1a33]">
+                      Survei MR
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/simanris/usulan-risiko" className="hover:text-[#0b1a33]">
+                      Usulan Risiko
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/" className="hover:text-[#0b1a33]">
+                      Kembali ke Portal Percepat
+                    </Link>
+                  </li>
+                </ul>
+              </div>
             </div>
-          </div>
-        </div>
-      </footer>
-    </div>
+            <div className="lg-mono relative z-10 mt-10 border-t border-white/70 pt-6 text-[11px] uppercase tracking-[0.16em] text-[#4a5a75]">
+              © {new Date().getFullYear()} Balai Besar Pengawas Obat dan Makanan di Mataram
+            </div>
+          </Glass>
+        </footer>
+      </div>
+    </RefractProvider>
   );
 }
