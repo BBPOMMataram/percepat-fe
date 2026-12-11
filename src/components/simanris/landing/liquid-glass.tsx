@@ -5,7 +5,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useRef,
   useState,
   type CSSProperties,
   type HTMLAttributes,
@@ -133,14 +132,15 @@ export interface GlassOptions {
  * yang harus dirender di dalam elemen tersebut.
  */
 export function useGlass<T extends HTMLElement = HTMLDivElement>({ radius, bezel = 16, strength = 34, blur = 1.5, magnify = false }: GlassOptions) {
-  const ref = useRef<T>(null);
+  // Callback ref berbasis state (bukan useRef) agar tidak ada nilai ref yang dibaca saat render.
+  const [node, setNode] = useState<T | null>(null);
   const enabled = useContext(RefractContext);
   const rawId = useId();
   const filterId = `lg${rawId.replace(/[^a-zA-Z0-9]/g, "")}`;
   const [map, setMap] = useState<{ url: string; w: number; h: number } | null>(null);
 
   useEffect(() => {
-    const el = ref.current;
+    const el = node;
     if (!enabled || !el) return;
     let frame = 0;
     const build = () => {
@@ -159,7 +159,7 @@ export function useGlass<T extends HTMLElement = HTMLDivElement>({ radius, bezel
       ro.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [enabled, radius, bezel, magnify]);
+  }, [enabled, node, radius, bezel, magnify]);
 
   const active = enabled && map && map.url;
   const style: CSSProperties | undefined = active
@@ -191,7 +191,7 @@ export function useGlass<T extends HTMLElement = HTMLDivElement>({ radius, bezel
     </svg>
   ) : null;
 
-  return { ref, style, defs };
+  return { ref: setNode, style, defs };
 }
 
 /** Panel kaca siap pakai (div). */
