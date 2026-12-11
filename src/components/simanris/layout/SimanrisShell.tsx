@@ -22,7 +22,8 @@ import {
   SimanrisActorProvider,
   useSimanrisActor,
 } from "../context/SimanrisActorContext";
-import SidebarSimanris, { resolveSimanrisPageMeta } from "./SidebarSimanris";
+import { ConfirmProvider } from "../shared/ConfirmDialog";
+import SidebarSimanris, { isSimanrisPathAllowed, resolveSimanrisPageMeta } from "./SidebarSimanris";
 import { SurveyReminderModal } from "../survey/SurveyReminderModal";
 
 // Font area setelah login. Plus Jakarta Sans sudah dimuat di app/layout.tsx.
@@ -88,7 +89,9 @@ export default function SimanrisShell({ children }: SimanrisShellProps) {
 
   return (
     <SimanrisActorProvider enabled={Boolean(user) && actorHeadersReady}>
-      <SimanrisShellInner loginHref={loginHref}>{children}</SimanrisShellInner>
+      <ConfirmProvider>
+        <SimanrisShellInner loginHref={loginHref}>{children}</SimanrisShellInner>
+      </ConfirmProvider>
     </SimanrisActorProvider>
   );
 }
@@ -156,9 +159,6 @@ function SimanrisShellInner({
                 <h1 className="mt-0.5 text-lg sm:text-xl font-bold tracking-tight text-slate-900">
                   {pageMeta.title}
                 </h1>
-                <p className="mt-0.5 text-xs text-slate-600 line-clamp-1">
-                  {pageMeta.description}
-                </p>
               </div>
             </div>
 
@@ -192,7 +192,7 @@ function SimanrisShellInner({
 
         <main className="flex-1 min-w-0 px-3.5 sm:px-5 lg:px-6 py-4">
           {status === "ready" ? (
-            children
+            isSimanrisPathAllowed(me, pathname) ? children : <MenuNotAvailable />
           ) : (
             <SessionGate
               status={status}
@@ -217,11 +217,27 @@ function SimanrisShellInner({
 
 function roleLabel(me: NonNullable<ReturnType<typeof useSimanrisActor>["me"]>): string {
   if (me.is_superadmin) return "Superadmin";
-  if (me.is_admin_mr) return "Admin MR";
-  if (me.is_simanris_pic) return "PIC SIMANRIS";
+  // PIC SIMANRIS ditunjuk lewat Kelola User (tercatat sebagai Admin MR).
+  if (me.is_admin_mr) return "PIC SIMANRIS";
   if (me.is_pimpinan) return "Pimpinan";
   if (me.is_katim) return "Ketua Tim";
-  return "Pegawai";
+  if (me.is_tim_manris) return "Tim Manris";
+  return "Staf";
+}
+
+/** Halaman yang tidak termasuk menu aktor (mis. dibuka lewat URL langsung). */
+function MenuNotAvailable() {
+  return (
+    <div className="mx-auto mt-10 max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+      <p className="text-sm font-semibold text-slate-800">Halaman ini tidak tersedia untuk peran Anda.</p>
+      <Link
+        href="/simanris/dashboard"
+        className="mt-4 inline-flex rounded-xl bg-[#005baa] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004281]"
+      >
+        Ke Dashboard
+      </Link>
+    </div>
+  );
 }
 
 function SessionGate({

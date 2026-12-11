@@ -27,6 +27,7 @@ import {
   Clock,
 } from "lucide-react";
 import { simanrisApi, extractApiErrorMessage } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import type {
   TestingAttachmentItem,
   TestingDetailResponse,
@@ -51,6 +52,7 @@ function getFileIcon(ext: string) {
 }
 
 export function TestingDetailPage() {
+  const confirmAction = useConfirm();
   const params = useParams();
   const router = useRouter();
   const riskRecordId = params?.id ? Number(params.id) : null;
@@ -188,11 +190,15 @@ export function TestingDetailPage() {
     setHasChanges(true);
   };
 
-  const handleBack = () => {
+  const handleBack = async () => {
     if (hasChanges) {
-      const confirmLeave = window.confirm(
-        "Perubahan belum disimpan. Yakin ingin kembali ke daftar pengujian?",
-      );
+      const confirmLeave = await confirmAction({
+        action: "danger",
+        title: "Tinggalkan halaman?",
+        message: "Perubahan belum disimpan. Yakin ingin kembali ke daftar pengujian?",
+        confirmLabel: "Ya, tinggalkan",
+        cancelLabel: "Tetap di sini",
+      });
       if (!confirmLeave) return;
     }
     router.push("/simanris/entry-pengujian");
@@ -251,6 +257,15 @@ export function TestingDetailPage() {
 
     if (!riskRecordId) return;
 
+    const okUpload = await confirmAction({
+      action: "create",
+      title: `Unggah ${filesToUpload.length} berkas data dukung?`,
+      details: filesToUpload.map((file, idx) => ({ label: `Berkas ${idx + 1}`, value: file.name })),
+      message: "Berkas akan langsung diunggah ke sistem sebagai data dukung pengujian ini.",
+      confirmLabel: "Ya, unggah",
+    });
+    if (!okUpload) return;
+
     setIsUploading(true);
     try {
       const uploadedResults: TestingAttachmentItem[] = [];
@@ -297,6 +312,13 @@ export function TestingDetailPage() {
 
   const handleSaveDraft = async () => {
     if (!riskRecordId) return;
+    const okDraft = await confirmAction({
+      action: "update",
+      entity: "draf pengujian",
+      message: "Isian pengujian akan disimpan sebagai draf dan masih dapat diubah.",
+      confirmLabel: "Ya, simpan draf",
+    });
+    if (!okDraft) return;
     setSaving(true);
     setError(null);
 
@@ -357,9 +379,12 @@ export function TestingDetailPage() {
       return;
     }
 
-    const confirmComplete = window.confirm(
-      "Apakah Anda yakin data pengujian sudah lengkap dan sesuai formulir kertas kerja? Pengujian akan ditandai Selesai.",
-    );
+    const confirmComplete = await confirmAction({
+      action: "submit",
+      title: "Tandai pengujian Selesai?",
+      message: "Pastikan data pengujian sudah lengkap dan sesuai formulir kertas kerja. Pengujian akan ditandai Selesai.",
+      confirmLabel: "Ya, selesaikan",
+    });
     if (!confirmComplete) return;
 
     setSaving(true);

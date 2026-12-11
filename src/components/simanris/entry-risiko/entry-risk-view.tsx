@@ -18,11 +18,13 @@ import type {
   RiskRecordEntry,
 } from "../types";
 import { simanrisApi, extractApiErrorMessage } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import DynamicRiskForm from "./dynamic-risk-form";
 import EntryRiskTable from "./entry-risk-table";
 import EntryRiskEmptyState from "./entry-risk-empty-state";
 
 export default function EntryRiskView() {
+  const confirmAction = useConfirm();
   const [masterOptions, setMasterOptions] = useState<MasterOptionsData | null>(null);
   const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
   const [schema, setSchema] = useState<DynamicFormSchemaResponse | null>(null);
@@ -139,6 +141,7 @@ export default function EntryRiskView() {
   };
 
   const handleSubmitRecord = async (id: number) => {
+    if (!(await confirmAction({ action: "submit", entity: "data risiko", message: "Data risiko akan diajukan untuk direviu." }))) return;
     try {
       await simanrisApi.submitRiskRecord(id);
       setNotification({ type: "success", message: "Data risiko berhasil diajukan untuk reviu." });
@@ -152,6 +155,15 @@ export default function EntryRiskView() {
   };
 
   const handlePublishRecord = async (id: number) => {
+    if (
+      !(await confirmAction({
+        action: "status",
+        title: "Publikasikan data risiko?",
+        message: "Data risiko akan masuk ke dataset resmi dan dipakai di dashboard serta laporan.",
+        confirmLabel: "Ya, publikasikan",
+      }))
+    )
+      return;
     try {
       await simanrisApi.publishRiskRecord(id);
       setNotification({ type: "success", message: "Data risiko berhasil dipublikasikan ke dataset resmi." });
@@ -165,7 +177,15 @@ export default function EntryRiskView() {
   };
 
   const handleArchiveRecord = async (id: number) => {
-    if (!confirm("Arsipkan rekaman risiko ini?")) return;
+    if (
+      !(await confirmAction({
+        action: "danger",
+        title: "Arsipkan data risiko?",
+        message: "Rekaman risiko ini akan diarsipkan dan tidak tampil lagi di daftar aktif.",
+        confirmLabel: "Ya, arsipkan",
+      }))
+    )
+      return;
     try {
       await simanrisApi.archiveRiskRecord(id);
       setNotification({ type: "success", message: "Data risiko berhasil diarsipkan." });
@@ -179,7 +199,7 @@ export default function EntryRiskView() {
   };
 
   const handleDeleteRecord = async (id: number) => {
-    if (!confirm("Hapus draf risiko ini secara permanen?")) return;
+    if (!(await confirmAction({ action: "delete", entity: "draf risiko", message: "Draf risiko ini akan dihapus secara permanen." }))) return;
     try {
       await simanrisApi.deleteRiskRecord(id);
       setNotification({ type: "success", message: "Draf risiko berhasil dihapus." });

@@ -5,6 +5,8 @@ import { CheckCircle2, Download, Filter, Info, Loader2, Pencil, Plus, Search, Sh
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 import { SubmissionWindowBanner } from "./SubmissionWindowBanner";
+import { SubmissionPeriodView } from "../management/SubmissionPeriodView";
+import { useConfirm } from "../shared/ConfirmDialog";
 import {
   RISK_PROPOSAL_STATUS_LABELS,
   type PeriodItem,
@@ -52,6 +54,8 @@ function StatusPill({ status }: { status: RiskProposalStatus }) {
  */
 export function RiskProposalView() {
   const { me, can } = useSimanrisActor();
+  // Dinaikkan setiap PIC mengubah jadwal agar banner jadwal ikut diperbarui.
+  const [scheduleVersion, setScheduleVersion] = useState(0);
   const canCreate = can("proposal.create");
   const canExport = can("proposal.export");
 
@@ -63,11 +67,11 @@ export function RiskProposalView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const confirmAction = useConfirm();
   const [exporting, setExporting] = useState(false);
 
   const [formTarget, setFormTarget] = useState<RiskProposalItem | "new" | null>(null);
   const [reviewTarget, setReviewTarget] = useState<RiskProposalItem | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<RiskProposalItem | null>(null);
 
   useEffect(() => {
     simanrisApi
@@ -130,8 +134,27 @@ export function RiskProposalView() {
     setNotice(message);
     setFormTarget(null);
     setReviewTarget(null);
-    setDeleteTarget(null);
     void load();
+  };
+
+  const handleDelete = async (item: RiskProposalItem) => {
+    const ok = await confirmAction({
+      action: "delete",
+      entity: "usulan risiko",
+      message: (
+        <>
+          &ldquo;{item.risk_description}&rdquo; akan dihapus dan tidak tampil lagi di daftar.
+        </>
+      ),
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      await simanrisApi.deleteRiskProposal(item.id);
+      afterChange("Usulan risiko dihapus.");
+    } catch (err) {
+      setError(extractApiErrorMessage(err, "Gagal menghapus usulan risiko."));
+    }
   };
 
   const summary = data?.summary;
@@ -144,7 +167,10 @@ export function RiskProposalView() {
 
   return (
     <div className="space-y-5">
-      <SubmissionWindowBanner type="risk_proposal" />
+      <SubmissionWindowBanner key={scheduleVersion} type="risk_proposal" />
+      {can("submission_period.manage") && (
+        <SubmissionPeriodView submissionType="risk_proposal" onChanged={() => setScheduleVersion((v) => v + 1)} />
+      )}
       <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="max-w-2xl">
           <h2 className="text-base font-bold text-slate-900">Usulan Risiko</h2>
@@ -287,7 +313,7 @@ export function RiskProposalView() {
                     </button>
                   )}
                   {item.can_delete && (
-                    <button type="button" onClick={() => setDeleteTarget(item)} className={`${secondaryButton} text-red-600`}>
+                    <button type="button" onClick={() => void handleDelete(item)} className={`${secondaryButton} text-red-600`}>
                       <Trash2 className="h-4 w-4" /> Hapus
                     </button>
                   )}
@@ -338,9 +364,6 @@ export function RiskProposalView() {
       {reviewTarget && (
         <ReviewModal target={reviewTarget} onClose={() => setReviewTarget(null)} onSaved={() => afterChange("Status usulan risiko diperbarui.")} />
       )}
-      {deleteTarget && (
-        <DeleteModal target={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={() => afterChange("Usulan risiko dihapus.")} />
-      )}
     </div>
   );
 }
@@ -367,6 +390,7 @@ function RiskProposalFormModal({
   const [risk, setRisk] = useState(target?.risk_description ?? "");
   const [cause, setCause] = useState(target?.cause_or_reason ?? "");
   const [impact, setImpact] = useState(target?.potential_impact ?? "");
+  const confirmAction = useConfirm();
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -376,6 +400,16 @@ function RiskProposalFormModal({
       setErrors({ ...(periodId === "" ? { period_id: "Periode wajib dipilih." } : {}), ...(functionId === "" ? { function_id: "Fungsi wajib dipilih." } : {}) });
       return;
     }
+    const ok = await confirmAction({
+      action: target ? "update" : "submit",
+      entity: "usulan risiko",
+      details: [
+        { label: "Fungsi", value: functions.find((fn) => fn.id === functionId)?.name ?? "-" },
+        { label: "Periode", value: periods.find((p) => p.id === periodId)?.period_name ?? "-" },
+      ],
+      message: target ? undefined : "Usulan akan dikirim untuk ditinjau. Nama Anda tercatat sebagai pengusul.",
+    });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     setError(null);
@@ -468,11 +502,23 @@ function RiskProposalFormModal({
 function ReviewModal({ target, onClose, onSaved }: { target: RiskProposalItem; onClose: () => void; onSaved: () => void }) {
   const [status, setStatus] = useState<RiskProposalStatus>(target.status === "submitted" ? "reviewed" : target.status);
   const [notes, setNotes] = useState(target.review_notes ?? "");
+  const confirmAction = useConfirm();
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
+    const ok = await confirmAction({
+      action: status === "rejected" ? "danger" : "status",
+      entity: "tinjauan usulan risiko",
+      title: "Simpan hasil tinjauan?",
+      details: [
+        { label: "Fungsi", value: target.function_name ?? "-" },
+        { label: "Status baru", value: RISK_PROPOSAL_STATUS_LABELS[status] ?? status },
+      ],
+      confirmLabel: "Ya, simpan tinjauan",
+    });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     setError(null);
@@ -526,45 +572,6 @@ function ReviewModal({ target, onClose, onSaved }: { target: RiskProposalItem; o
           <FieldError message={errors.review_notes} />
         </label>
       </div>
-    </Modal>
-  );
-}
-
-function DeleteModal({ target, onClose, onDeleted }: { target: RiskProposalItem; onClose: () => void; onDeleted: () => void }) {
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    setDeleting(true);
-    setError(null);
-    try {
-      await simanrisApi.deleteRiskProposal(target.id);
-      onDeleted();
-    } catch (err) {
-      setError(extractApiErrorMessage(err, "Gagal menghapus usulan risiko."));
-      setDeleting(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Hapus usulan risiko?"
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" onClick={onClose} className={secondaryButton}>
-            Batal
-          </button>
-          <button type="button" onClick={() => void submit()} disabled={deleting} className={`${primaryButton} bg-red-600 hover:bg-red-700`}>
-            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-            Hapus
-          </button>
-        </>
-      }
-    >
-      {error && <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
-      <p className="text-sm text-slate-700">&ldquo;{target.risk_description}&rdquo;</p>
-      <p className="mt-2 text-xs text-slate-500">Usulan yang dihapus tidak tampil lagi di daftar.</p>
     </Modal>
   );
 }

@@ -39,7 +39,7 @@ export function HighRiskTrendChart({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const year = data?.year ?? 2026;
+  const year = data?.year ?? null;
   const items = data?.items ?? [];
   const anomalies = data?.anomalies ?? [];
   const hasActiveFilter = Boolean(filters?.function_id || filters?.risk_category_id);
@@ -76,8 +76,7 @@ export function HighRiskTrendChart({
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Pergerakan jumlah Risiko Inheren Tinggi vs Risiko Residual Tinggi antarsemester Tahun{" "}
-              {year}
+              Inheren vs residual tinggi · Tahun {year ?? "-"}
               {activeFunctionName ? ` · Unit: ${activeFunctionName}` : ""}
               {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
             </p>

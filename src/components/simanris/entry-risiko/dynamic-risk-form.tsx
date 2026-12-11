@@ -17,6 +17,7 @@ import type {
   RiskRecordEntry,
 } from "../types";
 import { simanrisApi, extractApiErrorMessage } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import DynamicFormSection from "./dynamic-form-section";
 import DuplicateRiskWarning from "./duplicate-risk-warning";
 
@@ -33,6 +34,7 @@ export default function DynamicRiskForm({
   onSuccess,
   onCancel,
 }: DynamicRiskFormProps) {
+  const confirmAction = useConfirm();
   const autoSaveKey = useMemo(() => {
     const editId = initialData?.id ? `edit_${initialData.id}` : "new";
     return `simanris_autosave_${schema.period.id}_${editId}`;
@@ -222,6 +224,14 @@ export default function DynamicRiskForm({
         }
       }
 
+      const ok = await confirmAction({
+        action: initialData?.id ? "update" : "create",
+        entity: "data risiko",
+        target: values["risk_code"] ? String(values["risk_code"]) : undefined,
+        message: "Data risiko akan disimpan dan langsung dipublikasikan ke dataset periode ini.",
+      });
+      if (!ok) return;
+
       const payload = {
         ...values,
         period_id: schema.period.id,
@@ -252,8 +262,14 @@ export default function DynamicRiskForm({
     }
   };
 
-  const handleReset = () => {
-    if (confirm("Kosongkan seluruh isian formulir? Data yang sudah diinput akan dihapus.")) {
+  const handleReset = async () => {
+    const ok = await confirmAction({
+      action: "danger",
+      title: "Kosongkan formulir?",
+      message: "Seluruh isian formulir akan dikosongkan. Data yang sudah diinput di formulir ini akan hilang.",
+      confirmLabel: "Ya, kosongkan",
+    });
+    if (ok) {
       clearAutoSave();
       setValues({
         period_id: schema.period.id,

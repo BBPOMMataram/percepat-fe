@@ -51,7 +51,7 @@ export function RiskDevelopmentChart({
         element: cardRef.current,
         fileName: buildChartExportFilename(
           "perkembangan-jumlah-risiko",
-          data?.year ?? 2026
+          data?.year ?? null
         ),
       });
     } finally {
@@ -81,7 +81,7 @@ export function RiskDevelopmentChart({
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Perbandingan total risiko antarsemester Tahun {data?.year ?? 2026}
+              Tahun {data?.year ?? "-"}
               {activeFunctionName ? ` · Unit: ${activeFunctionName}` : ""}
               {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
               {filterLabel ? ` · ${filterLabel}` : ""}

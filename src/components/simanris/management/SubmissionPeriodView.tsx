@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Clock, Info, Loader2, Lock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 import {
   FieldError,
@@ -24,8 +25,8 @@ import type {
 } from "../types";
 import { SUBMISSION_STATE_STYLES } from "../types";
 
+/** Survei MR tidak lagi di sini: deadline survei diatur langsung di kampanye survei. */
 const TYPE_OPTIONS: { value: SubmissionType; label: string }[] = [
-  { value: "survey", label: "Survei MR" },
   { value: "risk_proposal", label: "Usulan Risiko" },
   { value: "manris_proposal", label: "Usulan Manris" },
 ];
@@ -46,11 +47,12 @@ interface FormState {
   notes: string;
 }
 
-function emptyForm(): FormState {
-  const year = new Date().getFullYear();
+function emptyForm(type: SubmissionType = "risk_proposal"): FormState {
+  const year = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Makassar", year: "numeric" }).format(new Date()));
+  const label = TYPE_OPTIONS.find((t) => t.value === type)?.label ?? "";
   return {
-    name: "",
-    submission_type: "risk_proposal",
+    name: label ? `${label} ${year}` : "",
+    submission_type: type,
     year: String(year),
     semester: "",
     period_id: "",
@@ -60,15 +62,26 @@ function emptyForm(): FormState {
   };
 }
 
-export function SubmissionPeriodView() {
+/**
+ * Jadwal pengisian (deadline). Dengan `submissionType`, komponen dikunci ke satu jenis dan tampil ringkas
+ * di dalam menu terkait (Usulan Risiko / Usulan Manris), hanya untuk PIC SIMANRIS.
+ */
+export function SubmissionPeriodView({
+  submissionType,
+  onChanged,
+}: {
+  submissionType?: SubmissionType;
+  onChanged?: () => void;
+} = {}) {
   const { can } = useSimanrisActor();
   const canManage = can("submission_period.manage");
+  const embedded = Boolean(submissionType);
 
   const [items, setItems] = useState<SubmissionPeriodItem[]>([]);
   const [periods, setPeriods] = useState<PeriodItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Notice>(null);
-  const [typeFilter, setTypeFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState<string>(submissionType ?? "");
   const [yearFilter, setYearFilter] = useState("");
 
   const [editing, setEditing] = useState<SubmissionPeriodItem | null>(null);
@@ -82,7 +95,7 @@ export function SubmissionPeriodView() {
   const [reopening, setReopening] = useState<SubmissionPeriodItem | null>(null);
   const [reopenEnd, setReopenEnd] = useState("");
   const [reopenReason, setReopenReason] = useState("");
-  const [deleting, setDeleting] = useState<SubmissionPeriodItem | null>(null);
+  const confirmAction = useConfirm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -120,7 +133,7 @@ export function SubmissionPeriodView() {
 
   const openCreate = () => {
     setEditing(null);
-    setForm(emptyForm());
+    setForm(emptyForm(submissionType));
     setErrors({});
     setFormOpen(true);
   };
@@ -142,6 +155,16 @@ export function SubmissionPeriodView() {
   };
 
   const submitForm = async () => {
+    const ok = await confirmAction({
+      action: editing ? "update" : "create",
+      entity: "periode pengisian",
+      target: form.name.trim(),
+      details: [
+        { label: "Mulai", value: form.starts_at ? form.starts_at.replace("T", " ") + " WITA" : "-" },
+        { label: "Deadline", value: form.ends_at ? form.ends_at.replace("T", " ") + " WITA" : "-" },
+      ],
+    });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     const payload: SubmissionPeriodPayload = {
@@ -164,6 +187,7 @@ export function SubmissionPeriodView() {
       }
       setFormOpen(false);
       await load();
+      onChanged?.();
     } catch (err) {
       setErrors(extractFieldErrors(err));
       if (Object.keys(extractFieldErrors(err)).length === 0) {
@@ -181,6 +205,7 @@ export function SubmissionPeriodView() {
       setNotice({ type: "success", text: success });
       after();
       await load();
+      onChanged?.();
     } catch (err) {
       setNotice({ type: "error", text: extractApiErrorMessage(err) });
     } finally {
@@ -188,56 +213,69 @@ export function SubmissionPeriodView() {
     }
   };
 
+  const handleDelete = async (item: SubmissionPeriodItem) => {
+    const ok = await confirmAction({
+      action: "delete",
+      entity: "periode pengisian",
+      target: item.name,
+      message: `Periode "${item.name}" belum dibuka, jadi aman dihapus. Penghapusan tetap tercatat di log audit.`,
+    });
+    if (!ok) return;
+    await runAction(() => simanrisApi.deleteSubmissionPeriod(item.id), "Periode dihapus.", () => undefined);
+  };
+
   if (!canManage) {
-    return <ReadOnlyBanner>Menu Kelola Tanggal Pengisian hanya untuk PIC SIMANRIS.</ReadOnlyBanner>;
+    return embedded ? null : <ReadOnlyBanner>Pengaturan jadwal pengisian hanya untuk PIC SIMANRIS.</ReadOnlyBanner>;
   }
 
   const set = (key: keyof FormState, value: string) => setForm((f) => ({ ...f, [key]: value }));
   const lockType = editing !== null && editing.state !== "upcoming";
 
   return (
-    <div className="space-y-5">
-      <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="max-w-2xl">
-          <h2 className="text-base font-bold text-slate-900">Kelola Tanggal Pengisian</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Jadwal terpusat untuk Survei MR, Usulan Risiko, dan Usulan Manris. Di luar jadwal, sistem menolak isian baru; data
-            yang sudah masuk tetap bisa dilihat. Semua waktu dalam WITA.
-          </p>
+    <div className={embedded ? "space-y-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4" : "space-y-5"}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Clock className="h-4 w-4 text-[#005baa]" /> Jadwal & Deadline Pengisian
+            </h3>
+            <p className="text-xs text-slate-500">Di luar jadwal, isian baru ditolak. Waktu dalam WITA.</p>
+          </div>
+          <button type="button" className={primaryButton} onClick={openCreate}>
+            <Plus className="h-4 w-4" /> Tambah Jadwal
+          </button>
         </div>
-        <button type="button" className={primaryButton} onClick={openCreate}>
-          <Plus className="h-4 w-4" /> Tambah Periode
-        </button>
-      </section>
+      ) : (
+        <>
+          <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <h2 className="text-base font-bold text-slate-900">Jadwal Pengisian</h2>
+            <button type="button" className={primaryButton} onClick={openCreate}>
+              <Plus className="h-4 w-4" /> Tambah Periode
+            </button>
+          </section>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Total periode" value={stats.total} tone="slate" />
+            <StatCard label="Sedang dibuka" value={stats.open} tone="emerald" />
+            <StatCard label="Belum dibuka" value={stats.upcoming} />
+            <StatCard label="Berakhir / ditutup" value={stats.done} tone="amber" />
+          </div>
+        </>
+      )}
 
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Total periode" value={stats.total} tone="slate" />
-        <StatCard label="Sedang dibuka" value={stats.open} tone="emerald" />
-        <StatCard label="Belum dibuka" value={stats.upcoming} />
-        <StatCard label="Berakhir / ditutup" value={stats.done} tone="amber" />
-      </div>
-
-      <div className="flex items-start gap-2 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs text-[#004281]">
-        <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <p>
-          Selama belum ada satu pun periode untuk suatu jenis pengisian, isian jenis itu tetap diterima (masa transisi). Begitu
-          periode pertama dibuat, isian hanya diterima di dalam jadwal. Periode yang berakhir tidak dibuka otomatis; gunakan
-          &quot;Buka Ulang&quot; dengan alasan, dan tindakan itu tercatat di log audit.
-        </p>
-      </div>
-
       <section className="rounded-2xl border border-slate-200 bg-white shadow-2xs">
         <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4">
-          <select className={`${inputClass} max-w-[200px]`} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter jenis">
-            <option value="">Semua jenis</option>
-            {TYPE_OPTIONS.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
+          {!embedded && (
+            <select className={`${inputClass} max-w-[200px]`} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Filter jenis">
+              <option value="">Semua jenis</option>
+              {TYPE_OPTIONS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          )}
           <input
             className={`${inputClass} max-w-[140px]`}
             type="number"
@@ -253,16 +291,16 @@ export function SubmissionPeriodView() {
             <Loader2 className="h-4 w-4 animate-spin" /> Memuat periode…
           </div>
         ) : items.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">Belum ada periode pengisian.</div>
+          <div className="p-10 text-center text-sm text-slate-500">Belum ada jadwal. Tambahkan jadwal agar pegawai tahu deadline pengisian.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Nama periode</th>
-                  <th className="px-4 py-3">Jenis</th>
+                  {!embedded && <th className="px-4 py-3">Jenis</th>}
                   <th className="px-4 py-3">Tahun / Semester</th>
-                  <th className="px-4 py-3">Jadwal (WITA)</th>
+                  <th className="px-4 py-3">Mulai – Deadline (WITA)</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Diperbarui</th>
                   <th className="px-4 py-3 text-right">Aksi</th>
@@ -276,7 +314,7 @@ export function SubmissionPeriodView() {
                       {item.period && <p className="text-xs text-slate-500">Khusus {item.period.period_name}</p>}
                       {item.notes && <p className="mt-1 text-xs text-slate-500">{item.notes}</p>}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">{item.type_label}</td>
+                    {!embedded && <td className="px-4 py-3 text-slate-700">{item.type_label}</td>}
                     <td className="px-4 py-3 text-slate-700">
                       {item.year}
                       {item.semester ? ` · Semester ${item.semester}` : ""}
@@ -314,7 +352,7 @@ export function SubmissionPeriodView() {
                           </button>
                         )}
                         {item.can_delete && (
-                          <button type="button" className={`${secondaryButton} text-red-600`} onClick={() => setDeleting(item)}>
+                          <button type="button" className={`${secondaryButton} text-red-600`} disabled={saving} onClick={() => void handleDelete(item)}>
                             <Trash2 className="h-3.5 w-3.5" /> Hapus
                           </button>
                         )}
@@ -330,7 +368,7 @@ export function SubmissionPeriodView() {
 
       {formOpen && (
         <Modal
-          title={editing ? "Ubah Periode Pengisian" : "Tambah Periode Pengisian"}
+          title={editing ? "Ubah Jadwal Pengisian" : "Tambah Jadwal Pengisian"}
           subtitle="Tanggal dan jam dibaca sebagai WITA (UTC+8)."
           onClose={() => setFormOpen(false)}
           footer={
@@ -351,17 +389,19 @@ export function SubmissionPeriodView() {
               <input className={`${inputClass} mt-1`} value={form.name} maxLength={150} onChange={(e) => set("name", e.target.value)} placeholder="Contoh: Usulan Risiko Semester II 2026" />
               <FieldError message={errors.name} />
             </label>
-            <label className="text-sm font-semibold text-slate-700">
-              Jenis pengisian
-              <select className={`${inputClass} mt-1`} value={form.submission_type} disabled={lockType} onChange={(e) => set("submission_type", e.target.value)}>
-                {TYPE_OPTIONS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-              <FieldError message={errors.submission_type} />
-            </label>
+            {!embedded && (
+              <label className="text-sm font-semibold text-slate-700">
+                Jenis pengisian
+                <select className={`${inputClass} mt-1`} value={form.submission_type} disabled={lockType} onChange={(e) => set("submission_type", e.target.value)}>
+                  {TYPE_OPTIONS.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+                <FieldError message={errors.submission_type} />
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm font-semibold text-slate-700">
                 Tahun
@@ -399,7 +439,7 @@ export function SubmissionPeriodView() {
               <FieldError message={errors.starts_at} />
             </label>
             <label className="text-sm font-semibold text-slate-700">
-              Berakhir
+              Deadline
               <input className={`${inputClass} mt-1`} type="datetime-local" value={form.ends_at} onChange={(e) => set("ends_at", e.target.value)} />
               <FieldError message={errors.ends_at} />
             </label>
@@ -484,31 +524,6 @@ export function SubmissionPeriodView() {
               <textarea className={`${inputClass} mt-1`} rows={3} value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} />
             </label>
           </div>
-        </Modal>
-      )}
-
-      {deleting && (
-        <Modal
-          title="Hapus periode?"
-          subtitle={deleting.name}
-          onClose={() => setDeleting(null)}
-          footer={
-            <>
-              <button type="button" className={secondaryButton} onClick={() => setDeleting(null)}>
-                Batal
-              </button>
-              <button
-                type="button"
-                className={`${primaryButton} bg-red-600 hover:bg-red-700`}
-                disabled={saving}
-                onClick={() => runAction(() => simanrisApi.deleteSubmissionPeriod(deleting.id), "Periode dihapus.", () => setDeleting(null))}
-              >
-                <Trash2 className="h-4 w-4" /> Hapus
-              </button>
-            </>
-          }
-        >
-          <p className="text-sm text-slate-600">Periode ini belum dibuka, jadi aman dihapus. Penghapusan tetap tercatat di log audit.</p>
         </Modal>
       )}
     </div>

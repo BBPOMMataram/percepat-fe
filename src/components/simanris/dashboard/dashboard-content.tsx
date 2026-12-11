@@ -31,6 +31,8 @@ import { HighResidualRisksTable } from "../tables/high-residual-risks-table";
 import { RiskHeatmap } from "../charts/risk-heatmap";
 import { RiskDetailModal } from "../shared/RiskDetailModal";
 import { DataQualityModal } from "../shared/DataQualityModal";
+import { useSimanrisActor } from "../context/SimanrisActorContext";
+import { isSimanrisPathAllowed } from "../layout/SidebarSimanris";
 
 type SectionKey =
   | "overview"
@@ -55,6 +57,7 @@ const SECTION_LABELS: Record<SectionKey, string> = {
 
 export function DashboardContent() {
   const router = useRouter();
+  const { me } = useSimanrisActor();
   const [options, setOptions] = useState<MasterOptionsData | null>(null);
 
   // 1. Global Filter (Tahun & Periode Semester Laporan SAJA)
@@ -335,11 +338,12 @@ export function DashboardContent() {
       <OverviewCards
         overview={overview}
         loading={globalLoading}
-        onFilterInherentHigh={() => {
-          // Risiko inheren tinggi tidak ada di tabel residual; daftar lengkapnya
-          // (Level Inheren >= 16) ada di Entry Data Pengujian.
-          router.push("/simanris/entry-pengujian");
-        }}
+        onFilterInherentHigh={
+          // Daftar lengkap risiko inheren tinggi ada di Entry Data Pengujian (menu Tim Manris).
+          isSimanrisPathAllowed(me, "/simanris/entry-pengujian")
+            ? () => router.push("/simanris/entry-pengujian")
+            : undefined
+        }
         onFilterResidualHigh={() => {
           // Tampilkan SEMUA risiko residual tinggi agar jumlahnya sama dengan kartu.
           handleHighResFilterChange({

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, History, Info, Loader2, Pencil, Plus, Search, Trash2, UserCheck } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 import {
   FieldError,
@@ -50,6 +51,7 @@ interface TeamForm {
 }
 
 export function ManrisTeamView() {
+  const confirmAction = useConfirm();
   const { can } = useSimanrisActor();
   const canManage = can("team.manage");
 
@@ -62,7 +64,6 @@ export function ManrisTeamView() {
 
   const [memberForm, setMemberForm] = useState<MemberForm | null>(null);
   const [teamForm, setTeamForm] = useState<TeamForm | null>(null);
-  const [removing, setRemoving] = useState<{ team: ManrisTeam; member: ManrisTeamMember } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -135,6 +136,14 @@ export function ManrisTeamView() {
 
   const submitMembers = async () => {
     if (!memberForm) return;
+    const ok = await confirmAction({
+      action: "create",
+      entity: "anggota Tim Manris",
+      target: memberForm.nama_tim.trim(),
+      details: [{ label: "Jumlah anggota", value: `${memberForm.members.length} pegawai` }],
+      message: `Pegawai terpilih akan ditambahkan ke tim "${memberForm.nama_tim.trim()}" dan mendapat hak isi Entry Data Pengujian untuk fungsi tim ini.`,
+    });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     try {
@@ -157,6 +166,8 @@ export function ManrisTeamView() {
 
   const submitTeam = async () => {
     if (!teamForm) return;
+    const ok = await confirmAction({ action: "update", entity: "Tim Manris", target: teamForm.old_nama_tim });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     try {
@@ -178,13 +189,22 @@ export function ManrisTeamView() {
     }
   };
 
-  const confirmRemove = async () => {
-    if (!removing) return;
+  const confirmRemove = async (team: ManrisTeam, member: ManrisTeamMember) => {
+    const ok = await confirmAction({
+      action: "delete",
+      entity: "anggota tim",
+      title: "Keluarkan anggota?",
+      target: `${member.name ?? "Anggota"} — ${team.nama_tim}`,
+      message:
+        "Pegawai hanya dikeluarkan dari tim, akunnya tetap ada. Ia tidak bisa lagi mengisi Entry Data Pengujian untuk fungsi tim ini.",
+      confirmLabel: "Ya, keluarkan",
+      irreversible: false,
+    });
+    if (!ok) return;
     setSaving(true);
     try {
-      const res = await simanrisApi.removeManrisTeamMember(removing.member.id);
+      const res = await simanrisApi.removeManrisTeamMember(member.id);
       setNotice({ type: "success", text: res.message });
-      setRemoving(null);
       await load();
     } catch (err) {
       setNotice({ type: "error", text: extractApiErrorMessage(err) });
@@ -232,14 +252,7 @@ export function ManrisTeamView() {
 
   return (
     <div className="space-y-5">
-      <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <div className="max-w-2xl">
-          <h2 className="text-base font-bold text-slate-900">Kelola Tim Manris</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Catat nama tim, Katim, anggota, dan fungsinya. Data disimpan di tabel anggota Auth-BPOM. Mengeluarkan anggota tidak
-            menghapus akun pegawai. Anggota tim otomatis boleh mengisi Entry Data Pengujian untuk fungsi timnya.
-          </p>
-        </div>
+      <section className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex gap-2">
           <button type="button" className={secondaryButton} onClick={openHistory}>
             <History className="h-4 w-4" /> Riwayat
@@ -288,7 +301,7 @@ export function ManrisTeamView() {
         </div>
       ) : (data?.teams.length ?? 0) === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          {schemaReady ? "Belum ada Tim Manris. Klik \"Buat Tim\" untuk memulai." : "Data tim akan tampil setelah migrasi Auth-BPOM dijalankan."}
+          {schemaReady ? "Belum ada Tim Manris. Klik \"Buat Tim\" untuk memulai." : "Data tim belum bisa ditampilkan. Hubungi admin sistem."}
         </div>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -341,7 +354,7 @@ export function ManrisTeamView() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setRemoving({ team, member: m })}
+                      onClick={() => void confirmRemove(team, m)}
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
                       aria-label={`Keluarkan ${m.name ?? "anggota"}`}
                     >
@@ -358,7 +371,6 @@ export function ManrisTeamView() {
       {memberForm && (
         <Modal
           title={memberForm.existing ? `Tambah anggota — ${memberForm.nama_tim}` : "Buat Tim Manris"}
-          subtitle="Pegawai dipilih dari data aktif Auth-BPOM."
           onClose={() => setMemberForm(null)}
           wide
           footer={
@@ -406,7 +418,7 @@ export function ManrisTeamView() {
               Katim tim
               {katimSelect(memberForm.katim_id, (v) => setMemberForm({ ...memberForm, katim_id: v }), memberForm.existing)}
               <span className="mt-1 block text-xs font-normal text-slate-500">
-                Daftar Katim dibaca dari penugasan Katim–IKSK di Auth-BPOM.{memberForm.existing ? " Ubah Katim lewat \"Ubah Tim\"." : ""}
+                {memberForm.existing ? "Ubah Katim lewat \"Ubah Tim\"." : ""}
               </span>
               <FieldError message={errors.katim_id} />
             </label>
@@ -478,32 +490,6 @@ export function ManrisTeamView() {
                 <FieldError message={errors.allow_cross_function} />
               </span>
             </label>
-          </div>
-        </Modal>
-      )}
-
-      {removing && (
-        <Modal
-          title="Keluarkan anggota?"
-          subtitle={`${removing.member.name ?? "Anggota"} — ${removing.team.nama_tim}`}
-          onClose={() => setRemoving(null)}
-          footer={
-            <>
-              <button type="button" className={secondaryButton} onClick={() => setRemoving(null)}>
-                Batal
-              </button>
-              <button type="button" className={`${primaryButton} bg-red-600 hover:bg-red-700`} disabled={saving} onClick={confirmRemove}>
-                <Trash2 className="h-4 w-4" /> Keluarkan
-              </button>
-            </>
-          }
-        >
-          <div className="flex items-start gap-2 text-sm text-slate-600">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#005baa]" />
-            <p>
-              Hanya keanggotaan tim yang dihapus. Akun Auth-BPOM pegawai tetap ada. Hak isi Entry Data Pengujian untuk fungsi tim ini
-              dicabut paling lambat 1 menit.
-            </p>
           </div>
         </Modal>
       )}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, History, Info, Loader2, Pencil, Search } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 import {
   FieldError,
@@ -30,6 +31,7 @@ function ikskTitle(item: KatimAssignmentItem): string {
 }
 
 export function KatimAssignmentView() {
+  const confirmAction = useConfirm();
   const { can } = useSimanrisActor();
   const canManage = can("katim.manage");
 
@@ -79,6 +81,12 @@ export function KatimAssignmentView() {
 
   const submit = async () => {
     if (!form) return;
+    const ok = await confirmAction({
+      action: "update",
+      entity: "penugasan Katim IKSK",
+      target: ikskTitle(form.item),
+    });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     try {
@@ -117,14 +125,6 @@ export function KatimAssignmentView() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <h2 className="text-base font-bold text-slate-900">Kelola Katim</h2>
-        <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Daftar IKSK beserta Katim yang terdaftar di Auth-BPOM. Di sini PIC menetapkan fungsi penaung tiap IKSK dan Katim utama
-          bila satu IKSK dipegang lebih dari satu Katim. Penugasan Katim di Auth-BPOM (dipakai SIPROVAL) tidak diubah.
-        </p>
-      </section>
-
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -262,7 +262,7 @@ export function KatimAssignmentView() {
             <fieldset>
               <legend className="text-sm font-semibold text-slate-700">Katim utama</legend>
               {form.item.katims.length === 0 ? (
-                <p className="mt-1 text-xs text-slate-500">Belum ada Katim terdaftar untuk IKSK ini di Auth-BPOM.</p>
+                <p className="mt-1 text-xs text-slate-500">Belum ada Katim untuk IKSK ini.</p>
               ) : (
                 <div className="mt-1 space-y-1.5">
                   {[{ user_id: "", name: "Belum ditetapkan", katim_id: 0 }, ...form.item.katims].map((k) => (
@@ -286,7 +286,7 @@ export function KatimAssignmentView() {
             </label>
             <div className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-[#004281]">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
-              Menambah atau mengganti Katim IKSK dilakukan di Auth-BPOM. Pengaturan ini hanya berlaku di SIMANRIS.
+              Untuk menambah atau mengganti Katim, hubungi admin data pegawai. Pengaturan di sini hanya berlaku di SIMANRIS.
             </div>
           </div>
         </Modal>

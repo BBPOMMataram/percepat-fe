@@ -41,11 +41,11 @@ export function FunctionDistributionChart({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const periodYear = data?.period?.year ?? 2026;
+  const periodYear = data?.period?.year ?? null;
   const periodSem = data?.period?.semester ?? 2;
   const periodLabel =
     data?.period?.period_name ||
-    `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear}`;
+    `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear ?? "-"}`;
 
   const handleExportPng = async () => {
     if (!cardRef.current) return;
@@ -86,8 +86,7 @@ export function FunctionDistributionChart({
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Distribusi risiko berdasarkan kolom <b>Nama Unit Kerja Terkait</b> ({periodLabel} · Total:{" "}
-              <b>{grandTotal}</b> risiko)
+              {periodLabel} · Total <b>{grandTotal}</b> risiko
               {filters?.risk_source ? ` · Sumber: ${filters.risk_source}` : ""}
               {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
             </p>

@@ -94,10 +94,10 @@ export function RiskHeatmap({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">
-            Peta Matriks Risiko 5×5 (Berdasarkan Konfigurasi Periode)
+            Peta Matriks Risiko 5×5
           </h3>
           <p className="text-xs text-slate-500">
-            Skor di setiap sel berasal dari <code>matrix_config</code> periode aktif. Klik sel berisi risiko untuk menyaring daftar.
+            Klik sel untuk menyaring daftar.
             {activeFunctionName ? ` · Unit: ${activeFunctionName}` : ""}
             {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
           </p>

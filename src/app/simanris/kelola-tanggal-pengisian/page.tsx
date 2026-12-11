@@ -1,10 +1,6 @@
-import { SubmissionPeriodView } from "@/components/simanris/management/SubmissionPeriodView";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Kelola Tanggal Pengisian — SIMANRIS BBPOM di Mataram",
-  description: "Jadwal pengisian Survei MR, Usulan Risiko, dan Usulan Manris.",
-};
-
-export default function SimanrisKelolaTanggalPage() {
-  return <SubmissionPeriodView />;
+/** Jadwal pengisian kini diatur di menu masing-masing (Survei MR, Usulan Manris, Usulan Risiko). */
+export default function Redirect() {
+  redirect("/simanris/usulan-risiko");
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Eye, History, Info, Loader2, Lock, Save } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import type { SurveyAnswerInput, SurveyCampaignDetail } from "../types";
 
 interface AnswerState {
@@ -44,14 +45,13 @@ export function SurveyFillForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const confirmAction = useConfirm();
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setLoadError(null);
     setDone(false);
-    setConfirming(false);
     setAnswers({});
     simanrisApi
       .getSurvey(campaignId)
@@ -84,7 +84,14 @@ export function SurveyFillForm({
 
   const handleSubmit = async () => {
     if (!detail) return;
-    setConfirming(false);
+    const ok = await confirmAction({
+      action: "submit",
+      entity: "jawaban survei",
+      details: [{ label: "Soal wajib terjawab", value: `${answeredRequired} dari ${requiredCount}` }],
+      message: "Jawaban tidak dapat diubah setelah dikirim. Periksa lagi bila masih ragu.",
+      cancelLabel: "Periksa lagi",
+    });
+    if (!ok) return;
     setSubmitting(true);
     setSubmitError(null);
     setFieldErrors({});
@@ -309,37 +316,15 @@ export function SurveyFillForm({
         </p>
         <div className="flex items-center gap-3">
           {submitError && <p className="max-w-md text-xs text-red-600">{submitError}</p>}
-          {confirming ? (
-            <>
-              <p className="text-xs font-medium text-amber-700">Jawaban tidak dapat diubah setelah dikirim. Kirim sekarang?</p>
-              <button
-                type="button"
-                onClick={() => setConfirming(false)}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Periksa lagi
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleSubmit()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#005baa] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004281] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Ya, Kirim
-              </button>
-            </>
-          ) : (
             <button
               type="button"
               disabled={submitting || !functionLabel || !tenure}
-              onClick={() => setConfirming(true)}
+              onClick={() => void handleSubmit()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#005baa] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004281] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Kirim Jawaban
             </button>
-          )}
         </div>
       </div>
     </div>
