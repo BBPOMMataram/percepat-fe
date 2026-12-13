@@ -78,11 +78,21 @@ export function EntryTestingView() {
         if (!isSubscribed) return;
         setMasterOptions(res);
 
+        // Filter awal dari tautan (mis. Daftar Entry Data Pengujian): ?period_id=&function_id=
+        const qs = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+        const qPeriod = Number(qs?.get("period_id") || 0);
+        const qFunction = Number(qs?.get("function_id") || 0);
+
         // Cari periode aktif default
         const activePeriod =
-          res.periods.find((p) => p.active_import_batch_id) || res.periods[0];
+          res.periods.find((p) => p.id === qPeriod) ||
+          res.periods.find((p) => p.active_import_batch_id) ||
+          res.periods[0];
         if (activePeriod) {
           setSelectedPeriodId(activePeriod.id);
+        }
+        if (qFunction && res.functions.some((f) => f.id === qFunction)) {
+          setSelectedFunctionId(qFunction);
         }
       })
       .catch((err) => {

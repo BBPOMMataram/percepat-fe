@@ -20,6 +20,15 @@ type Props = {
   year?: string;
 };
 
+// Sementara: hanya tab "Capaian RAPK" yang ditampilkan untuk Kabalai.
+// Ubah ke false untuk menampilkan kembali semua tab RHPK.
+const SHOW_ONLY_CAPAIAN_RAPK = true;
+
+const isCapaianRapkTab = (tab: RhpkTab) =>
+  tab.title.toLowerCase().includes("capaian rapk") ||
+  tab.id === 58 ||
+  tab.id === 154;
+
 export default function RhpkList({ year = "2026" }: Props) {
   const { user } = useSelector((state: RootState) => state.auth);
   const [tabs, setTabs] = useState<RhpkTab[]>([]);
@@ -62,12 +71,17 @@ export default function RhpkList({ year = "2026" }: Props) {
     }
   }, [year, user?.id]);
 
+  const visibleTabs = useMemo(
+    () => (SHOW_ONLY_CAPAIAN_RAPK ? tabs.filter(isCapaianRapkTab) : tabs),
+    [tabs],
+  );
+
   const filteredTabs = useMemo(() => {
-    if (!searchQuery.trim()) return tabs;
-    return tabs.filter((t) =>
+    if (!searchQuery.trim()) return visibleTabs;
+    return visibleTabs.filter((t) =>
       t.title.toLowerCase().includes(searchQuery.toLowerCase()),
     );
-  }, [tabs, searchQuery]);
+  }, [visibleTabs, searchQuery]);
 
   return (
     <div className="space-y-6">
@@ -113,7 +127,7 @@ export default function RhpkList({ year = "2026" }: Props) {
                 Total Tab
               </p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {loading ? "..." : tabs.length}
+                {loading ? "..." : visibleTabs.length}
               </p>
             </div>
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-[#00a651]">
@@ -177,10 +191,7 @@ export default function RhpkList({ year = "2026" }: Props) {
             </div>
           ) : (
             filteredTabs.map((tab, idx) => {
-              const isCapaianRapk =
-                tab.title.toLowerCase().includes("capaian rapk") ||
-                tab.id === 58 ||
-                tab.id === 154;
+              const isCapaianRapk = isCapaianRapkTab(tab);
 
               return (
                 <Link

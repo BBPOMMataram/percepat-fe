@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { Filter, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import type { MasterOptionsData, RiskMatrixData } from "../types";
 import { getRiskLevelStyle } from "../shared/RiskLevelBadge";
 import { ChartLoadingState } from "../shared/ChartLoadingState";
@@ -94,10 +94,10 @@ export function RiskHeatmap({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h3 className="text-sm font-bold text-slate-900">
-            Peta Matriks Risiko 5×5 (Berdasarkan Konfigurasi Periode)
+            Peta Matriks Risiko 5×5
           </h3>
           <p className="text-xs text-slate-500">
-            Skor di setiap sel berasal dari <code>matrix_config</code> periode aktif. Klik sel berisi risiko untuk menyaring daftar.
+            Klik sel untuk menyaring daftar.
             {activeFunctionName ? ` · Unit: ${activeFunctionName}` : ""}
             {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
           </p>
@@ -133,7 +133,6 @@ export function RiskHeatmap({
       {onFilterChange && (
         <div data-export-ignore="true" className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-            <Filter className="h-3 w-3 text-[#005baa]" />
             Filter Matriks:
           </span>
 

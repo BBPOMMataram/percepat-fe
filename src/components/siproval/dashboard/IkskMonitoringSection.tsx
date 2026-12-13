@@ -29,6 +29,12 @@ export const IKSK_MONTHS = [
   "DESEMBER",
 ];
 
+/**
+ * Tabel "Rincian Capaian IKSK" di bawah grafik dashboard disembunyikan sementara (permintaan 9 Des 2026).
+ * Ubah ke true untuk menampilkannya kembali beserta aksi gulir dari kartu & tombol banner.
+ */
+export const IKSK_RINCIAN_TABLE_VISIBLE = false;
+
 export interface IkskIndicatorItem {
   row_number: number;
   iksk_id: number;
@@ -160,6 +166,7 @@ export default function IkskMonitoringSection({
   }, [indicators.length, currentTercapai, currentPerluEvaluasi, onCountsChange]);
 
   const scrollToTable = (filter?: IkskFilter) => {
+    if (!IKSK_RINCIAN_TABLE_VISIBLE) return;
     if (filter) setIndicatorFilter(filter);
     tableSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -224,9 +231,9 @@ export default function IkskMonitoringSection({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Card 1: Total IKSK */}
         <div
-          onClick={() => scrollToTable("all")}
-          className="group relative flex flex-col justify-between rounded-xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-blue-100/50 p-3.5 sm:p-4 shadow-2xs transition hover:shadow-md hover:border-[#005baa]/60 cursor-pointer"
-          title="Klik untuk melihat rincian seluruh IKSK"
+          onClick={IKSK_RINCIAN_TABLE_VISIBLE ? () => scrollToTable("all") : undefined}
+          className={`group relative flex flex-col justify-between rounded-xl border border-blue-200/80 bg-gradient-to-br from-blue-50/90 via-white to-blue-100/50 p-3.5 sm:p-4 shadow-2xs transition hover:shadow-md hover:border-[#005baa]/60 ${IKSK_RINCIAN_TABLE_VISIBLE ? "cursor-pointer" : ""}`}
+          title={IKSK_RINCIAN_TABLE_VISIBLE ? "Klik untuk melihat rincian seluruh IKSK" : undefined}
         >
           <div className="flex items-start justify-between gap-1.5">
             <div className="min-w-0">
@@ -257,9 +264,9 @@ export default function IkskMonitoringSection({
 
         {/* Card 2: Target Terpenuhi */}
         <div
-          onClick={() => scrollToTable("tercapai")}
-          className="group relative flex flex-col justify-between rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-100/50 p-3.5 sm:p-4 shadow-2xs transition hover:shadow-md hover:border-[#00a651]/60 cursor-pointer"
-          title="Klik untuk melihat daftar IKSK yang telah memenuhi target"
+          onClick={IKSK_RINCIAN_TABLE_VISIBLE ? () => scrollToTable("tercapai") : undefined}
+          className={`group relative flex flex-col justify-between rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-white to-emerald-100/50 p-3.5 sm:p-4 shadow-2xs transition hover:shadow-md hover:border-[#00a651]/60 ${IKSK_RINCIAN_TABLE_VISIBLE ? "cursor-pointer" : ""}`}
+          title={IKSK_RINCIAN_TABLE_VISIBLE ? "Klik untuk melihat daftar IKSK yang telah memenuhi target" : undefined}
         >
           <div className="flex items-start justify-between gap-1.5">
             <div className="min-w-0">
@@ -291,9 +298,9 @@ export default function IkskMonitoringSection({
 
         {/* Card 3: Perlu Evaluasi */}
         <div
-          onClick={() => scrollToTable("belum")}
-          className="group relative flex flex-col justify-between rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/90 via-white to-rose-50/50 p-3.5 sm:p-4 shadow-xs transition hover:shadow-md hover:border-amber-500 cursor-pointer ring-2 ring-amber-100/80"
-          title="Klik untuk melihat rincian IKSK yang belum mencapai target"
+          onClick={IKSK_RINCIAN_TABLE_VISIBLE ? () => scrollToTable("belum") : undefined}
+          className={`group relative flex flex-col justify-between rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-50/90 via-white to-rose-50/50 p-3.5 sm:p-4 shadow-xs transition hover:shadow-md hover:border-amber-500 ring-2 ring-amber-100/80 ${IKSK_RINCIAN_TABLE_VISIBLE ? "cursor-pointer" : ""}`}
+          title={IKSK_RINCIAN_TABLE_VISIBLE ? "Klik untuk melihat rincian IKSK yang belum mencapai target" : undefined}
         >
           <div className="flex items-start justify-between gap-1.5">
             <div className="min-w-0">
@@ -363,282 +370,284 @@ export default function IkskMonitoringSection({
       {middle}
 
       {/* Bagian 2: Tabel Rincian Capaian Indikator Kinerja Sasaran Kegiatan (IKSK) */}
-      <div
-        ref={tableSectionRef}
-        className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden"
-      >
-        <div className="border-b border-slate-100 bg-gradient-to-r from-blue-50/70 via-white to-emerald-50/40 px-6 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Rincian Capaian Indikator Kinerja Sasaran Kegiatan (IKSK)
-                </h3>
-                <span className="text-xs text-slate-500">
-                  Status pencapaian target bulanan {selectedMonth} {currentYear} &bull;
-                  Klik nomor IKSK untuk melihat rincian
-                </span>
+      {IKSK_RINCIAN_TABLE_VISIBLE && (
+        <div
+          ref={tableSectionRef}
+          className="rounded-2xl border border-slate-200 bg-white shadow-2xs overflow-hidden"
+        >
+          <div className="border-b border-slate-100 bg-gradient-to-r from-blue-50/70 via-white to-emerald-50/40 px-6 py-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Rincian Capaian Indikator Kinerja Sasaran Kegiatan (IKSK)
+                  </h3>
+                  <span className="text-xs text-slate-500">
+                    Status pencapaian target bulanan {selectedMonth} {currentYear} &bull;
+                    Klik nomor IKSK untuk melihat rincian
+                  </span>
+                </div>
               </div>
+            </div>
+
+            {/* Filter Pills: Semua, Belum Tercapai, Tercapai */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIndicatorFilter("all")}
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
+                  indicatorFilter === "all"
+                    ? "bg-[#005baa] text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                Semua ({indicators.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setIndicatorFilter("belum")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
+                  indicatorFilter === "belum"
+                    ? "bg-amber-600 text-white"
+                    : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                }`}
+              >
+                <span>Belum Tercapai ({currentPerluEvaluasi})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIndicatorFilter("tercapai")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
+                  indicatorFilter === "tercapai"
+                    ? "bg-[#00a651] text-white"
+                    : "border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                }`}
+              >
+                <span>Tercapai ({currentTercapai})</span>
+              </button>
             </div>
           </div>
 
-          {/* Filter Pills: Semua, Belum Tercapai, Tercapai */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIndicatorFilter("all")}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-                indicatorFilter === "all"
-                  ? "bg-[#005baa] text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              Semua ({indicators.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setIndicatorFilter("belum")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-                indicatorFilter === "belum"
-                  ? "bg-amber-600 text-white"
-                  : "border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-              }`}
-            >
-              <span>Belum Tercapai ({currentPerluEvaluasi})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIndicatorFilter("tercapai")}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition shadow-2xs ${
-                indicatorFilter === "tercapai"
-                  ? "bg-[#00a651] text-white"
-                  : "border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
-              }`}
-            >
-              <span>Tercapai ({currentTercapai})</span>
-            </button>
-          </div>
-        </div>
+          {/* Search input for table */}
+          <div className="border-b border-slate-100 bg-slate-50/40 px-6 py-2.5 flex items-center justify-between gap-4">
+            <div className="relative flex-1 max-w-md">
+              <Icon
+                icon="solar:magnifer-linear"
+                width={16}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                value={searchTable}
+                onChange={(e) => setSearchTable(e.target.value)}
+                placeholder="Cari berdasarkan nama indikator atau nomor IKSK..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 transition focus:border-[#005baa] focus:outline-none"
+              />
+            </div>
 
-        {/* Search input for table */}
-        <div className="border-b border-slate-100 bg-slate-50/40 px-6 py-2.5 flex items-center justify-between gap-4">
-          <div className="relative flex-1 max-w-md">
-            <Icon
-              icon="solar:magnifer-linear"
-              width={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              value={searchTable}
-              onChange={(e) => setSearchTable(e.target.value)}
-              placeholder="Cari berdasarkan nama indikator atau nomor IKSK..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-800 transition focus:border-[#005baa] focus:outline-none"
-            />
+            <div className="text-[11px] text-slate-500 font-medium">
+              Menampilkan{" "}
+              <strong className="text-slate-900 font-bold">
+                {displayedTableIndicators.length}
+              </strong>{" "}
+              indikator
+            </div>
           </div>
 
-          <div className="text-[11px] text-slate-500 font-medium">
-            Menampilkan{" "}
-            <strong className="text-slate-900 font-bold">
-              {displayedTableIndicators.length}
-            </strong>{" "}
-            indikator
-          </div>
-        </div>
-
-        {/* Detailed Indicators Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-3 w-14 text-center">IKSK</th>
-                <th className="px-4 py-3 min-w-[280px]">
-                  Indikator &amp; Sasaran Kegiatan
-                </th>
-                <th className="px-3 py-3 text-center whitespace-nowrap">
-                  Target {currentYear}
-                </th>
-                <th className="px-3 py-3 text-center whitespace-nowrap">
-                  Target {selectedMonth}
-                </th>
-                <th className="px-3 py-3 text-center whitespace-nowrap">
-                  Realisasi {selectedMonth}
-                </th>
-                <th className="px-3 py-3 text-center whitespace-nowrap">
-                  % Capaian
-                </th>
-                <th className="px-3 py-3 text-center whitespace-nowrap">
-                  Status
-                </th>
-                <th className="px-4 py-3 min-w-[200px]">
-                  Arahan Kepala Balai
-                </th>
-                <th className="px-4 py-3 text-center whitespace-nowrap">
-                  Aksi / Lembar RHPK
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {displayedTableIndicators.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    <p className="text-xs font-medium">
-                      Tidak ada indikator yang sesuai dengan filter.
-                    </p>
-                    {indicatorFilter !== "all" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIndicatorFilter("all");
-                          setSearchTable("");
-                        }}
-                        className="mt-2 text-xs font-bold text-[#005baa] hover:underline"
-                      >
-                        Reset Filter
-                      </button>
-                    )}
-                  </td>
+          {/* Detailed Indicators Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="px-4 py-3 w-14 text-center">IKSK</th>
+                  <th className="px-4 py-3 min-w-[280px]">
+                    Indikator &amp; Sasaran Kegiatan
+                  </th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
+                    Target {currentYear}
+                  </th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
+                    Target {selectedMonth}
+                  </th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
+                    Realisasi {selectedMonth}
+                  </th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
+                    % Capaian
+                  </th>
+                  <th className="px-3 py-3 text-center whitespace-nowrap">
+                    Status
+                  </th>
+                  <th className="px-4 py-3 min-w-[200px]">
+                    Arahan Kepala Balai
+                  </th>
+                  <th className="px-4 py-3 text-center whitespace-nowrap">
+                    Aksi / Lembar RHPK
+                  </th>
                 </tr>
-              ) : (
-                displayedTableIndicators.map((ind) => {
-                  const isTercapai = ind.status === "tercapai";
-                  const hasReal =
-                    ind.realisasi_bulan &&
-                    ind.realisasi_bulan !== "#DIV/0!" &&
-                    ind.realisasi_bulan !== "" &&
-                    ind.realisasi_bulan !== "-";
-
-                  return (
-                    <tr
-                      key={ind.row_number || ind.iksk_id}
-                      className={`transition ${
-                        !isTercapai
-                          ? "bg-amber-50/30 hover:bg-amber-50/60"
-                          : "hover:bg-blue-50/30"
-                      }`}
-                    >
-                      {/* IKSK Badge */}
-                      <td className="px-4 py-3.5 text-center font-bold text-slate-600 align-top">
-                        <Link
-                          href={rhpkHref(ind.iksk_id)}
-                          title={`Buka formulir RHPK untuk IKSK #${ind.iksk_id}`}
-                          className={`inline-flex h-7 w-7 items-center justify-center rounded-lg font-bold text-xs transition ${
-                            isTercapai
-                              ? "bg-blue-50 text-[#005baa] hover:bg-[#005baa] hover:text-white"
-                              : "bg-amber-100 text-amber-900 hover:bg-amber-600 hover:text-white"
-                          }`}
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {displayedTableIndicators.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="py-12 text-center text-slate-400">
+                      <p className="text-xs font-medium">
+                        Tidak ada indikator yang sesuai dengan filter.
+                      </p>
+                      {indicatorFilter !== "all" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIndicatorFilter("all");
+                            setSearchTable("");
+                          }}
+                          className="mt-2 text-xs font-bold text-[#005baa] hover:underline"
                         >
-                          {ind.iksk_id}
-                        </Link>
-                      </td>
+                          Reset Filter
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  displayedTableIndicators.map((ind) => {
+                    const isTercapai = ind.status === "tercapai";
+                    const hasReal =
+                      ind.realisasi_bulan &&
+                      ind.realisasi_bulan !== "#DIV/0!" &&
+                      ind.realisasi_bulan !== "" &&
+                      ind.realisasi_bulan !== "-";
 
-                      {/* Indikator & Sasaran */}
-                      <td className="px-4 py-3.5 align-top">
-                        <Link
-                          href={rhpkHref(ind.iksk_id)}
-                          className="font-bold text-slate-900 hover:text-[#005baa] transition leading-snug"
-                        >
-                          {ind.label}
-                        </Link>
-                        {ind.sasaran && (
-                          <div className="mt-1 flex items-start gap-1.5 text-[11px] text-slate-500">
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-semibold text-[10px] shrink-0">
-                              Sasaran {ind.sasaran_kode || (ind.sasaran.includes(' - ') ? ind.sasaran.split(' - ')[0] : '01')}
-                            </span>
-                            <span className="line-clamp-2 text-slate-600">
-                              {ind.sasaran_nama || (ind.sasaran.includes(' - ') ? ind.sasaran.substring(ind.sasaran.indexOf(' - ') + 3) : ind.sasaran)}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Target tahunan */}
-                      <td className="px-3 py-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap">
-                        {ind.target_tahunan || "-"}
-                      </td>
-
-                      {/* Target Bulan */}
-                      <td className="px-3 py-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap">
-                        {ind.target_bulan || "-"}
-                      </td>
-
-                      {/* Realisasi Bulan */}
-                      <td className="px-3 py-3.5 text-center align-top whitespace-nowrap">
-                        {hasReal ? (
-                          <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 font-mono font-bold text-blue-900 text-[11px]">
-                            {ind.realisasi_bulan}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 italic text-[11px]">
-                            -
-                          </span>
-                        )}
-                      </td>
-
-                      {/* % Capaian */}
-                      <td className="px-3 py-3.5 text-center align-top whitespace-nowrap">
-                        {ind.capaian > 0 ? (
-                          <span
-                            title={`${getSakipCategory(ind.capaian).label} (${getSakipCategory(ind.capaian).range})`}
-                            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-bold ${getSakipCategory(ind.capaian).className}`}
+                    return (
+                      <tr
+                        key={ind.row_number || ind.iksk_id}
+                        className={`transition ${
+                          !isTercapai
+                            ? "bg-amber-50/30 hover:bg-amber-50/60"
+                            : "hover:bg-blue-50/30"
+                        }`}
+                      >
+                        {/* IKSK Badge */}
+                        <td className="px-4 py-3.5 text-center font-bold text-slate-600 align-top">
+                          <Link
+                            href={rhpkHref(ind.iksk_id)}
+                            title={`Buka formulir RHPK untuk IKSK #${ind.iksk_id}`}
+                            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg font-bold text-xs transition ${
+                              isTercapai
+                                ? "bg-blue-50 text-[#005baa] hover:bg-[#005baa] hover:text-white"
+                                : "bg-amber-100 text-amber-900 hover:bg-amber-600 hover:text-white"
+                            }`}
                           >
-                            <span>{ind.capaian.toFixed(2)}%</span>
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">-</span>
-                        )}
-                      </td>
+                            {ind.iksk_id}
+                          </Link>
+                        </td>
 
-                      {/* Status */}
-                      <td className="px-3 py-3.5 text-center align-top whitespace-nowrap">
-                        {isTercapai ? (
-                          <span className="text-[11px] font-bold text-emerald-700">
-                            Tercapai
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center text-[11px] font-extrabold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md border border-amber-300">
-                            Belum Tercapai
-                          </span>
-                        )}
-                      </td>
+                        {/* Indikator & Sasaran */}
+                        <td className="px-4 py-3.5 align-top">
+                          <Link
+                            href={rhpkHref(ind.iksk_id)}
+                            className="font-bold text-slate-900 hover:text-[#005baa] transition leading-snug"
+                          >
+                            {ind.label}
+                          </Link>
+                          {ind.sasaran && (
+                            <div className="mt-1 flex items-start gap-1.5 text-[11px] text-slate-500">
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-semibold text-[10px] shrink-0">
+                                Sasaran {ind.sasaran_kode || (ind.sasaran.includes(' - ') ? ind.sasaran.split(' - ')[0] : '01')}
+                              </span>
+                              <span className="line-clamp-2 text-slate-600">
+                                {ind.sasaran_nama || (ind.sasaran.includes(' - ') ? ind.sasaran.substring(ind.sasaran.indexOf(' - ') + 3) : ind.sasaran)}
+                              </span>
+                            </div>
+                          )}
+                        </td>
 
-                      {/* Arahan Kepala Balai */}
-                      <td className="px-4 py-3.5 align-top">
-                        {ind.arahan ? (
-                          <div className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900 border border-amber-200">
-                            <span className="font-bold text-amber-800 block text-[10px] uppercase">
-                              Arahan Pimpinan:
+                        {/* Target tahunan */}
+                        <td className="px-3 py-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap">
+                          {ind.target_tahunan || "-"}
+                        </td>
+
+                        {/* Target Bulan */}
+                        <td className="px-3 py-3.5 text-center align-top font-semibold text-slate-800 whitespace-nowrap">
+                          {ind.target_bulan || "-"}
+                        </td>
+
+                        {/* Realisasi Bulan */}
+                        <td className="px-3 py-3.5 text-center align-top whitespace-nowrap">
+                          {hasReal ? (
+                            <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 font-mono font-bold text-blue-900 text-[11px]">
+                              {ind.realisasi_bulan}
                             </span>
-                            <span className="italic">
-                              &ldquo;{ind.arahan}&rdquo;
+                          ) : (
+                            <span className="text-slate-400 italic text-[11px]">
+                              -
                             </span>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 italic">
-                            Belum ada arahan
-                          </span>
-                        )}
-                      </td>
+                          )}
+                        </td>
 
-                      {/* Aksi Lembar RHPK */}
-                      <td className="px-4 py-3.5 text-center align-top whitespace-nowrap">
-                        <Link
-                          href={rhpkHref(ind.iksk_id)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#003d73] via-[#005baa] to-[#00a651] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-90 hover:shadow-sm"
-                          title={`Buka formulir pengisian IKSK #${ind.iksk_id}`}
-                        >
-                          <span>{rhpkActionLabel} #{ind.iksk_id}</span>
-                          <Icon icon="solar:arrow-right-linear" width={13} />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                        {/* % Capaian */}
+                        <td className="px-3 py-3.5 text-center align-top whitespace-nowrap">
+                          {ind.capaian > 0 ? (
+                            <span
+                              title={`${getSakipCategory(ind.capaian).label} (${getSakipCategory(ind.capaian).range})`}
+                              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-bold ${getSakipCategory(ind.capaian).className}`}
+                            >
+                              <span>{ind.capaian.toFixed(2)}%</span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">-</span>
+                          )}
+                        </td>
+
+                        {/* Status */}
+                        <td className="px-3 py-3.5 text-center align-top whitespace-nowrap">
+                          {isTercapai ? (
+                            <span className="text-[11px] font-bold text-emerald-700">
+                              Tercapai
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center text-[11px] font-extrabold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md border border-amber-300">
+                              Belum Tercapai
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Arahan Kepala Balai */}
+                        <td className="px-4 py-3.5 align-top">
+                          {ind.arahan ? (
+                            <div className="rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900 border border-amber-200">
+                              <span className="font-bold text-amber-800 block text-[10px] uppercase">
+                                Arahan Pimpinan:
+                              </span>
+                              <span className="italic">
+                                &ldquo;{ind.arahan}&rdquo;
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic">
+                              Belum ada arahan
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Aksi Lembar RHPK */}
+                        <td className="px-4 py-3.5 text-center align-top whitespace-nowrap">
+                          <Link
+                            href={rhpkHref(ind.iksk_id)}
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#003d73] via-[#005baa] to-[#00a651] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:opacity-90 hover:shadow-sm"
+                            title={`Buka formulir pengisian IKSK #${ind.iksk_id}`}
+                          >
+                            <span>{rhpkActionLabel} #{ind.iksk_id}</span>
+                            <Icon icon="solar:arrow-right-linear" width={13} />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
       {stats?.data_source && (
         <p className="text-[11px] text-slate-400">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Building2, Download, Filter, Layers, RotateCcw } from "lucide-react";
+import { Download, Layers, RotateCcw } from "lucide-react";
 import type { DashboardFunctionDistributionData, MasterOptionsData } from "../types";
 import {
   buildChartExportFilename,
@@ -41,11 +41,11 @@ export function FunctionDistributionChart({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const periodYear = data?.period?.year ?? 2026;
+  const periodYear = data?.period?.year ?? null;
   const periodSem = data?.period?.semester ?? 2;
   const periodLabel =
     data?.period?.period_name ||
-    `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear}`;
+    `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear ?? "-"}`;
 
   const handleExportPng = async () => {
     if (!cardRef.current) return;
@@ -72,7 +72,7 @@ export function FunctionDistributionChart({
   return (
     <div
       ref={cardRef}
-      className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs flex flex-col justify-between space-y-4"
+      className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs flex flex-col gap-4"
     >
       <div className="space-y-3 border-b border-slate-100 pb-3.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -86,8 +86,7 @@ export function FunctionDistributionChart({
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Distribusi risiko berdasarkan kolom <b>Nama Unit Kerja Terkait</b> ({periodLabel} · Total:{" "}
-              <b>{grandTotal}</b> risiko)
+              {periodLabel} · Total <b>{grandTotal}</b> risiko
               {filters?.risk_source ? ` · Sumber: ${filters.risk_source}` : ""}
               {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
             </p>
@@ -129,7 +128,6 @@ export function FunctionDistributionChart({
         {onFilterChange && (
           <div data-export-ignore="true" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <Filter className="h-3 w-3 text-[#005baa]" />
               Filter Grafik:
             </span>
 
@@ -207,7 +205,7 @@ export function FunctionDistributionChart({
           description="Pastikan periode memiliki dataset Excel terpublikasi."
         />
       ) : (
-        <div className="space-y-3 pt-1">
+        <div className="flex flex-1 flex-col justify-evenly gap-3 pt-1">
           {items.map((item, idx) => {
             const pct = item.percentage ?? 0;
             const color = PROGRESS_COLORS[idx % PROGRESS_COLORS.length];

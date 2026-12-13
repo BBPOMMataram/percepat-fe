@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Download, Filter, RotateCcw } from "lucide-react";
+import { Download, RotateCcw } from "lucide-react";
 import type { DashboardCategoryDistributionData, MasterOptionsData } from "../types";
 import {
   buildChartExportFilename,
@@ -39,7 +39,7 @@ export function CategoryComparisonChart({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const year = data?.year ?? 2026;
+  const year = data?.year ?? null;
   const items = data?.items ?? [];
   const hasActiveFilter = Boolean(filters?.function_id || filters?.risk_source);
   const activeFunctionName = options?.functions.find((f) => f.id === Number(filters?.function_id))?.name;
@@ -74,8 +74,7 @@ export function CategoryComparisonChart({
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Perbandingan kategori risiko Semester I {year} ({data?.sem1_total ?? 0}) vs Semester II{" "}
-              {year} ({data?.sem2_total ?? 0})
+              Tahun {year ?? "-"} · Sem I: {data?.sem1_total ?? "-"} · Sem II: {data?.sem2_total ?? "-"}
               {activeFunctionName ? ` · Unit: ${activeFunctionName}` : ""}
               {filters?.risk_source ? ` · Sumber: ${filters.risk_source}` : ""}
             </p>
@@ -98,7 +97,6 @@ export function CategoryComparisonChart({
         {onFilterChange && (
           <div data-export-ignore="true" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <Filter className="h-3 w-3 text-[#005baa]" />
               Filter Grafik:
             </span>
 

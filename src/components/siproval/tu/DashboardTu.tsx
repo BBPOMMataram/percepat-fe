@@ -4,10 +4,12 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
-import TargetRealisasiTuChart from "./TargetRealisasiTuChart";
+// Grafik disembunyikan sementara (9 Des 2026):
+// import TargetRealisasiTuChart from "./TargetRealisasiTuChart";
 import SimetrisNkoDashboard from "../dashboard/SimetrisNkoDashboard";
 import IkskMonitoringSection, {
   IKSK_MONTHS,
+  IKSK_RINCIAN_TABLE_VISIBLE,
   IkskFilter,
 } from "../dashboard/IkskMonitoringSection";
 
@@ -63,13 +65,15 @@ export default function DashboardTu() {
             <Link href="/siproval/tu/realisasi-ro" className={BANNER_BUTTON_PRIMARY}>
               <span>Realisasi RO</span>
             </Link>
-            <button
-              type="button"
-              onClick={() => setFilterRequest({ filter: "belum", nonce: Date.now() })}
-              className={BANNER_BUTTON_WARNING}
-            >
-              <span>IKSK Belum Tercapai ({counts.belum})</span>
-            </button>
+            {IKSK_RINCIAN_TABLE_VISIBLE && (
+              <button
+                type="button"
+                onClick={() => setFilterRequest({ filter: "belum", nonce: Date.now() })}
+                className={BANNER_BUTTON_WARNING}
+              >
+                <span>IKSK Belum Tercapai ({counts.belum})</span>
+              </button>
+            )}
             <Link href="/siproval/tu/konversi-nko" className={BANNER_BUTTON_GHOST}>
               <span>Konversi NKO</span>
             </Link>
@@ -101,7 +105,8 @@ export default function DashboardTu() {
               hideTopBar={true}
             />
 
-            <TargetRealisasiTuChart year={currentYear} />
+            {/* Grafik disembunyikan sementara (permintaan 9 Des 2026); buka komentar ini dan import-nya untuk mengaktifkan kembali.
+            <TargetRealisasiTuChart year={currentYear} /> */}
           </div>
         }
       />

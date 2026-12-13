@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import type {
   ImportBatchItem,
   MasterOptionsData,
@@ -21,6 +22,7 @@ import { ChartLoadingState } from "../shared/ChartLoadingState";
 import { ChartEmptyState } from "../shared/ChartEmptyState";
 
 export function ImportHistoryView() {
+  const confirmAction = useConfirm();
   const [options, setOptions] = useState<MasterOptionsData | null>(null);
   const [periodId, setPeriodId] = useState<number | "">("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -70,6 +72,13 @@ export function ImportHistoryView() {
   }, [fetchHistory]);
 
   const handleActivate = async (batch: ImportBatchItem) => {
+    const ok = await confirmAction({
+      action: "status",
+      title: "Aktifkan dataset ini?",
+      message: "Dataset ini akan menjadi data aktif periodenya dan menggantikan dataset aktif sebelumnya di dashboard.",
+      confirmLabel: "Ya, aktifkan",
+    });
+    if (!ok) return;
     setActivatingId(batch.id);
     setError(null);
     setMessage(null);

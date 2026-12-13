@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import type {
   DuplicateDetectedPayload,
   ImportBatchItem,
@@ -27,6 +28,7 @@ export function ExcelUploadForm({
   onOptionsUpdated,
   onUploaded,
 }: ExcelUploadFormProps) {
+  const confirmAction = useConfirm();
   const [periodId, setPeriodId] = useState<number | "">(
     options?.periods[0]?.id ?? ""
   );
@@ -45,7 +47,7 @@ export function ExcelUploadForm({
 
   // Form tambah periode baru inline
   const [showNewPeriod, setShowNewPeriod] = useState(false);
-  const [newYear, setNewYear] = useState(2026);
+  const [newYear, setNewYear] = useState<number>(() => Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Makassar", year: "numeric" }).format(new Date())));
   const [newSemester, setNewSemester] = useState<1 | 2>(1);
   const [creatingPeriod, setCreatingPeriod] = useState(false);
 
@@ -71,6 +73,8 @@ export function ExcelUploadForm({
   };
 
   const handleCreatePeriod = async () => {
+    const ok = await confirmAction({ action: "create", entity: "periode semester", target: `${newYear} Semester ${newSemester}` });
+    if (!ok) return;
     setCreatingPeriod(true);
     setError(null);
     try {
@@ -100,6 +104,17 @@ export function ExcelUploadForm({
     if (sourceType === "function_workbook" && !functionId) {
       setError("Untuk upload per fungsi, pilih Fungsi/Unit pengirim workbook.");
       return;
+    }
+
+    if (!allowDuplicate) {
+      const ok = await confirmAction({
+        action: "create",
+        title: "Unggah file Excel?",
+        details: [{ label: "File", value: file?.name ?? "-" }],
+        message: "File akan diunggah dan divalidasi oleh sistem sebelum dapat dipublikasikan.",
+        confirmLabel: "Ya, unggah",
+      });
+      if (!ok) return;
     }
 
     setUploading(true);

@@ -20,6 +20,9 @@ import {
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
+import { SubmissionWindowBanner } from "./SubmissionWindowBanner";
+import { SubmissionPeriodView } from "../management/SubmissionPeriodView";
+import { useConfirm } from "../shared/ConfirmDialog";
 import {
   MANRIS_VERIFICATION_LABELS,
   type ManrisChangeType,
@@ -82,30 +85,38 @@ function changeSummaryText(item: Pick<ManrisProposalItem, "change_type" | "new_r
 
 /**
  * Menu Usulan Manris (/simanris/usulan-manris) — laporan inisiasi manajemen risiko per fungsi.
- * - Semua pegawai (staf, outsourcing, Katim, PIC, Admin MR) dapat mengisi untuk fungsi mana pun.
+ * - Katim terikat pada fungsinya: hanya dapat mengisi/mengubah Usulan Manris untuk fungsi itu. Admin MR: semua fungsi.
  * - Pimpinan: lihat & ekspor saja.
- * - Ubah/hapus: penginput, PIC fungsi, Admin MR. Verifikasi: Admin MR.
+ * - Ubah/hapus: penginput, Katim fungsi itu, PIC fungsi, Admin MR. Verifikasi: Admin MR.
  * Satu laporan per fungsi per periode; aturan ditegakkan ulang di backend.
  */
 export function ManrisProposalView() {
   const { me, can } = useSimanrisActor();
-  const canCreate = can("manris.create");
+  // Dinaikkan setiap PIC mengubah jadwal agar banner jadwal ikut diperbarui.
+  const [scheduleVersion, setScheduleVersion] = useState(0);
+  // Izin isi berlingkup fungsi: tombol muncul bila ada izin untuk setidaknya satu fungsi.
+  const canCreate = Boolean(me?.permissions.includes("manris.create"));
   const canExport = can("manris.export");
 
   const [periods, setPeriods] = useState<PeriodItem[]>([]);
   const [functions, setFunctions] = useState<RiskFunctionItem[]>([]);
+  const fillScope = me?.function_scopes?.["manris.create"];
+  const fillFunctions = useMemo(
+    () => (fillScope ? functions.filter((f) => fillScope.includes(f.id)) : functions),
+    [functions, fillScope],
+  );
   const [filters, setFilters] = useState<ManrisProposalFilters>({ page: 1, per_page: 20 });
   const [searchInput, setSearchInput] = useState("");
   const [data, setData] = useState<ManrisProposalListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const confirmAction = useConfirm();
   const [exporting, setExporting] = useState(false);
 
   const [formTarget, setFormTarget] = useState<{ item: ManrisProposalItem | null; functionId?: number } | null>(null);
   const [detailTarget, setDetailTarget] = useState<ManrisProposalItem | null>(null);
   const [verifyTarget, setVerifyTarget] = useState<ManrisProposalItem | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ManrisProposalItem | null>(null);
 
   useEffect(() => {
     simanrisApi
@@ -159,9 +170,28 @@ export function ManrisProposalView() {
     setNotice(message);
     setFormTarget(null);
     setVerifyTarget(null);
-    setDeleteTarget(null);
     setDetailTarget(null);
     void load();
+  };
+
+  const handleDelete = async (item: ManrisProposalItem) => {
+    const ok = await confirmAction({
+      action: "delete",
+      entity: "Usulan Manris",
+      message: (
+        <>
+          Laporan <strong>{item.function_name}</strong> periode {item.period_name} akan dihapus. Setelah itu fungsi ini dapat melapor ulang.
+        </>
+      ),
+    });
+    if (!ok) return;
+    setError(null);
+    try {
+      await simanrisApi.deleteManrisProposal(item.id);
+      afterChange("Usulan Manris dihapus.");
+    } catch (err) {
+      setError(extractApiErrorMessage(err, "Gagal menghapus Usulan Manris."));
+    }
   };
 
   const openReported = (proposalId: number | null) => {
@@ -171,12 +201,17 @@ export function ManrisProposalView() {
 
   const readOnlyReason = useMemo(() => {
     if (canCreate) return null;
+    if (me?.is_katim && !me.is_pimpinan) return "Fungsi Anda belum terdeteksi sehingga belum dapat mengisi Usulan Manris. Hubungi PIC SIMANRIS.";
     if (me?.is_pimpinan) return "Pimpinan memiliki akses lihat dan ekspor pada Usulan Manris.";
     return "Akun Anda hanya memiliki akses lihat pada Usulan Manris.";
   }, [canCreate, me]);
 
   return (
     <div className="space-y-5">
+      <SubmissionWindowBanner key={scheduleVersion} type="manris_proposal" />
+      {can("submission_period.manage") && (
+        <SubmissionPeriodView submissionType="manris_proposal" onChanged={() => setScheduleVersion((v) => v + 1)} />
+      )}
       <section className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
         <div className="max-w-2xl">
           <h2 className="text-base font-bold text-slate-900">Usulan Manris</h2>
@@ -184,6 +219,11 @@ export function ManrisProposalView() {
             Laporan inisiasi manajemen risiko per fungsi: jumlah risiko, ada atau tidaknya risiko baru/berubah, link data dukung,
             dan notulensi rapat pembahasan. Setiap fungsi cukup satu laporan per periode.
           </p>
+          {fillScope && fillFunctions.length > 0 && (
+            <p className="mt-1 text-xs font-semibold text-[#004281]">
+              Anda hanya dapat mengisi untuk fungsi: {fillFunctions.map((f) => f.name).join(", ")}.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {canExport && (
@@ -213,7 +253,7 @@ export function ManrisProposalView() {
       {data?.completeness && (
         <CompletenessCard
           completeness={data.completeness}
-          canCreate={canCreate}
+          canFill={(functionId) => can("manris.create", functionId)}
           onFill={(functionId) => setFormTarget({ item: null, functionId })}
           onOpen={openReported}
         />
@@ -344,7 +384,7 @@ export function ManrisProposalView() {
                           </button>
                         )}
                         {item.can_delete && (
-                          <button type="button" onClick={() => setDeleteTarget(item)} className={`${secondaryButton} text-red-600`} aria-label="Hapus">
+                          <button type="button" onClick={() => void handleDelete(item)} className={`${secondaryButton} text-red-600`} aria-label="Hapus">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         )}
@@ -363,7 +403,7 @@ export function ManrisProposalView() {
         <ManrisFormModal
           target={formTarget.item}
           periods={periods}
-          functions={functions}
+          functions={formTarget.item ? functions : fillFunctions}
           defaultPeriodId={typeof filters.period_id === "number" ? filters.period_id : periods[0]?.id}
           defaultFunctionId={formTarget.functionId ?? me?.simanris_function_id ?? undefined}
           onClose={() => setFormTarget(null)}
@@ -378,19 +418,18 @@ export function ManrisProposalView() {
         />
       )}
       {verifyTarget && <VerifyModal item={verifyTarget} onClose={() => setVerifyTarget(null)} onSaved={() => afterChange("Status verifikasi diperbarui.")} />}
-      {deleteTarget && <DeleteModal item={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={() => afterChange("Usulan Manris dihapus.")} />}
     </div>
   );
 }
 
 function CompletenessCard({
   completeness,
-  canCreate,
+  canFill,
   onFill,
   onOpen,
 }: {
   completeness: ManrisCompleteness;
-  canCreate: boolean;
+  canFill: (functionId: number) => boolean;
   onFill: (functionId: number) => void;
   onOpen: (proposalId: number | null) => void;
 }) {
@@ -435,7 +474,7 @@ function CompletenessCard({
             ) : (
               <>
                 <p className="mt-1 text-[11px] text-slate-500">Belum melapor</p>
-                {canCreate && (
+                {canFill(f.function_id) && (
                   <button type="button" onClick={() => onFill(f.function_id)} className="mt-1.5 text-[11px] font-semibold text-[#005baa] hover:underline">
                     Isi sekarang
                   </button>
@@ -481,6 +520,7 @@ function ManrisFormModal({
   const [notulensiLink, setNotulensiLink] = useState(target?.notulensi_link ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [removeFile, setRemoveFile] = useState(false);
+  const confirmAction = useConfirm();
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -519,6 +559,18 @@ function ManrisFormModal({
       setErrors(local);
       return;
     }
+
+    const ok = await confirmAction({
+      action: target ? "update" : "create",
+      entity: "Usulan Manris",
+      details: [
+        { label: "Fungsi", value: functions.find((fn) => fn.id === functionId)?.name ?? "-" },
+        { label: "Periode", value: periods.find((p) => p.id === periodId)?.period_name ?? "-" },
+        { label: "Jumlah risiko", value: total },
+        { label: "Ada risiko berubah", value: hasChanges ? `Ya (baru ${nNew}, berubah ${nMod})` : "Tidak" },
+      ],
+    });
+    if (!ok) return;
 
     setSaving(true);
     setErrors({});
@@ -813,11 +865,24 @@ function DetailModal({ item, onClose, onEdit }: { item: ManrisProposalItem; onCl
 function VerifyModal({ item, onClose, onSaved }: { item: ManrisProposalItem; onClose: () => void; onSaved: () => void }) {
   const [status, setStatus] = useState<ManrisVerificationStatus>(item.verification_status === "pending" ? "verified" : item.verification_status);
   const [notes, setNotes] = useState(item.verification_notes ?? "");
+  const confirmAction = useConfirm();
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
+    const ok = await confirmAction({
+      action: "status",
+      entity: "verifikasi Usulan Manris",
+      title: "Simpan hasil verifikasi?",
+      details: [
+        { label: "Fungsi", value: item.function_name },
+        { label: "Periode", value: item.period_name },
+        { label: "Status baru", value: MANRIS_VERIFICATION_LABELS[status] ?? status },
+      ],
+      confirmLabel: "Ya, simpan verifikasi",
+    });
+    if (!ok) return;
     setSaving(true);
     setErrors({});
     setError(null);
@@ -867,46 +932,6 @@ function VerifyModal({ item, onClose, onSaved }: { item: ManrisProposalItem; onC
           <FieldError message={errors.verification_notes} />
         </label>
       </div>
-    </Modal>
-  );
-}
-
-function DeleteModal({ item, onClose, onDeleted }: { item: ManrisProposalItem; onClose: () => void; onDeleted: () => void }) {
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    setDeleting(true);
-    setError(null);
-    try {
-      await simanrisApi.deleteManrisProposal(item.id);
-      onDeleted();
-    } catch (err) {
-      setError(extractApiErrorMessage(err, "Gagal menghapus Usulan Manris."));
-      setDeleting(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Hapus Usulan Manris?"
-      onClose={onClose}
-      footer={
-        <>
-          <button type="button" onClick={onClose} className={secondaryButton}>
-            Batal
-          </button>
-          <button type="button" onClick={() => void submit()} disabled={deleting} className={`${primaryButton} bg-red-600 hover:bg-red-700`}>
-            {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-            Hapus
-          </button>
-        </>
-      }
-    >
-      {error && <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>}
-      <p className="text-sm text-slate-700">
-        Laporan <strong>{item.function_name}</strong> periode {item.period_name} akan dihapus. Setelah itu fungsi ini dapat melapor ulang.
-      </p>
     </Modal>
   );
 }

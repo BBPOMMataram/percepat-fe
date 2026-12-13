@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { AlertTriangle, Download, Filter, RotateCcw } from "lucide-react";
+import { AlertTriangle, Download, RotateCcw } from "lucide-react";
 import type { DashboardHighRiskTrendData, MasterOptionsData } from "../types";
 import {
   buildChartExportFilename,
@@ -39,7 +39,7 @@ export function HighRiskTrendChart({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const year = data?.year ?? 2026;
+  const year = data?.year ?? null;
   const items = data?.items ?? [];
   const anomalies = data?.anomalies ?? [];
   const hasActiveFilter = Boolean(filters?.function_id || filters?.risk_category_id);
@@ -76,8 +76,7 @@ export function HighRiskTrendChart({
               </h3>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Pergerakan jumlah Risiko Inheren Tinggi vs Risiko Residual Tinggi antarsemester Tahun{" "}
-              {year}
+              Inheren vs residual tinggi · Tahun {year ?? "-"}
               {activeFunctionName ? ` · Unit: ${activeFunctionName}` : ""}
               {activeCategoryName ? ` · Kategori: ${activeCategoryName}` : ""}
             </p>
@@ -100,7 +99,6 @@ export function HighRiskTrendChart({
         {onFilterChange && (
           <div data-export-ignore="true" className="flex flex-wrap items-center gap-2 pt-1 text-xs">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-              <Filter className="h-3 w-3 text-[#005baa]" />
               Filter Grafik:
             </span>
 

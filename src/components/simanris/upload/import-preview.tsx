@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import type { ImportBatchItem, ImportPreviewData } from "../types";
 import { ChartLoadingState } from "../shared/ChartLoadingState";
 
@@ -40,6 +41,7 @@ export function ImportPreview({
   onPublished,
   onCancelled,
 }: ImportPreviewProps) {
+  const confirmAction = useConfirm();
   const [rowType, setRowType] = useState("risk_register");
   const [sourceSheet, setSourceSheet] = useState("");
   const [validationStatus, setValidationStatus] = useState("");
@@ -90,6 +92,15 @@ export function ImportPreview({
   };
 
   const handlePublish = async () => {
+    const ok = await confirmAction({
+      action: "status",
+      title: "Publikasikan hasil impor?",
+      message: activateDataset
+        ? "Data akan dipublikasikan dan langsung menjadi dataset aktif periodenya, menggantikan dataset aktif sebelumnya."
+        : "Data akan dipublikasikan tanpa mengubah dataset aktif periodenya.",
+      confirmLabel: "Ya, publikasikan",
+    });
+    if (!ok) return;
     setBusyAction("publish");
     setError(null);
     try {
@@ -103,6 +114,14 @@ export function ImportPreview({
   };
 
   const handleCancel = async () => {
+    const ok = await confirmAction({
+      action: "danger",
+      title: "Batalkan impor ini?",
+      message: "Batch impor ini akan dibatalkan dan tidak dapat dipublikasikan.",
+      confirmLabel: "Ya, batalkan impor",
+      cancelLabel: "Kembali",
+    });
+    if (!ok) return;
     setBusyAction("cancel");
     setError(null);
     try {

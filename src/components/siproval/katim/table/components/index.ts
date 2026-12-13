@@ -1,4 +1,5 @@
 export * from "./ConfirmDialogModal";
+export * from "./useConfirmAction";
 export * from "./ValidationModal";
 export * from "./CollabNumModal";
 export * from "./CollabNotesModal";

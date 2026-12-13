@@ -39,3 +39,20 @@ export function accountDisplayName(
 ): string {
   return findAccountName(id, directory, fallbackList) ?? UNKNOWN_ACCOUNT_LABEL;
 }
+
+/**
+ * Satu kolom = satu Katim: dari daftar akun delegasi kolom, ambil hanya yang terdaftar sebagai Katim
+ * (daftar `katims` dari bbpo_auth). Akun lain (mis. pegawai/PIC) tidak dihitung sebagai Katim kolom dan
+ * tidak membuat kolom dianggap kolaboratif. Bila daftar Katim belum termuat, daftar dikembalikan apa adanya.
+ */
+export function registeredKatimIds(
+  ids: Array<string | number> | null | undefined,
+  katims: NamedAccount[] | null | undefined,
+): string[] {
+  const list = (ids || []).map((id) => String(id));
+  if (!katims || katims.length === 0) return list;
+  const registered = new Set(
+    katims.map((k) => String(k.user_id ?? k.id ?? "")).filter(Boolean),
+  );
+  return list.filter((id) => registered.has(id));
+}

@@ -13,6 +13,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm, type ConfirmOptions } from "../shared/ConfirmDialog";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 import type {
   SimanrisAdminItem,
@@ -118,6 +119,7 @@ function CandidatePicker({
 }
 
 export function PicManagementView() {
+  const confirmAction = useConfirm();
   const { can, me } = useSimanrisActor();
   const canManagePic = can("pic.manage");
   const canManageAdmin = can("admin.manage");
@@ -167,6 +169,16 @@ export function PicManagementView() {
 
   const handleAssign = async () => {
     if (!candidate || functionIds.length === 0) return;
+    const ok = await confirmAction({
+      action: "create",
+      entity: "penugasan PIC SIMANRIS",
+      details: [
+        { label: "Pegawai", value: candidate.name },
+        { label: "Fungsi", value: functions.filter((fn) => functionIds.includes(fn.function_id)).map((fn) => fn.name).join(", ") || `${functionIds.length} fungsi` },
+      ],
+      confirmLabel: "Ya, tugaskan",
+    });
+    if (!ok) return;
     setSaving(true);
     setNotice(null);
     try {
@@ -181,7 +193,8 @@ export function PicManagementView() {
     }
   };
 
-  const runAction = async (key: string, action: () => Promise<unknown>, successText: string) => {
+  const runAction = async (key: string, action: () => Promise<unknown>, successText: string, ask: ConfirmOptions) => {
+    if (!(await confirmAction(ask))) return;
     setBusyId(key);
     setNotice(null);
     try {
@@ -197,6 +210,14 @@ export function PicManagementView() {
 
   const handleAssignAdmin = async () => {
     if (!adminCandidate) return;
+    const ok = await confirmAction({
+      action: "status",
+      title: "Tunjuk Admin MR?",
+      message: "Admin MR dapat mengelola seluruh data SIMANRIS untuk semua fungsi.",
+      details: [{ label: "Pegawai", value: adminCandidate.name }],
+      confirmLabel: "Ya, tunjuk",
+    });
+    if (!ok) return;
     setSavingAdmin(true);
     setNotice(null);
     try {
@@ -224,7 +245,7 @@ export function PicManagementView() {
       {!canManagePic && (
         <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-[#004281]">
           <Eye className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Mode lihat. Penugasan PIC hanya dapat diubah oleh Admin MR.</span>
+          <span>Mode lihat. Hanya Admin MR yang dapat mengubah.</span>
         </div>
       )}
 
@@ -265,7 +286,7 @@ export function PicManagementView() {
             <UserCheck className="h-4 w-4 text-[#005baa]" /> Tambah PIC SIMANRIS
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            PIC dapat mengubah data pengujian dan menyusun draf risiko untuk fungsi yang ditugaskan.
+            PIC mengelola data pengujian dan draf risiko fungsinya.
           </p>
           <div className="mt-3 grid gap-4 lg:grid-cols-2">
             <div>
@@ -360,6 +381,15 @@ export function PicManagementView() {
                               `toggle-${pic.id}`,
                               () => simanrisApi.togglePic(pic.id),
                               pic.is_active ? "PIC dinonaktifkan." : "PIC diaktifkan kembali.",
+                              {
+                                action: pic.is_active ? "danger" : "status",
+                                title: pic.is_active ? "Nonaktifkan PIC?" : "Aktifkan kembali PIC?",
+                                target: `${pic.user_name} — ${pic.risk_function?.name ?? ""}`,
+                                entity: "PIC",
+                                message: pic.is_active
+                                  ? `${pic.user_name} tidak dapat lagi mengelola fungsi ${pic.risk_function?.name ?? "ini"}.`
+                                  : `${pic.user_name} kembali dapat mengelola fungsi ${pic.risk_function?.name ?? "ini"}.`,
+                              },
                             )
                           }
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
@@ -370,10 +400,13 @@ export function PicManagementView() {
                         <button
                           type="button"
                           disabled={busyId !== null}
-                          onClick={() => {
-                            if (!window.confirm(`Hapus penugasan ${pic.user_name} sebagai PIC ${pic.risk_function?.name ?? ""}?`)) return;
-                            void runAction(`delete-${pic.id}`, () => simanrisApi.deletePic(pic.id), "Penugasan PIC dihapus.");
-                          }}
+                          onClick={() =>
+                            void runAction(`delete-${pic.id}`, () => simanrisApi.deletePic(pic.id), "Penugasan PIC dihapus.", {
+                              action: "delete",
+                              entity: "penugasan PIC",
+                              message: `Penugasan ${pic.user_name} sebagai PIC ${pic.risk_function?.name ?? ""} akan dihapus.`,
+                            })
+                          }
                           className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                         >
                           <Trash2 className="h-3 w-3" />
@@ -395,8 +428,8 @@ export function PicManagementView() {
           <ShieldCheck className="h-4 w-4 text-[#005baa]" /> Admin MR
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          Admin MR mengelola Data Excel, periode, PIC, dan publikasi risiko. Role admin di Auth-BPOM tidak otomatis menjadi Admin MR.
-          {me?.is_superadmin ? "" : " Hanya Superadmin yang dapat menunjuk Admin MR."}
+          Admin MR mengelola Data Excel, periode, dan PIC.
+          {me?.is_superadmin ? "" : " Ditunjuk oleh Superadmin."}
         </p>
 
         {canManageAdmin && (
@@ -435,6 +468,11 @@ export function PicManagementView() {
                       `admin-${a.id}`,
                       () => simanrisApi.toggleAdmin(a.id),
                       a.is_active ? "Admin MR dinonaktifkan." : "Admin MR diaktifkan kembali.",
+                      {
+                        action: a.is_active ? "danger" : "status",
+                        title: a.is_active ? "Nonaktifkan Admin MR?" : "Aktifkan kembali Admin MR?",
+                        details: [{ label: "Pegawai", value: a.user_name }],
+                      },
                     )
                   }
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"

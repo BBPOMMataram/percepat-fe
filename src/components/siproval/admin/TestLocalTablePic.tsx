@@ -17,7 +17,11 @@ import {
   paginateRows,
 } from "@/components/siproval/katim/table/utils/pagination";
 import { isHorizontalMonthLayout } from "@/components/siproval/katim/table/utils/tableDetection";
-import { SectionHeaderCell, FormulaCellValue } from "@/components/siproval/katim/table/components";
+import {
+  SectionHeaderCell,
+  FormulaCellValue,
+  useConfirmAction,
+} from "@/components/siproval/katim/table/components";
 
 const baseUrl = (
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000"
@@ -395,6 +399,8 @@ export default function TestLocalTablePic() {
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  // Opsi admin: tab yang judul kolomnya salah diganti total sesuai file
+  const [replaceHeaders, setReplaceHeaders] = useState(false);
 
   // Modal Atur Kolom (Enkapsulasi)
   const [colModalOpen, setColModalOpen] = useState(false);
@@ -983,6 +989,9 @@ export default function TestLocalTablePic() {
   };
 
   // Tambah Tahun Baru
+  // Konfirmasi bersama untuk aksi yang mengubah/menghapus data (dialog Batal / Ya, Lanjutkan)
+  const { confirmAction, confirmDialog } = useConfirmAction();
+
   const handleAddYear = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newYearNumber) return;
@@ -1070,10 +1079,23 @@ export default function TestLocalTablePic() {
       );
       return;
     }
-    const confirmed = window.confirm(
-      `Apakah Anda yakin ingin mengunggah ${uploadFiles.length} file Excel untuk Tahun ${selectedYear}?\n\n` +
-        "Jika dokumen untuk IKSK yang sama sudah ada, datanya akan TERUPDATE sesuai isi file " +
-        "(tab bulanan diperbarui per bulan, bukan ditambah baris baru).",
+    const confirmed = await confirmAction(
+      replaceHeaders
+        ? {
+            title: "Unggah dan ganti judul kolom?",
+            message: `${uploadFiles.length} file Excel akan diunggah untuk Tahun ${selectedYear}. Tab yang judul kolomnya berbeda dari file akan diganti total sesuai file (judul kolom dan seluruh baris).`,
+            note:
+              "Kendala, RTL, dan Link Data Dukung yang diisi lewat aplikasi tetap dipertahankan. Isian lain yang tidak ada di file akan ikut berubah. Tab yang judulnya sudah sama diperbarui seperti biasa. Bisa dibatalkan lewat \"Batalkan impor\" di tab tersebut.",
+            details: uploadFiles.map((f) => f.name),
+            danger: true,
+          }
+        : {
+            title: "Unggah file Excel?",
+            message: `${uploadFiles.length} file Excel akan diunggah untuk Tahun ${selectedYear}.`,
+            note:
+              "Jika dokumen untuk IKSK yang sama sudah ada, datanya akan TERUPDATE sesuai isi file (tab bulanan diperbarui per bulan, bukan ditambah baris baru).",
+            details: uploadFiles.map((f) => f.name),
+          },
     );
     if (!confirmed) return;
     setUploading(true);
@@ -1085,6 +1107,9 @@ export default function TestLocalTablePic() {
       formData.append("files[]", f);
     });
     formData.append("year", String(selectedYear));
+    if (replaceHeaders) {
+      formData.append("replace_headers", "1");
+    }
 
     try {
       const res = await api.post(
@@ -1092,9 +1117,23 @@ export default function TestLocalTablePic() {
         formData,
         { headers: { "Content-Type": "multipart/form-data" } }
       );
-      setSuccessMsg(res.data?.message || "File Excel berhasil diunggah.");
+      const tabNotes: string[] = Array.isArray(res.data?.data?.updated_tabs)
+        ? res.data.data.updated_tabs
+        : [];
+      const headerNotes = replaceHeaders
+        ? tabNotes.filter((n) => n.includes("judul kolom diganti"))
+        : [];
+      setSuccessMsg(
+        [
+          res.data?.message || "File Excel berhasil diunggah.",
+          ...(replaceHeaders && headerNotes.length === 0
+            ? ["Semua judul kolom sudah sama dengan file, jadi tidak ada judul yang diganti."]
+            : headerNotes),
+        ].join(" "),
+      );
       setShowUploadCard(false);
       setUploadFiles([]);
+      setReplaceHeaders(false);
       fetchData(selectedYear, res.data?.data?.spreadsheet_id);
     } catch (err: any) {
       setErrorMsg(
@@ -1119,6 +1158,12 @@ export default function TestLocalTablePic() {
   // Simpan Konfigurasi Kolom
   const handleSaveColumns = async () => {
     if (!activeTab) return;
+    const confirmed = await confirmAction({
+      title: "Simpan konfigurasi kolom?",
+      message: "Tipe, rumus, dan hak isi kolom pada tab ini akan diperbarui untuk semua pengguna.",
+      target: `Tab "${activeTab.title}"`,
+    });
+    if (!confirmed) return;
     setSavingCols(true);
     setErrorMsg("");
     setSuccessMsg("");
@@ -1141,7 +1186,15 @@ export default function TestLocalTablePic() {
 
   // Hapus Spreadsheet
   const handleDeleteSpreadsheet = async (id: number) => {
-    if (!confirm("Hapus dokumen template tabel ini beserta semua tab-nya?")) return;
+    const sp = spreadsheets.find((s) => s.id === id);
+    const confirmed = await confirmAction({
+      danger: true,
+      title: "Hapus dokumen?",
+      message: "Dokumen ini beserta semua tab dan datanya akan dihapus.",
+      target: sp?.name ? `Dokumen "${sp.name}"` : `Dokumen #${id}`,
+      note: "Tindakan ini tidak bisa dibatalkan.",
+    });
+    if (!confirmed) return;
     setLoading(true);
     try {
       const res = await api.delete(
@@ -1156,7 +1209,14 @@ export default function TestLocalTablePic() {
   };
 
   const handleDeleteTab = async (tId: number, tTitle: string) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus Tab "${tTitle}"? Seluruh data tabel pada tab ini akan dihapus permanen.`)) return;
+    const confirmed = await confirmAction({
+      danger: true,
+      title: "Hapus tab?",
+      message: "Tab ini beserta seluruh data tabelnya akan dihapus permanen.",
+      target: `Tab "${tTitle}"`,
+      note: "Tindakan ini tidak bisa dibatalkan.",
+    });
+    if (!confirmed) return;
     setLoading(true);
     try {
       const res = await api.delete(
@@ -1174,6 +1234,8 @@ export default function TestLocalTablePic() {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
+
       {/* Judul halaman */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
@@ -1359,6 +1421,23 @@ export default function TestLocalTablePic() {
                 </div>
               </div>
             )}
+
+            {/* Opsi admin: perbaiki tab yang judul kolomnya salah */}
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+              <input
+                type="checkbox"
+                checked={replaceHeaders}
+                onChange={(e) => setReplaceHeaders(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#014083]"
+              />
+              <span className="text-xs text-slate-700">
+                <span className="block font-bold text-slate-800">
+                  Ganti juga judul kolom sesuai file
+                </span>
+                Pakai bila judul kolom di sistem salah dan tidak berubah saat diunggah ulang. Tab yang
+                judulnya berbeda akan diganti total sesuai file.
+              </span>
+            </label>
 
             {/* Bottom Bar: Helper Text & Submit Button (Sesuai Gambar) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 mt-4 border-t border-slate-100">
