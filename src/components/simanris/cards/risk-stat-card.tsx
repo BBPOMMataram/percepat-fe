@@ -5,7 +5,7 @@ import type { ComponentType } from "react";
 interface RiskStatCardProps {
   title: string;
   value: number | string;
-  subtitle: string;
+  subtitle?: string;
   /** Tidak lagi ditampilkan (dashboard dibuat lebih bersih); dipertahankan agar pemanggil lama tetap valid. */
   icon?: ComponentType<{ className?: string }>;
   tone?: "blue" | "red" | "orange" | "green" | "amber" | "slate";
@@ -65,7 +65,7 @@ export function RiskStatCard({
     >
       <p className="text-xs font-semibold text-slate-500">{title}</p>
       <p className={`mt-1.5 text-2xl font-extrabold tracking-tight ${styles.valueText}`}>{value}</p>
-      <p className="mt-2.5 text-[11px] text-slate-500 leading-snug">{subtitle}</p>
+      {subtitle && <p className="mt-2.5 text-[11px] text-slate-500 leading-snug">{subtitle}</p>}
     </Wrapper>
   );
 }

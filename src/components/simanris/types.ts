@@ -1471,11 +1471,13 @@ export interface ManrisTeamMember {
   joined_at: string | null;
 }
 
+/** Katim per orang; nomor IKSK = iksks.id (1–28). */
 export interface ManrisTeamKatimOption {
   katim_id: number;
   user_id: string;
   name: string;
-  iksk_id: number | null;
+  iksk_ids: number[];
+  /** Contoh: "IKSK 1, 6, 9, 11, 12, 13". */
   iksk_label: string | null;
 }
 

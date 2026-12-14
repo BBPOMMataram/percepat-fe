@@ -44,6 +44,8 @@ export interface ImportExcelParams {
   dryRun?: boolean;
   // User sudah memeriksa pratinjau dan tetap menyimpan walau struktur kolom file meragukan
   acknowledgeMismatch?: boolean;
+  // PIC/Admin: tab yang judul kolomnya berbeda dari file diganti total sesuai file
+  replaceHeaders?: boolean;
   userId?: number | string | null;
   baseUrl?: string;
 }
@@ -73,6 +75,8 @@ export interface UploadExcelParams {
   dryRun?: boolean;
   // User sudah memeriksa pratinjau dan tetap menyimpan walau ada tab yang strukturnya meragukan
   acknowledgeMismatch?: boolean;
+  // PIC/Admin: tab yang judul kolomnya berbeda dari file diganti total sesuai file
+  replaceHeaders?: boolean;
   userId?: number | string | null;
   baseUrl?: string;
 }
@@ -147,6 +151,9 @@ export const importTabExcel = async (params: ImportExcelParams) => {
   if (params.acknowledgeMismatch) {
     formData.append("acknowledge_mismatch", "1");
   }
+  if (params.replaceHeaders) {
+    formData.append("replace_headers", "1");
+  }
   return api.post(
     `${baseUrl}/api/test-local-table/tab/${params.tabId}/import-excel${authQuery}`,
     formData,
@@ -165,6 +172,9 @@ export const uploadExcel = async (params: UploadExcelParams) => {
   }
   if (params.acknowledgeMismatch) {
     formData.append("acknowledge_mismatch", "1");
+  }
+  if (params.replaceHeaders) {
+    formData.append("replace_headers", "1");
   }
   return api.post(
     `${baseUrl}/api/test-local-table/upload${authQuery}`,

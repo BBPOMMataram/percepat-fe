@@ -17,6 +17,10 @@ export interface ExcelUploadModalProps {
   onModeChange: (mode: "tab" | "spreadsheet") => void;
   onFileSelect: (file: File | null, error?: string | null) => void;
   onSubmit: () => void;
+  /** PIC/Admin: tampilkan opsi ganti judul kolom sesuai file */
+  canReplaceHeaders?: boolean;
+  replaceHeaders?: boolean;
+  onReplaceHeadersChange?: (value: boolean) => void;
 }
 
 export const validateExcelFile = (file: File | null): string | null => {
@@ -58,6 +62,9 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
   onModeChange,
   onFileSelect,
   onSubmit,
+  canReplaceHeaders = false,
+  replaceHeaders = false,
+  onReplaceHeadersChange,
 }) => {
   if (!isOpen) return null;
 
@@ -211,6 +218,27 @@ export const ExcelUploadModal: React.FC<ExcelUploadModalProps> = ({
             Data yang sudah ada akan <strong>diperbarui</strong> sesuai isi
             file, bukan ditambah sebagai baris baru.
           </p>
+
+          {canReplaceHeaders && (
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 bg-white px-3 py-3">
+              <input
+                type="checkbox"
+                checked={replaceHeaders}
+                disabled={busy}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  onReplaceHeadersChange?.(e.target.checked)
+                }
+                className="mt-1 h-5 w-5 accent-[#005baa]"
+              />
+              <span className="text-sm text-slate-800">
+                <span className="block font-semibold">
+                  Ganti juga judul kolom sesuai file
+                </span>
+                Pakai bila judul kolom di sistem salah dan tidak berubah saat
+                diunggah ulang.
+              </span>
+            </label>
+          )}
 
           {uploadError && (
             <p

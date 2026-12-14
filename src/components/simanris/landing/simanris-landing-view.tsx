@@ -591,7 +591,7 @@ export function SimanrisLandingView() {
                   className="lg-glass absolute left-2 sm:left-6 bottom-4 z-20 hidden sm:flex items-center gap-2 rounded-xl px-3 py-1.5 text-[11px] font-['Montserrat',sans-serif]"
                 >
                   <span className="text-white font-bold">
-                    {overview?.functions_count ?? masterOptions?.functions?.length ?? "-"} Unit Kerja
+                    {overview?.functions_count ?? "-"} Unit Kerja
                   </span>
                   <span className="text-white/80">Terintegrasi</span>
                 </motion.div>
@@ -727,7 +727,7 @@ export function SimanrisLandingView() {
                     <div className="h-20 w-48 animate-pulse rounded bg-white/15 my-2" />
                   ) : (
                     <div className="text-6xl sm:text-7xl lg:text-8xl font-black tracking-tight text-white font-['Montserrat',sans-serif] leading-none my-2">
-                      <AnimatedNumber value={overview?.total_records ?? 0} />
+                      {overview ? <AnimatedNumber value={overview.total_records} /> : "-"}
                     </div>
                   )}
 
@@ -768,7 +768,7 @@ export function SimanrisLandingView() {
                       <div className="h-10 w-24 animate-pulse rounded bg-white/15 my-1" />
                     ) : (
                       <div className="text-4xl sm:text-5xl font-black text-rose-200 font-['Montserrat',sans-serif] tracking-tight">
-                        <AnimatedNumber value={overview?.inherent_high ?? 0} />
+                        {overview ? <AnimatedNumber value={overview.inherent_high} /> : "-"}
                       </div>
                     )}
 
@@ -780,12 +780,6 @@ export function SimanrisLandingView() {
 
                   <div className="mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-xs">
                     <span className="text-white/80">Wajib Uji Petik</span>
-                    <Link
-                      href="/simanris/entry-pengujian"
-                      className="font-bold text-sky-200 hover:text-white font-['Montserrat',sans-serif]"
-                    >
-                      Uji Pengendalian
-                    </Link>
                   </div>
                 </motion.div>
 
@@ -806,9 +800,7 @@ export function SimanrisLandingView() {
                         <div className="h-9 w-16 animate-pulse rounded bg-white/15 my-1" />
                       ) : (
                         <div className="text-3xl sm:text-4xl font-black text-white font-['Montserrat',sans-serif]">
-                          <AnimatedNumber
-                            value={overview?.functions_count || masterOptions?.functions?.length || 0}
-                          />
+                          {overview ? <AnimatedNumber value={overview.functions_count} /> : "-"}
                         </div>
                       )}
                       <div className="text-[11px] text-white/80 mt-1">
@@ -857,12 +849,6 @@ export function SimanrisLandingView() {
               </div>
 
               <div className="flex items-center gap-3 shrink-0">
-                <Link
-                  href="/simanris/data-risiko"
-                  className="lg-btn-ghost px-4 py-2.5 text-xs font-['Montserrat',sans-serif]"
-                >
-                  Daftar Risiko Lengkap
-                </Link>
                 <Link
                   href="/simanris/dashboard"
                   className="lg-btn-primary px-5 py-2.5 text-xs font-['Montserrat',sans-serif]"
@@ -953,26 +939,18 @@ export function SimanrisLandingView() {
                 </li>
                 <li>
                   <Link
-                    href="/simanris/data-excel"
+                    href="/simanris/survei"
                     className="hover:text-white transition-colors"
                   >
-                    Data Excel & Riwayat
+                    Survei MR
                   </Link>
                 </li>
                 <li>
                   <Link
-                    href="/simanris/data-risiko"
+                    href="/simanris/usulan-risiko"
                     className="hover:text-white transition-colors"
                   >
-                    Daftar Seluruh Risiko
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    href="/simanris/entry-pengujian"
-                    className="hover:text-white transition-colors"
-                  >
-                    Entry Data Pengujian
+                    Usulan Risiko
                   </Link>
                 </li>
                 <li>
@@ -991,11 +969,6 @@ export function SimanrisLandingView() {
           <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
             <div>
               © 2026 Balai Besar Pengawas Obat dan Makanan di Mataram. Hak Cipta Dilindungi.
-            </div>
-            <div className="flex items-center gap-4 text-slate-400 font-['Montserrat',sans-serif]">
-              <span>SIMANRIS v2.4</span>
-              <span>•</span>
-              <span>SAPA APIP Compliant</span>
             </div>
           </div>
         </div>

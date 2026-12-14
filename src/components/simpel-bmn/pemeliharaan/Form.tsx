@@ -38,7 +38,7 @@ export default function FormPemeliharaanSimpelBmn() {
     const router = useRouter();
 
     const listTipeBarang = [
-        'lab', 'non-lab', 'non-bmn'
+        'non-lab', 'lab'
     ];
 
     const getKaTu = () => {
@@ -368,23 +368,21 @@ export default function FormPemeliharaanSimpelBmn() {
                             required
                             className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-xs sm:text-sm text-slate-800 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
                         >
-                            {listTipeBarang.map((tipe, index) => {
-                                let labelTipeBarang = "";
-                                switch (tipe) {
-                                    case "lab":
-                                        labelTipeBarang = "BMN (ALAT LAB)";
+                            {listTipeBarang.map((tipeBarang, index) => {
+                                let labelTipeBarang = ''
+
+                                switch (tipeBarang) {
+                                    case 'lab':
+                                        labelTipeBarang = 'ALAT LAB';
                                         break;
-                                    case "non-lab":
-                                        labelTipeBarang = "BMN (NON ALAT LAB)";
-                                        break;
-                                    case "non-bmn":
-                                        labelTipeBarang = "NON BMN";
+                                    case 'non-lab':
+                                        labelTipeBarang = 'UMUM (NON ALAT LAB)';
                                         break;
                                     default:
-                                        labelTipeBarang = tipe.toUpperCase();
+                                        labelTipeBarang = tipeBarang.toUpperCase();
                                 }
                                 return (
-                                    <option key={index} value={tipe}>
+                                    <option key={index} value={tipeBarang}>
                                         {labelTipeBarang}
                                     </option>
                                 );

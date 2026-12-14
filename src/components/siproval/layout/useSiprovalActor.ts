@@ -23,6 +23,8 @@ export type SiprovalActorState = {
   /** true bila akun punya lebih dari satu aktor (mis. PIC yang juga TU). */
   canSwitchActor: boolean;
   currentRoleId: SiprovalRoleId;
+  /** Anggota Tim IKSK yang bukan Katim: menu Katim dibatasi (tanpa Realisasi RO & Anggota Tim). */
+  isAnggotaOnly: boolean;
 };
 
 /**
@@ -40,7 +42,10 @@ export function useSiprovalActor(actor?: Actor): SiprovalActorState {
   const isKabalai = groupJabatanId === 1;
   const isKatimFromTable =
     Array.isArray(user?.katims) && user.katims.length > 0;
-  const isKatim = groupJabatanId === 3 || isKatimFromTable;
+  const isRealKatim = groupJabatanId === 3 || isKatimFromTable;
+  // Anggota Tim IKSK (diatur PIC) memakai ruang kerja Katim
+  const isAnggotaOnly = !isRealKatim && Boolean(access?.is_anggota);
+  const isKatim = isRealKatim || isAnggotaOnly;
 
   const hasFungsiTu =
     !isKatim &&
@@ -102,12 +107,13 @@ export function useSiprovalActor(actor?: Actor): SiprovalActorState {
     }
   }
 
-  const roles = availableSiprovalRoles({ isPic, hasTuAccess, isKatim, isKabalai });
+  const roles = availableSiprovalRoles({ isPic, hasTuAccess, isKatim, isKabalai, isAnggotaOnly });
 
   return {
     resolvedActor,
     roles,
     canSwitchActor: roles.length > 1,
     currentRoleId: ROLE_ID_BY_ACTOR[resolvedActor],
+    isAnggotaOnly,
   };
 }

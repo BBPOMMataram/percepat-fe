@@ -41,11 +41,11 @@ export function HighResidualRisksTable({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [exporting, setExporting] = useState(false);
 
-  const periodYear = data?.period?.year ?? 2026;
+  const periodYear = data?.period?.year ?? null;
   const periodSem = data?.period?.semester ?? 2;
   const periodLabel =
     data?.period?.period_name ||
-    `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear}`;
+    `Semester ${periodSem === 1 ? "I" : "II"} ${periodYear ?? "-"}`;
   const minLevel = data?.min_level ?? 16;
   const maxLevel = data?.max_level ?? 25;
   const items = data?.items ?? [];
@@ -95,8 +95,7 @@ export function HighResidualRisksTable({
             </h3>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Daftar risiko prioritas dengan nilai Level Risiko Residual antara {minLevel} hingga{" "}
-            {maxLevel}, diurutkan dari skor tertinggi ({items.length} risiko teridentifikasi)
+            {items.length} risiko · urut skor tertinggi
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
             <span className="text-slate-500 font-medium">Warna Matriks Risiko:</span>

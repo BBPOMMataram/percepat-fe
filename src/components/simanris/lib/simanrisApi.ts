@@ -386,6 +386,11 @@ export const simanrisApi = {
     return res.data.data;
   },
 
+  async updateSurveySchedule(id: number, payload: { starts_at?: string; ends_at: string }): Promise<SurveyCampaignSummary> {
+    const res = await api.patch<SimanrisApiResponse<SurveyCampaignSummary>>(simanrisUrl(`/surveys/${id}/schedule`), payload);
+    return res.data.data;
+  },
+
   async updateSurveyStatus(id: number, status: SurveyStatus): Promise<SurveyCampaignSummary> {
     const res = await api.patch<SimanrisApiResponse<SurveyCampaignSummary>>(simanrisUrl(`/surveys/${id}/status`), {
       status,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Info, Loader2, Lock, Search, ShieldCheck } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import { useSimanrisActor } from "../context/SimanrisActorContext";
 import { Modal, Pagination, ReadOnlyBanner, StatCard, inputClass, primaryButton, secondaryButton } from "../proposal/shared";
 import { NoticeBar, RoleBadge, type Notice } from "./common";
@@ -24,7 +25,7 @@ export function UserManagementView() {
   const [status, setStatus] = useState("active");
   const [page, setPage] = useState(1);
 
-  const [confirming, setConfirming] = useState<ManagedUser | null>(null);
+  const confirmAction = useConfirm();
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -50,8 +51,17 @@ export function UserManagementView() {
     if (canView) void load();
   }, [canView, load]);
 
-  const togglePic = async () => {
-    if (!confirming) return;
+  const togglePic = async (confirming: ManagedUser) => {
+    const ok = await confirmAction({
+      action: confirming.is_pic_simanris ? "danger" : "status",
+      title: confirming.is_pic_simanris ? "Cabut PIC SIMANRIS?" : "Tunjuk PIC SIMANRIS?",
+      message: confirming.is_pic_simanris
+        ? "Akses kelola SIMANRIS pegawai ini akan dicabut."
+        : "Pegawai ini akan bisa mengelola SIMANRIS.",
+      details: [{ label: "Pegawai", value: confirming.name }],
+      confirmLabel: confirming.is_pic_simanris ? "Ya, cabut" : "Ya, tunjuk",
+    });
+    if (!ok) return;
     setSaving(true);
     try {
       if (confirming.admin_record_id) {
@@ -65,7 +75,6 @@ export function UserManagementView() {
           ? `${confirming.name} tidak lagi menjadi PIC SIMANRIS.`
           : `${confirming.name} ditunjuk sebagai PIC SIMANRIS.`,
       });
-      setConfirming(null);
       await load();
     } catch (err) {
       setNotice({ type: "error", text: extractApiErrorMessage(err) });
@@ -82,20 +91,12 @@ export function UserManagementView() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
-        <h2 className="text-base font-bold text-slate-900">Kelola User</h2>
-        <p className="mt-1 max-w-3xl text-sm text-slate-600">
-          Ringkasan setiap pegawai: status akun dan jabatan dari Auth-BPOM (hanya dibaca), lalu peran dan penugasan di SIMANRIS.
-          Akun tidak dibuat atau diubah di sini.
-        </p>
-      </section>
-
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
 
       {data && !data.team_schema_ready && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
-          Keanggotaan Tim Manris belum terbaca karena migrasi tabel anggota di Auth-BPOM belum dijalankan.
+          Data Tim Manris belum bisa ditampilkan. Hubungi admin sistem.
         </div>
       )}
 
@@ -148,10 +149,9 @@ export function UserManagementView() {
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Pegawai</th>
-                  <th className="px-4 py-3">Jabatan & fungsi (Auth-BPOM)</th>
-                  <th className="px-4 py-3">Peran SIMANRIS</th>
-                  <th className="px-4 py-3">Penugasan SIMANRIS</th>
-                  <th className="px-4 py-3 text-right">PIC SIMANRIS</th>
+                  <th className="px-4 py-3">Peran</th>
+                  <th className="px-4 py-3">Penugasan</th>
+                  <th className="px-4 py-3 text-right">PIC</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -159,14 +159,7 @@ export function UserManagementView() {
                   <tr key={u.id} className="align-top">
                     <td className="px-4 py-3">
                       <p className="font-semibold text-slate-900">{u.name}</p>
-                      <p className="text-xs text-slate-500">{u.email}</p>
-                      {u.nip && <p className="text-xs text-slate-500">NIP {u.nip}</p>}
                       {!u.is_active && <p className="mt-1 text-[11px] font-semibold text-red-600">Akun nonaktif</p>}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      <p className="capitalize">{u.group_jabatan ?? "-"}</p>
-                      <p className="text-xs text-slate-500">{u.auth_fungsi_name ?? "Tanpa fungsi"}</p>
-                      {u.jabatan && <p className="text-xs text-slate-400">{u.jabatan}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
@@ -182,7 +175,7 @@ export function UserManagementView() {
                           Tim: <span className="font-semibold text-slate-800">{t.nama_tim}</span> ({t.fungsi_name ?? "-"})
                         </p>
                       ))}
-                      {u.pic_functions.length > 0 && <p>PIC fungsi: {u.pic_functions.join(", ")}</p>}
+                      {u.pic_functions.length > 0 && <p>PIC: {u.pic_functions.join(", ")}</p>}
                       {u.katim_iksks.length > 0 && (
                         <p className="mt-0.5">
                           Katim:{" "}
@@ -205,7 +198,7 @@ export function UserManagementView() {
                         </span>
                       ) : null}
                       {canAppointPic && u.is_active && (
-                        <button type="button" className={`${secondaryButton} ml-2 text-xs`} onClick={() => setConfirming(u)}>
+                        <button type="button" className={`${secondaryButton} ml-2 text-xs`} disabled={saving} onClick={() => void togglePic(u)}>
                           {u.is_pic_simanris ? "Cabut" : "Tunjuk"}
                         </button>
                       )}
@@ -226,34 +219,10 @@ export function UserManagementView() {
       {!canAppointPic && (
         <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          Penunjukan dan pencabutan PIC SIMANRIS hanya dapat dilakukan Superadmin Auth-BPOM.
+          PIC hanya dapat ditunjuk oleh Superadmin.
         </div>
       )}
 
-      {confirming && (
-        <Modal
-          title={confirming.is_pic_simanris ? "Cabut PIC SIMANRIS?" : "Tunjuk PIC SIMANRIS?"}
-          subtitle={confirming.name}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <button type="button" className={secondaryButton} onClick={() => setConfirming(null)}>
-                Batal
-              </button>
-              <button type="button" className={primaryButton} disabled={saving} onClick={togglePic}>
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Ya, lanjutkan
-              </button>
-            </>
-          }
-        >
-          <p className="text-sm text-slate-600">
-            {confirming.is_pic_simanris
-              ? "Pegawai ini kehilangan akses ke seluruh menu kelola SIMANRIS. Datanya di Auth-BPOM tidak berubah."
-              : "Pegawai ini mendapat akses penuh ke menu kelola SIMANRIS (user, tim, Katim, tanggal pengisian, data Excel, monitoring)."}{" "}
-            Tindakan tercatat di log audit.
-          </p>
-        </Modal>
-      )}
     </div>
   );
 }

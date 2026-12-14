@@ -7,6 +7,13 @@ import { RootState, AppDispatch } from "@/redux/store";
 import { getUser } from "@/features/authSlice";
 import { isPicByRole, useSiprovalAccess } from "./useSiprovalAccess";
 
+/** Halaman Katim (selain Dashboard) yang boleh dibuka Anggota Tim IKSK. Backend tetap membatasi IKSK & kolomnya. */
+const ANGGOTA_PATHS = [
+  "/siproval/katim/entry-data-rhpk",
+  "/siproval/katim/rekap-rhpk",
+  "/siproval/katim/arahan-pimpinan",
+];
+
 export default function LayoutSiproval({
   children,
 }: {
@@ -53,7 +60,10 @@ export default function LayoutSiproval({
       const isKabalai = groupJabatanId === 1;
       const isKatimFromTable =
         Array.isArray(user.katims) && user.katims.length > 0;
-      const isKatim = groupJabatanId === 3 || isKatimFromTable;
+      const isRealKatim = groupJabatanId === 3 || isKatimFromTable;
+      // Anggota Tim IKSK (diatur PIC): ruang kerja Katim dengan menu terbatas
+      const isAnggotaOnly = !isRealKatim && Boolean(access?.is_anggota);
+      const isKatim = isRealKatim || isAnggotaOnly;
 
       const hasFungsiTu =
         !isKatim &&
@@ -94,10 +104,13 @@ export default function LayoutSiproval({
       if (!isSuperadmin) {
         // Katim (group_jabatan_id == 3 atau terdaftar di tabel katims)
         if (isKatim) {
-          const isAllowed =
-            pathname.startsWith("/siproval/katim") ||
-            pathname.startsWith("/siproval/google-sheets") ||
-            (hasTuAccess && isTuPath);
+          const isAllowed = isAnggotaOnly
+            ? pathname === "/siproval/katim" ||
+              ANGGOTA_PATHS.some((p) => pathname === p || (pathname ?? "").startsWith(`${p}/`)) ||
+              (hasTuAccess && isTuPath)
+            : pathname.startsWith("/siproval/katim") ||
+              pathname.startsWith("/siproval/google-sheets") ||
+              (hasTuAccess && isTuPath);
           if (!isAllowed) {
             router.push("/siproval/katim");
           }

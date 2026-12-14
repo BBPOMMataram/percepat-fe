@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { extractApiErrorMessage, simanrisApi } from "../lib/simanrisApi";
+import { useConfirm } from "../shared/ConfirmDialog";
 import type {
   DuplicateDetectedPayload,
   ImportBatchItem,
@@ -31,6 +32,7 @@ import { useSimanrisActor } from "../context/SimanrisActorContext";
 import { ChartLoadingState } from "../shared/ChartLoadingState";
 
 export function DataExcelView() {
+  const confirmAction = useConfirm();
   const searchParams = useSearchParams();
   const initialBatchParam = searchParams.get("batch_id");
   const { can } = useSimanrisActor();
@@ -39,7 +41,7 @@ export function DataExcelView() {
   const [options, setOptions] = useState<MasterOptionsData | null>(null);
 
   // Form Unggah Data Excel (hanya Tahun, Semester, File Excel, Keterangan opsional)
-  const [year, setYear] = useState<number>(2026);
+  const [year, setYear] = useState<number>(() => Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Makassar", year: "numeric" }).format(new Date())));
   const [semester, setSemester] = useState<1 | 2>(2);
   const [file, setFile] = useState<File | null>(null);
   const [notes, setNotes] = useState("");
@@ -108,6 +110,24 @@ export function DataExcelView() {
       return;
     }
 
+    // Saat mengulang setelah peringatan duplikat, pengguna sudah mengonfirmasi lewat peringatan itu.
+    if (!allowDuplicate) {
+      const ok = await confirmAction({
+        action: "create",
+        title: "Unggah file Excel?",
+        details: [
+          { label: "File", value: file.name },
+          { label: "Periode", value: `${year} Semester ${semester}` },
+          { label: "Langsung publikasi", value: autoPublish ? "Ya" : "Tidak" },
+        ],
+        message: existingActiveBatch
+          ? "Periode ini sudah memiliki dataset aktif. Bila dipublikasikan, dataset baru akan menggantikan yang aktif."
+          : "File akan diunggah dan divalidasi oleh sistem.",
+        confirmLabel: "Ya, unggah",
+      });
+      if (!ok) return;
+    }
+
     setUploading(true);
     setUploadProgress(0);
     setUploadError(null);
@@ -158,6 +178,13 @@ export function DataExcelView() {
   };
 
   const handleActivateBatch = async (batch: ImportBatchItem) => {
+    const ok = await confirmAction({
+      action: "status",
+      title: batch.status === "published" ? "Aktifkan dataset ini?" : "Publikasikan dan aktifkan dataset ini?",
+      message: "Dataset ini akan menjadi data aktif periodenya dan menggantikan dataset aktif sebelumnya di dashboard.",
+      confirmLabel: "Ya, aktifkan",
+    });
+    if (!ok) return;
     setBusyBatchId(batch.id);
     setUploadError(null);
     try {

@@ -20,9 +20,11 @@ export type SiprovalRoleFlags = {
   hasTuAccess: boolean;
   isKatim: boolean;
   isKabalai: boolean;
+  /** Anggota Tim IKSK yang bukan Katim: masuk ruang kerja Katim dengan menu terbatas */
+  isAnggotaOnly?: boolean;
 };
 
-export function availableSiprovalRoles({ isPic, hasTuAccess, isKatim, isKabalai }: SiprovalRoleFlags): SiprovalRole[] {
+export function availableSiprovalRoles({ isPic, hasTuAccess, isKatim, isKabalai, isAnggotaOnly = false }: SiprovalRoleFlags): SiprovalRole[] {
   const roles: SiprovalRole[] = [];
 
   if (isPic) {
@@ -48,14 +50,25 @@ export function availableSiprovalRoles({ isPic, hasTuAccess, isKatim, isKabalai 
   }
 
   if (isKatim) {
-    roles.push({
-      id: "katim",
-      role: "Ketua Tim (Katim)",
-      badge: "PIC IKSK",
-      url: "/siproval/katim",
-      icon: "solar:widget-5-bold",
-      desc: "Pengisian capaian IKSK tim",
-    });
+    roles.push(
+      isAnggotaOnly
+        ? {
+            id: "katim",
+            role: "Anggota Tim IKSK",
+            badge: "Anggota",
+            url: "/siproval/katim",
+            icon: "solar:users-group-rounded-bold",
+            desc: "Membantu Katim mengisi capaian IKSK",
+          }
+        : {
+            id: "katim",
+            role: "Ketua Tim (Katim)",
+            badge: "PIC IKSK",
+            url: "/siproval/katim",
+            icon: "solar:widget-5-bold",
+            desc: "Pengisian capaian IKSK tim",
+          },
+    );
   }
 
   if (isKabalai) {
