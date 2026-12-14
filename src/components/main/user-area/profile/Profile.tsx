@@ -7,7 +7,7 @@ import { User } from "@/types/auth";
 import api from "@/utils/api";
 import dayjs from "@/utils/dayjs";
 import { getAuthStorageUrl, getUserPhotoUrl } from "@/utils/userPhoto";
-import { CheckCircle2, ExternalLink, PenTool, RefreshCw, Save, Send, Unlink } from "lucide-react";
+import { CheckCircle2, ExternalLink, PenTool, RefreshCw, Save, Send, Trash2, Unlink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import SignatureCanvas from "react-signature-canvas";
@@ -20,6 +20,7 @@ export default function Profile({ user, updateCallName, callName }: { user: User
     const [savingProfile, setSavingProfile] = useState(false);
     const [isEditingTtd, setIsEditingTtd] = useState(false);
     const [savingTtd, setSavingTtd] = useState(false);
+    const [confirmDeleteTtd, setConfirmDeleteTtd] = useState(false);
     const [listFungsi, setListFungsi] = useState([]);
     const [fungsiId, setFungsiId] = useState(user?.employee?.fungsi_id ?? "");
     const [groupJabatan, setGroupJabatan] = useState("");
@@ -229,6 +230,19 @@ export default function Profile({ user, updateCallName, callName }: { user: User
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
+        const isFungsiEmpty =
+            !fungsiId ||
+            String(fungsiId).trim() === "" ||
+            Number(fungsiId) <= 0;
+        if (user?.employee && isFungsiEmpty) {
+            dispatch(showAlert({
+                type: "error",
+                message: "Fungsi Wajib Dipilih",
+                description: "Silakan pilih Fungsi terlebih dahulu (tidak boleh dibiarkan pada 'Pilih Fungsi').",
+            }));
+            return;
+        }
+
         if (formProfileRef.current) {
             const formData = new FormData(formProfileRef.current);
             formData.append('_method', 'PATCH');
@@ -276,6 +290,33 @@ export default function Profile({ user, updateCallName, callName }: { user: User
             setIsEditingTtd(false);
         } catch (err: any) {
             const message = err?.response?.data?.message || "Gagal menyimpan tanda tangan.";
+            dispatch(showAlert({ type: "error", message, description: message }));
+        } finally {
+            setSavingTtd(false);
+        }
+    };
+
+    const handleDeleteTtd = async () => {
+        if (!user) return;
+        const formData = new FormData();
+        formData.append('_method', 'PATCH');
+        formData.append('name', user.name || name);
+        formData.append('email', user.email || email);
+        formData.append('delete_signature', '1');
+
+        setSavingTtd(true);
+        try {
+            await api.post(`${process.env.NEXT_PUBLIC_BACKEND_URL_AUTH}/api/update-profile`, formData);
+            dispatch(showAlert({
+                type: "success",
+                message: "Tanda Tangan Dihapus",
+                description: "Tanda tangan digital berhasil dihapus dari profil Anda.",
+            }));
+            await dispatch(getUser());
+            setConfirmDeleteTtd(false);
+            setIsEditingTtd(false);
+        } catch (err: any) {
+            const message = err?.response?.data?.message || "Gagal menghapus tanda tangan.";
             dispatch(showAlert({ type: "error", message, description: message }));
         } finally {
             setSavingTtd(false);
@@ -398,9 +439,20 @@ export default function Profile({ user, updateCallName, callName }: { user: User
                                 />
                             </div>
                             <div>
-                                <label className="text-sm text-gray-500">Fungsi</label>
+                                <label className="text-sm text-gray-500 flex items-center gap-2">
+                                    <span>Fungsi <span className="text-rose-600">*</span></span>
+                                    {(!fungsiId || String(fungsiId).trim() === "" || Number(fungsiId) <= 0) && (
+                                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                                            Belum dipilih
+                                        </span>
+                                    )}
+                                </label>
                                 <select
-                                    className="ar-input-text-green w-full"
+                                    className={`ar-input-text-green w-full ${
+                                        !fungsiId || String(fungsiId).trim() === "" || Number(fungsiId) <= 0
+                                            ? "!border-amber-400 bg-amber-50/40"
+                                            : ""
+                                    }`}
                                     name="employee[fungsi_id]"
                                     value={fungsiId}
                                     onChange={(e) => setFungsiId(e.target.value)}
@@ -413,6 +465,11 @@ export default function Profile({ user, updateCallName, callName }: { user: User
                                         </option>
                                     ))}
                                 </select>
+                                {(!fungsiId || String(fungsiId).trim() === "" || Number(fungsiId) <= 0) && (
+                                    <p className="mt-1 text-xs font-medium text-amber-700">
+                                        Harap pilih Fungsi Anda (tidak boleh dibiarkan pada &ldquo;Pilih Fungsi&rdquo;).
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -508,14 +565,52 @@ export default function Profile({ user, updateCallName, callName }: { user: User
                                 </button>
                             </>
                         ) : (
-                            <button
-                                type="button"
-                                onClick={() => setIsEditingTtd(true)}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                            >
-                                <PenTool className="h-3.5 w-3.5" />
-                                {user?.signature_path ? "Edit TTD" : "Buat TTD"}
-                            </button>
+                            <>
+                                {user?.signature_path && (
+                                    confirmDeleteTtd ? (
+                                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1">
+                                            <span className="text-[11px] font-semibold text-rose-700">Hapus TTD?</span>
+                                            <button
+                                                type="button"
+                                                disabled={savingTtd}
+                                                onClick={() => setConfirmDeleteTtd(false)}
+                                                className="rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                                            >
+                                                Batal
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={savingTtd}
+                                                onClick={handleDeleteTtd}
+                                                className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 transition disabled:opacity-60 cursor-pointer"
+                                            >
+                                                {savingTtd ? "Menghapus..." : "Ya, Hapus"}
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            disabled={savingTtd}
+                                            onClick={() => setConfirmDeleteTtd(true)}
+                                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition disabled:opacity-50 cursor-pointer"
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                            Hapus TTD
+                                        </button>
+                                    )
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setConfirmDeleteTtd(false);
+                                        setIsEditingTtd(true);
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                >
+                                    <PenTool className="h-3.5 w-3.5" />
+                                    {user?.signature_path ? "Edit TTD" : "Buat TTD"}
+                                </button>
+                            </>
                         )}
                     </div>
                 </div>

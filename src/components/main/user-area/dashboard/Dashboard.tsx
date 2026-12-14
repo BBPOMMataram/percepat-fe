@@ -39,7 +39,18 @@ export default function Dashboard({ user }: { user: User | null }) {
     }
 
     const isEmployee = Boolean(user?.employee);
-    const hasFungsi = Boolean(user?.employee?.fungsi_id || user?.employee?.fungsi?.name);
+    const fungsiIdVal = user?.employee?.fungsi_id;
+    const fungsiNameVal = (user?.employee?.fungsi?.name || "").trim();
+    const hasValidFungsiId =
+        fungsiIdVal !== null &&
+        fungsiIdVal !== undefined &&
+        String(fungsiIdVal).trim() !== "" &&
+        Number(fungsiIdVal) > 0;
+    const hasValidFungsiName =
+        fungsiNameVal !== "" &&
+        fungsiNameVal !== "-" &&
+        fungsiNameVal.toLowerCase() !== "pilih fungsi";
+    const hasFungsi = hasValidFungsiId && (fungsiNameVal === "" || hasValidFungsiName);
     if (isEmployee && !hasFungsi) {
         missingItems.push("Fungsi");
     }
