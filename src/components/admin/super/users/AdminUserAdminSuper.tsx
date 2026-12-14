@@ -311,6 +311,27 @@ export default function AdminUserAdminSuper() {
         }
     }
 
+    const currentPage = Number(users?.current_page ?? users?.meta?.current_page ?? page ?? 1)
+    const lastPage = Math.max(1, Number(users?.last_page ?? users?.meta?.last_page ?? 1))
+    const perPage = Number(users?.per_page ?? users?.meta?.per_page ?? 15)
+    const totalData = Number(users?.total ?? users?.meta?.total ?? (users?.data?.length ?? 0))
+    const fromRow = totalData > 0 ? Number(users?.from ?? users?.meta?.from ?? (currentPage - 1) * perPage + 1) : 0
+    const toRow = totalData > 0 ? Number(users?.to ?? users?.meta?.to ?? Math.min(currentPage * perPage, totalData)) : 0
+
+    const pageNumbers: Array<number | "..."> = (() => {
+        if (lastPage <= 7) {
+            return Array.from({ length: lastPage }, (_, i) => i + 1)
+        }
+        const pages: Array<number | "..."> = [1]
+        const start = Math.max(2, currentPage - 1)
+        const end = Math.min(lastPage - 1, currentPage + 1)
+        if (start > 2) pages.push("...")
+        for (let p = start; p <= end; p++) pages.push(p)
+        if (end < lastPage - 1) pages.push("...")
+        pages.push(lastPage)
+        return pages
+    })()
+
     return (
         <>
             <div className="bg-white rounded-2xl shadow px-8 py-4 mb-2 flex flex-col md:flex-row">
@@ -398,7 +419,7 @@ export default function AdminUserAdminSuper() {
                             ) : (
                                 (users.data as UserRow[]).map((u, index) => (
                                     <tr key={u.id}>
-                                        <td>{(loading || !users?.meta) ? index + 1 : ((users.meta.current_page - 1) * (users.meta.per_page || 15) + index + 1)}</td>
+                                        <td>{(currentPage - 1) * perPage + index + 1}</td>
                                         <td className="font-medium">{u.name}</td>
                                         <td>{u.email}</td>
                                         <td>
@@ -482,15 +503,56 @@ export default function AdminUserAdminSuper() {
                 </div>
 
                 {/* Pagination */}
-                <div className="flex justify-end mt-8">
-                    <div className="btn-group">
-                        <button className={`btn btn-sm ${!users?.links?.prev && 'btn-disabled'}`} onClick={() => setPage(p => Math.max(1, p - 1))}>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-6 pt-4 border-t border-slate-100">
+                    <p className="text-xs sm:text-sm text-slate-500">
+                        {totalData > 0 ? (
+                            <>
+                                Menampilkan <span className="font-semibold text-slate-800">{fromRow}–{toRow}</span> dari{" "}
+                                <span className="font-semibold text-slate-800">{totalData.toLocaleString("id-ID")}</span> data user
+                            </>
+                        ) : (
+                            "Menampilkan 0 data user"
+                        )}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                        <button
+                            type="button"
+                            disabled={currentPage <= 1 || loading}
+                            className="btn btn-sm btn-outline border-slate-200 disabled:opacity-40"
+                            onClick={() => setPage(p => Math.max(1, p - 1))}
+                        >
                             « Prev
                         </button>
-                        <button className="btn btn-sm btn-ghost">
-                            Hal. {users?.meta?.current_page ?? 1} / {users?.meta?.last_page ?? 1}
-                        </button>
-                        <button className={`btn btn-sm ${(users?.meta?.current_page ?? 1) >= (users?.meta?.last_page ?? 1) && 'btn-disabled'}`} onClick={() => setPage(p => p + 1)}>
+
+                        {pageNumbers.map((item, idx) =>
+                            item === "..." ? (
+                                <span key={`ellipsis-${idx}`} className="px-2 text-xs text-slate-400">
+                                    …
+                                </span>
+                            ) : (
+                                <button
+                                    key={item}
+                                    type="button"
+                                    disabled={loading}
+                                    onClick={() => setPage(item)}
+                                    className={`btn btn-sm min-w-[34px] ${
+                                        item === currentPage
+                                            ? "btn-primary text-white"
+                                            : "btn-ghost text-slate-700 hover:bg-slate-100"
+                                    }`}
+                                >
+                                    {item}
+                                </button>
+                            )
+                        )}
+
+                        <button
+                            type="button"
+                            disabled={currentPage >= lastPage || loading}
+                            className="btn btn-sm btn-outline border-slate-200 disabled:opacity-40"
+                            onClick={() => setPage(p => Math.min(lastPage, p + 1))}
+                        >
                             Next »
                         </button>
                     </div>
