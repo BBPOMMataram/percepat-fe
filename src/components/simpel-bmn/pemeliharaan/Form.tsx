@@ -379,10 +379,10 @@ export default function FormPemeliharaanSimpelBmn() {
                                         labelTipeBarang = 'UMUM (NON ALAT LAB)';
                                         break;
                                     default:
-                                        labelTipeBarang = tipe.toUpperCase();
+                                        labelTipeBarang = tipeBarang.toUpperCase();
                                 }
                                 return (
-                                    <option key={index} value={tipe}>
+                                    <option key={index} value={tipeBarang}>
                                         {labelTipeBarang}
                                     </option>
                                 );
