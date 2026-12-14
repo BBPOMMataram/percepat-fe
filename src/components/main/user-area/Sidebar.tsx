@@ -62,34 +62,34 @@ export default function Sidebar() {
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Forum</span>
             </button>
-            <Link href={'/notification'} className={`relative flex items-center gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/notification')}`} data-tip="Notification">
+            <Link href={'/notification'} className={`relative flex items-center gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/notification')}`} data-tip="Notifikasi">
                 <span className="material-symbols-outlined">
                     notifications
                 </span>
-                <span className="hidden lg:block whitespace-nowrap">Notification</span>
+                <span className="hidden lg:block whitespace-nowrap">Notifikasi</span>
                 {unreadCount > 0 && (
                     <span className="lg:ml-auto absolute -top-1 -right-1 lg:static inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none">
                         {unreadCount > 99 ? "99+" : unreadCount}
                     </span>
                 )}
             </Link>
-            <Link href={'/profile'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/profile')}`} data-tip="Profile">
+            <Link href={'/profile'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/profile')}`} data-tip="Profil">
                 <span className="material-symbols-outlined">
                     account_circle
                 </span>
-                <span className="hidden lg:block whitespace-nowrap">Profile</span>
+                <span className="hidden lg:block whitespace-nowrap">Profil</span>
             </Link>
-            <button className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/report-error')}`} data-tip="Report Error">
+            <button className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/report-error')}`} data-tip="Lapor Eror">
                 <span className="material-symbols-outlined">
                     report_gmailerrorred
                 </span>
-                <span className="hidden lg:block whitespace-nowrap">Report Error</span>
+                <span className="hidden lg:block whitespace-nowrap">Lapor Eror</span>
             </button>
-            <Link href={'/settings'} className={`mt-auto flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/settings')}`} data-tip="Settings">
+            <Link href={'/settings'} className={`mt-auto flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/settings')}`} data-tip="Pengaturan">
                 <span className="material-symbols-outlined">
                     settings
                 </span>
-                <span className="hidden lg:block whitespace-nowrap">Settings</span>
+                <span className="hidden lg:block whitespace-nowrap">Pengaturan</span>
             </Link>
         </aside >
     );
