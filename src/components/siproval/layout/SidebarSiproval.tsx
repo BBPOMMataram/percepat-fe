@@ -197,6 +197,13 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
       active: "/siproval/admin/kelola-user",
     },
     {
+      name: "Kelola Anggota",
+      description: "Penugasan anggota tim yang membantu Katim mengisi IKSK",
+      icon: "solar:user-plus-rounded-bold",
+      url: "/siproval/admin/kelola-anggota",
+      active: "/siproval/admin/kelola-anggota",
+    },
+    {
       name: "Kelola IKSK",
       description: "Manajemen daftar Indikator Kinerja Sasaran Kegiatan (IKSK)",
       icon: "solar:list-check-bold",
@@ -356,6 +363,9 @@ type Props = {
   actor?: Actor;
 };
 
+/** Menu Katim yang tidak dibuka untuk Anggota Tim IKSK (backend juga menolaknya). */
+const KATIM_ONLY_MENU_URLS = new Set(["/siproval/katim/realisasi-ro", "/siproval/katim/anggota"]);
+
 /** Menu lebih banyak dari ini (mis. aktor TU) ditampilkan lebih rapat agar muat satu layar laptop (zoom 100%) tanpa scroll. */
 const COMPACT_MENU_THRESHOLD = 6;
 // Layar pendek (mis. laptop dengan skala tampilan Windows 125–150%, tinggi area halaman <= 760px):
@@ -365,9 +375,12 @@ export default function SidebarSiproval({ actor }: Props) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Akun dengan lebih dari satu aktor (mis. PIC yang juga TU) pindah aktor langsung dari sidebar, tanpa ke portal
-  const { resolvedActor, roles: switchableRoles, canSwitchActor, currentRoleId } = useSiprovalActor(actor);
+  const { resolvedActor, roles: switchableRoles, canSwitchActor, currentRoleId, isAnggotaOnly } =
+    useSiprovalActor(actor);
 
-  const actorMenus = menus[resolvedActor] ?? [];
+  const actorMenus = (menus[resolvedActor] ?? []).filter(
+    (menu) => !(isAnggotaOnly && resolvedActor === "katim" && KATIM_ONLY_MENU_URLS.has(menu.url)),
+  );
   const isCompactMenu = actorMenus.length > COMPACT_MENU_THRESHOLD;
 
   const activeMenuUrl = resolveActiveMenuUrl(actorMenus, pathname);
@@ -433,7 +446,9 @@ export default function SidebarSiproval({ actor }: Props) {
             {resolvedActor === "kabalai"
               ? "Kepala Balai"
               : resolvedActor === "katim"
-                ? "Ketua Tim (Katim)"
+                ? isAnggotaOnly
+                  ? "Anggota Tim IKSK"
+                  : "Ketua Tim (Katim)"
                 : resolvedActor === "tu"
                   ? "Bagian Tata Usaha (TU)"
                   : "PIC (Pengelola Sistem)"}

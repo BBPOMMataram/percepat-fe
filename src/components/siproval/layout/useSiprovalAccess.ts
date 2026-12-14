@@ -12,6 +12,9 @@ import { DEFAULT_BASE_URL } from "../katim/table/constants/tableConstants";
 export type SiprovalAccess = {
   is_pic: boolean;
   is_tu: boolean;
+  /** Anggota Tim IKSK (diatur PIC): memakai menu Katim untuk IKSK yang ditugaskan */
+  is_anggota: boolean;
+  anggota_iksk_ids: number[];
 };
 
 type AccessUser = {
@@ -31,7 +34,14 @@ function fetchSiprovalAccess(userId: string): Promise<SiprovalAccess | null> {
     .then((res) => {
       const data = res?.data?.data;
       if (!data) return null;
-      return { is_pic: Boolean(data.is_pic), is_tu: Boolean(data.is_tu) };
+      return {
+        is_pic: Boolean(data.is_pic),
+        is_tu: Boolean(data.is_tu),
+        is_anggota: Boolean(data.is_anggota),
+        anggota_iksk_ids: Array.isArray(data.anggota_iksk_ids)
+          ? data.anggota_iksk_ids.map((id: unknown) => Number(id)).filter((id: number) => Number.isFinite(id))
+          : [],
+      };
     })
     .catch(() => {
       accessRequests.delete(userId); // gagal: boleh dicoba lagi pada pemuatan berikutnya

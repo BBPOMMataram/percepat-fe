@@ -152,7 +152,10 @@ export default function Siproval() {
   const isKabalai = groupJabatanId === 1;
   const isKatimFromTable =
     Array.isArray(user?.katims) && user.katims.length > 0;
-  const isKatim = groupJabatanId === 3 || isKatimFromTable;
+  const isRealKatim = groupJabatanId === 3 || isKatimFromTable;
+  // Anggota Tim IKSK (diatur PIC) masuk ruang kerja Katim dengan menu terbatas
+  const isAnggotaOnly = !isRealKatim && Boolean(access?.is_anggota);
+  const isKatim = isRealKatim || isAnggotaOnly;
 
   const hasFungsiTu =
     !isKatim &&
@@ -174,7 +177,9 @@ export default function Siproval() {
       : hasTuAccess
         ? "Tata Usaha"
         : isKatim
-          ? "Katim"
+          ? isAnggotaOnly
+            ? "Anggota Tim"
+            : "Katim"
           : "Pegawai";
 
   // Daftar ruang kerja yang dapat diakses user ini (sama dengan pemilih aktor di sidebar)
@@ -185,6 +190,7 @@ export default function Siproval() {
           hasTuAccess,
           isKatim,
           isKabalai,
+          isAnggotaOnly,
         })
       : [];
 
