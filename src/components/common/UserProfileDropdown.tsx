@@ -105,7 +105,7 @@ export default function UserProfileDropdown({
                     {/* Menu Aksi: hanya Profile dan Logout */}
                     <div className="pt-1.5 space-y-1">
                         <Link
-                            href="/profile"
+                            href="/dashboard"
                             onClick={() => setOpen(false)}
                             className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
                         >
