@@ -5,6 +5,7 @@ import { User } from "@/types/auth";
 import api from "@/utils/api";
 import { useEffect, useMemo, useState } from "react";
 import CardApp from "./CardApp";
+import { getSiteLinkKind, isFullUrl } from "@/utils/siteHelpers";
 
 // Skeleton saat loading, biar tidak muncul teks "Loading..." mentah
 const CardSkeleton = () => (
@@ -49,7 +50,7 @@ export default function OurApps({
             const { data } = await api(process.env.NEXT_PUBLIC_BACKEND_URL_AUTH + "/api/site");
             const list: AppData[] = data.data || [];
             setDataApp(list);
-            const external = list.filter((app) => Boolean(app.link?.toLowerCase().includes("http"))).length;
+            const external = list.filter((app) => isFullUrl(app.link)).length;
             const internal = list.length - external;
             onLoadedStats?.({ total: list.length, internal, external });
         } catch (error) {
@@ -86,17 +87,26 @@ export default function OurApps({
             (app) =>
                 (app.name ?? "").toLowerCase().includes(q) ||
                 (app.desc ?? "").toLowerCase().includes(q) ||
+                (app.expanation_name ?? "").toLowerCase().includes(q) ||
+                (app.link ?? "").toLowerCase().includes(q) ||
                 (app.pic ?? "").toLowerCase().includes(q)
         );
     }, [dataApp, query]);
 
     const internalApps = useMemo(
-        () => filteredApps.filter((app) => !app.link?.toLowerCase().includes("http")),
+        () => filteredApps.filter((app) => getSiteLinkKind(app.link) === "internal"),
         [filteredApps]
     );
 
+    // URL lengkap milik bbpommataram.id (mis. https://appbaru.bbpommataram.id)
+    const bpomDomainApps = useMemo(
+        () => filteredApps.filter((app) => getSiteLinkKind(app.link) === "bpom-domain"),
+        [filteredApps]
+    );
+
+    // URL lengkap di luar bbpommataram.id
     const externalApps = useMemo(
-        () => filteredApps.filter((app) => Boolean(app.link?.toLowerCase().includes("http"))),
+        () => filteredApps.filter((app) => getSiteLinkKind(app.link) === "external"),
         [filteredApps]
     );
 
@@ -208,7 +218,51 @@ export default function OurApps({
                 )}
             </div>
 
-            {/* CARD 2 (BAWAH): APLIKASI EKSTERNAL */}
+            {/* CARD 2 (TENGAH): APLIKASI BBPOM DOMAIN / SUBDOMAIN TERINTEGRASI */}
+            {(isLoading || bpomDomainApps.length > 0 || (query.trim() !== "" && dataApp.some((app) => getSiteLinkKind(app.link) === "bpom-domain"))) && (
+                <div className="rounded-2xl bg-white p-6 shadow md:p-8">
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                        <div>
+                            <div className="flex items-center gap-2.5">
+                                <h2 className="text-lg font-bold text-gray-900 md:text-xl">
+                                    Aplikasi BBPOM (Domain Terintegrasi)
+                                </h2>
+                                {!isLoading && (
+                                    <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                                        {bpomDomainApps.length} aplikasi
+                                    </span>
+                                )}
+                            </div>
+                            <p className="mt-0.5 text-sm text-gray-500">
+                                Aplikasi BBPOM di Mataram pada domain/subdomain bbpommataram.id (dibuka di tab baru).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                        {isLoading
+                            ? Array.from({ length: 3 }).map((_, i) => <CardSkeleton key={i} />)
+                            : bpomDomainApps.map((app, index) => (
+                                  <CardApp
+                                      key={app.id ?? index}
+                                      appData={app}
+                                      isSuperadmin={isSuperadmin}
+                                      onAppClick={handleOptimisticClick}
+                                  />
+                              ))}
+                    </div>
+
+                    {!isLoading && bpomDomainApps.length === 0 && (
+                        <div className="py-10 text-center">
+                            <p className="text-sm font-medium text-gray-700">
+                                {`Tidak ada aplikasi BBPOM yang cocok dengan "${query}".`}
+                            </p>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* CARD 3 (BAWAH): APLIKASI EKSTERNAL */}
             <div className="rounded-2xl bg-white p-6 shadow md:p-8">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
                     <div>
@@ -223,7 +277,7 @@ export default function OurApps({
                             )}
                         </div>
                         <p className="mt-0.5 text-sm text-gray-500">
-                            Tautan aplikasi dan layanan eksternal terkait BBPOM di Mataram.
+                            Tautan aplikasi dan layanan di luar domain bbpommataram.id.
                         </p>
                     </div>
                 </div>

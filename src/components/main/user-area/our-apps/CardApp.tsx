@@ -2,6 +2,7 @@ import { AppData } from '@/types/app-data';
 import { trackSiteClick } from '@/utils/siteClicks';
 import Image from 'next/image';
 import Link from 'next/link';
+import { resolveSiteLink, resolveSiteLogo } from '@/utils/siteHelpers';
 
 // Palet aksen — dipilih deterministik dari id supaya warna kartu konsisten tiap load
 const ACCENTS = [
@@ -25,16 +26,15 @@ const CardApp = ({
   onAppClick?: (siteId: number) => void;
 }) => {
   const accent = ACCENTS[(appData?.id ?? 0) % ACCENTS.length];
-  const isExternal = appData.link?.toLowerCase().includes('http');
-  // link internal di DB bisa berbentuk "/percepat" atau "percepat" → normalisasi agar tidak jadi "//" atau "/admin//"
-  const slug = (appData.link ?? '').replace(/^\/+/, '');
-  const href = isExternal ? appData.link : (isAdmin ? `/admin/${slug}` : `/${slug}`);
+  // URL lengkap selalu dibuka apa adanya di tab baru; path internal → "/slug" atau "/admin/slug".
+  // Badge "Eksternal" hanya untuk URL lengkap di luar bbpommataram.id.
+  const { href, slug, isFullUrl, isExternalDomain: isExternal } = resolveSiteLink(appData.link, { isAdmin });
   const handleTrack = () => {
     trackSiteClick(appData.id, slug);
     onAppClick?.(appData.id);
   };
   const ctaLabel = isAdmin ? 'Panel Admin' : 'Buka Aplikasi';
-  const showSuperadminActions = isSuperadmin && !isExternal;
+  const showSuperadminActions = isSuperadmin && !isFullUrl;
   const userPicNames = Array.isArray(appData.users)
     ? appData.users.map((user) => {
         const callName = (user.call_name ?? '').trim();
@@ -73,7 +73,8 @@ const CardApp = ({
               alt={appData.name}
               width={40}
               height={40}
-              src={appData.logo_path && appData.logo_path !== '' ? appData.logo_path : '/assets/images/bpom.webp'}
+              src={resolveSiteLogo(appData.logo_path)}
+              unoptimized
             />
           </div>
 
@@ -167,7 +168,7 @@ const CardApp = ({
     return <div className="h-full">{body}</div>;
   }
 
-  if (isExternal) {
+  if (isFullUrl) {
     return (
       <a
         href={href}

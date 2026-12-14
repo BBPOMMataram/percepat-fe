@@ -3,28 +3,25 @@ import { trackSiteClick } from '@/utils/siteClicks';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSelector } from 'react-redux';
+import { resolveSiteLink, resolveSiteLogo } from '@/utils/siteHelpers';
 import { RootState } from '@/redux/store';
 
 const AppContainer = ({ appData }: { appData: AppData }) => {
     const { user } = useSelector((state: RootState) => state.auth);
 
-    // Link dianggap eksternal hanya jika URL lengkap dan bukan domain milik BBPOM
-    const isBpomDomain = appData.link?.includes('bbpommataram.id');
-    const isExternal = (appData.link?.startsWith('http://') || appData.link?.startsWith('https://')) && !isBpomDomain;
-    // link internal di DB bisa "/percepat" atau "percepat" → normalisasi supaya tidak jadi "//"
-    const slug = (appData.link ?? '').replace(/^\/+/, '');
+    // URL lengkap (http/https) SELALU dipakai apa adanya; path internal dinormalisasi jadi "/slug".
+    // Badge "Eksternal" hanya untuk URL lengkap di luar domain bbpommataram.id.
+    const { href: resolvedHref, slug, isFullUrl, isExternalDomain: isExternal } = resolveSiteLink(appData.link);
 
-    // Khusus untuk PERCEPAT: jika user belum login, arahkan ke halaman login terlebih dahulu
-    const isPercepat = appData.name?.toUpperCase().includes('PERCEPAT') || slug.startsWith('percepat');
-    const href = isExternal 
-        ? appData.link 
-        : (isPercepat && !user ? `/login?redirectUrl=/${slug || 'percepat-new'}` : `/${slug}`);
+    // Khusus PERCEPAT versi path internal: jika user belum login, arahkan ke halaman login terlebih dahulu
+    const isPercepat = !isFullUrl && (appData.name?.toUpperCase().includes('PERCEPAT') || slug.startsWith('percepat'));
+    const href = isPercepat && !user ? `/login?redirectUrl=/${slug || 'percepat-new'}` : resolvedHref;
 
     const hasDesc = appData.desc && appData.desc !== '-';
 
     // Ambil daftar PIC langsung dari relasi site_user (appData.users), utamakan call_name lalu fallback ke full name
     const picList: string[] = (() => {
-        const rawList: string[] = Array.isArray(appData.users)
+        const rawList: string[] = Array.isArray(appData.users) && appData.users.length > 0
             ? appData.users
                   .map((u) => {
                       const callName = (u.call_name || '').trim();
@@ -32,9 +29,11 @@ const AppContainer = ({ appData }: { appData: AppData }) => {
                       return callName !== '' && callName !== '-' ? callName : fullName;
                   })
                   .filter((p) => p !== '' && p !== '-')
-            : Array.isArray(appData.pics)
+            : Array.isArray(appData.pics) && appData.pics.length > 0
               ? appData.pics.map((p) => p.trim()).filter((p) => p !== '' && p !== '-')
-              : [];
+              : (appData.pic ?? '').trim() !== '' && appData.pic !== '-'
+                ? [(appData.pic ?? '').trim()]
+                : [];
 
         const seen = new Set<string>();
         const uniqueList: string[] = [];
@@ -62,7 +61,8 @@ const AppContainer = ({ appData }: { appData: AppData }) => {
                             alt={appData.name}
                             width={44}
                             height={44}
-                            src={appData.logo_path && appData.logo_path !== '' ? appData.logo_path : '/assets/images/bpom.webp'}
+                            src={resolveSiteLogo(appData.logo_path)}
+                            unoptimized
                         />
                     </div>
 
@@ -125,7 +125,7 @@ const AppContainer = ({ appData }: { appData: AppData }) => {
         </div>
     );
 
-    if (isExternal) {
+    if (isFullUrl) {
         return (
             <a
                 href={href}
