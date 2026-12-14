@@ -8,7 +8,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import TimelineFlowSimpelBmn from "./TimelineFlow";
 import ModalDetailPemeliharaan from "./pemeliharaan/detail/ModalDetailPemeliharaan";
 
 export default function MainSimpelBmn() {
@@ -67,14 +66,14 @@ export default function MainSimpelBmn() {
                         </button>
                     }
 
-                    <div className="welcome flex-1 flex flex-col justify-center p-8 md:pl-12 items-center lg:items-start text-center lg:text-left">
+                    <div className="welcome flex-1 flex flex-col justify-center items-center text-center p-8 max-w-3xl mx-auto">
                         <motion.div
-                            initial={{ x: "-50%" }}
-                            animate={{ x: 0 }}
-                            transition={{ delay: .5 }}
+                            initial={{ y: -20, opacity: 0 }}
+                            animate={{ y: 0, opacity: 1 }}
+                            transition={{ delay: 0.2 }}
                         >
                             <Link href="/" title="Kembali ke Halaman Utama" className="inline-block transition-transform hover:scale-105">
-                                <Image src={"/assets/images/bpom.webp"} alt="Background simpel bmn" priority width={150} height={150} className="w-40 mb-10" />
+                                <Image src={"/assets/images/bpom.webp"} alt="Logo BPOM" priority width={150} height={150} className="w-36 sm:w-40 mb-6 mx-auto" />
                             </Link>
                         </motion.div>
                         <motion.h1
@@ -84,57 +83,64 @@ export default function MainSimpelBmn() {
                             <motion.strong
                                 initial={{ filter: "blur(10px)" }}
                                 animate={{ filter: "none" }}
-                                transition={{ delay: 0.5 }}
-                                className="block text-xl sm:text-2xl md:text-3xl lg:text-5xl">
+                                transition={{ delay: 0.3 }}
+                                className="block text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-tight">
                                 SIMPEL BMN
                             </motion.strong>
                             <motion.strong
                                 initial={{ filter: "blur(10px)" }}
                                 animate={{ filter: "none" }}
-                                transition={{ delay: 1 }}
-                                className="block text-sm sm:text-lg">
-                                SISTEM MANAJEMEN PEMELIHARAAN
+                                transition={{ delay: 0.6 }}
+                                className="block text-sm sm:text-base md:text-lg mt-2 tracking-wide">
+                                SISTEM MANAJEMEN PEMELIHARAAN BMN
                             </motion.strong>
-                            <motion.p
-                                initial={{ filter: "blur(10px)" }}
-                                animate={{ filter: "none" }}
-                                transition={{ delay: 1.5 }}
-                                className="text-black text-xs sm:text-sm mt-1 mb-1">
-                                Inovasi Digitalisasi Permintaan Perawatan dan Pemeliharaan Sarana dan Prasarana<br /><span className="text-bpom-blue font-semibold">Balai Besar</span> <span className="text-bpom-green font-semibold">Pengawas Obat dan Makanan di Mataram</span>
-                            </motion.p>
+                            <span className="block text-xs sm:text-sm font-medium text-emerald-700 mt-1.5">
+                                Balai Besar Pengawas Obat dan Makanan di Mataram
+                            </span>
                         </motion.h1>
                         <motion.div
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
-                            transition={{ duration: 1, staggerChildren: 1, }}
-                            className="buttons"
+                            transition={{ duration: 0.8 }}
+                            className="buttons w-full"
                         >
                             {user ?
-                                <div className="flex gap-2 flex-wrap justify-center lg:justify-start">
-                                    <Link
-                                        href="/simpel-bmn/pemeliharaan"
-                                        className="btn btn-primary w-56 justify-center rounded-lg">
-                                        DATA PEMELIHARAAN
-                                    </Link>
+                                <div className="flex flex-col items-center gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
+                                        <Link
+                                            href="/simpel-bmn/pemeliharaan"
+                                            className="btn btn-primary w-full justify-center rounded-xl shadow-sm">
+                                            DATA PEMELIHARAAN
+                                        </Link>
+
+                                        <Link
+                                            href="/simpel-bmn/pemeliharaan-rutin"
+                                            className="btn btn-secondary w-full justify-center rounded-xl shadow-sm">
+                                            PEMELIHARAAN RUTIN ASET
+                                        </Link>
+
+                                        <motion.a
+                                            href="/simpel-bmn/pemeliharaan/form"
+                                            className="btn btn-error w-full justify-center rounded-xl shadow-sm text-white">
+                                            AJUKAN PEMELIHARAAN
+                                        </motion.a>
+
+                                        {/* MODAL TRACKING PEMELIHARAAN  */}
+                                        <motion.button className="btn btn-accent w-full justify-center rounded-xl shadow-sm" onClick={openModalTracking}>
+                                            TRACKING PEMELIHARAAN
+                                        </motion.button>
+                                    </div>
 
                                     <Link
-                                        href="/simpel-bmn/pemeliharaan-rutin"
-                                        className="btn btn-secondary w-56 justify-center rounded-lg">
-                                        PEMELIHARAAN RUTIN ASET
+                                        href="/simpel-bmn/handbook"
+                                        className="btn btn-outline btn-primary btn-sm rounded-xl mt-2 gap-2 px-5 bg-white/80 hover:bg-primary hover:text-white"
+                                    >
+                                        <span className="material-symbols-outlined !text-[18px]">menu_book</span>
+                                        BUKU PANDUAN (HANDBOOK) SIMPEL BMN
                                     </Link>
 
-                                    <motion.a
-                                        href="/simpel-bmn/pemeliharaan/form"
-                                        className="btn btn-error w-56 justify-center rounded-lg">
-                                        AJUKAN PEMELIHARAAN
-                                    </motion.a>
-
-                                    {/* MODAL TRACKING PEMELIHARAAN  */}
-                                    <motion.button className="btn btn-accent w-56 justify-center rounded-lg" onClick={openModalTracking}>
-                                        TRACKING PEMELIHARAAN
-                                    </motion.button>
                                     <dialog id="my_modal_2" className="modal" ref={modalTrackingRef}>
-                                        <div className="modal-box">
+                                        <div className="modal-box text-left">
                                             <h3 className="font-bold text-lg mb-4">Masukkan kode pemeliharaan!</h3>
                                             <input type="text" value={code} onChange={(e) => setCode(e.target.value)} className="ar-input-text-purple w-full" ref={inputCodeRef} />
                                             <div className="modal-action">
@@ -153,23 +159,24 @@ export default function MainSimpelBmn() {
                                     />
                                 </div>
                                 :
-                                <Link href={`/login?redirectUrl=${pathname}`}>
-                                    <motion.button
-                                        className="btn btn-primary rounded px-6 py-2 mr-2 mb-2">
-                                        Masuk
-                                    </motion.button>
-                                </Link>
+                                <div className="flex flex-col items-center gap-3">
+                                    <Link href={`/login?redirectUrl=${pathname}`}>
+                                        <motion.button
+                                            className="btn btn-primary rounded-xl px-8 py-2">
+                                            Masuk
+                                        </motion.button>
+                                    </Link>
+                                    <Link
+                                        href="/simpel-bmn/handbook"
+                                        className="btn btn-outline btn-primary btn-sm rounded-xl gap-2 px-5 bg-white/80"
+                                    >
+                                        <span className="material-symbols-outlined !text-[18px]">menu_book</span>
+                                        BUKU PANDUAN (HANDBOOK) SIMPEL BMN
+                                    </Link>
+                                </div>
                             }
                         </motion.div>
                     </div>
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: .5, duration: 2 }}
-                        className="hero-illustration hidden lg:flex flex-1 bg-gradient-to-l from-primary/80 justify-center items-center"
-                    >
-                        <TimelineFlowSimpelBmn />
-                    </motion.div>
                 </div>
             </div >
         </>

@@ -475,7 +475,7 @@ export default function FormPemeliharaanSimpelBmn() {
                                             }
                                         }}
                                         className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-8 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#005baa] focus:bg-white focus:outline-none transition"
-                                        placeholder="Cari nama barang atau kode barang..."
+                                        placeholder="Cari nama, merek, atau kode barang..."
                                         autoFocus
                                     />
                                     {kodeBarang && (

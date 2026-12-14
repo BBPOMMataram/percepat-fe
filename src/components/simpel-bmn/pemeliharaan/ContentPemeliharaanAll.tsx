@@ -1,9 +1,12 @@
+import { showAlert } from "@/features/alertSlice";
+import { RootState } from "@/redux/store";
 import api from "@/utils/api";
 import { Icon } from "@iconify/react";
 import dayjs from "dayjs";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 
 export default function ContentPemeliharaanAll({
     dataAll,
@@ -20,8 +23,52 @@ export default function ContentPemeliharaanAll({
     isLoading: boolean,
     setIsloading: (loading: boolean) => void
 }) {
+    const dispatch = useDispatch();
+    const authUser = useSelector((state: RootState) => state.auth.user);
     // Tidak ada lagi state mergedDataAll lokal — pakai prop dari parent
     const [localMerged, setLocalMerged] = useState<any[]>([])
+    const [deleteTargetCode, setDeleteTargetCode] = useState<string | null>(null)
+    const [deleting, setDeleting] = useState(false)
+
+    const isOwnSubmission = (item: any): boolean => {
+        if (!authUser) return false;
+        const extId = item?.pelapor?.external_user_id;
+        if (extId && String(extId) === String(authUser.id)) return true;
+        const pelaporEmail = item?.pelapor?.email || item?.pelapor?.auth_user?.email;
+        if (pelaporEmail && authUser.email && pelaporEmail.toLowerCase() === authUser.email.toLowerCase()) return true;
+        return false;
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!deleteTargetCode || deleting) return;
+        setDeleting(true);
+        try {
+            await api.delete(
+                `${process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN}/api/delete-new-pemeliharaan/${encodeURIComponent(deleteTargetCode)}`
+            );
+            dispatch(
+                showAlert({
+                    type: "success",
+                    message: "Pengajuan Dibatalkan",
+                    description: `Pengajuan #${deleteTargetCode} berhasil dibatalkan dan dihapus.`,
+                })
+            );
+            setLocalMerged((prev) => prev.filter((x: any) => x.code !== deleteTargetCode));
+            if (dataAll?.data) {
+                setDataAll({
+                    ...dataAll,
+                    data: dataAll.data.filter((x: any) => x.code !== deleteTargetCode),
+                    total: Math.max(0, Number(dataAll.total || 1) - 1),
+                });
+            }
+            setDeleteTargetCode(null);
+        } catch (err: any) {
+            const msg = err?.response?.data?.message || "Gagal membatalkan pengajuan pemeliharaan.";
+            dispatch(showAlert({ type: "error", message: msg, description: msg }));
+        } finally {
+            setDeleting(false);
+        }
+    };
     const [perPage, setPerPage] = useState<string>("10")
     const [statusFilter, setStatusFilter] = useState<string>("all")
     const [petugasFilter, setPetugasFilter] = useState<string>("all")
@@ -604,14 +651,27 @@ export default function ContentPemeliharaanAll({
                                             })()}
                                         </td>
                                         <td className="px-3.5 py-3 text-center">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenDetail(item.code)}
-                                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#005baa]/40 hover:bg-blue-50/60 hover:text-[#005baa] transition"
-                                            >
-                                                <Icon icon="solar:eye-linear" width={15} />
-                                                <span className="hidden lg:inline">Detail</span>
-                                            </button>
+                                            <div className="inline-flex items-center justify-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleOpenDetail(item.code)}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-[#005baa]/40 hover:bg-blue-50/60 hover:text-[#005baa] transition cursor-pointer"
+                                                >
+                                                    <Icon icon="solar:eye-linear" width={15} />
+                                                    <span className="hidden lg:inline">Detail</span>
+                                                </button>
+                                                {isOwnSubmission(item) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDeleteTargetCode(item.code)}
+                                                        title="Batalkan / Hapus pengajuan Anda"
+                                                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                                    >
+                                                        <Icon icon="solar:trash-bin-trash-linear" width={14} />
+                                                        <span className="hidden lg:inline">Batal</span>
+                                                    </button>
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 ))
@@ -664,6 +724,50 @@ export default function ContentPemeliharaanAll({
                     </div>
                 )}
             </div>
+
+            {/* Modal Konfirmasi Batalkan / Hapus Pengajuan Sendiri */}
+            {deleteTargetCode && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !deleting) setDeleteTargetCode(null);
+                    }}
+                >
+                    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                                <Icon icon="solar:danger-triangle-bold" width={22} />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">
+                                    Batalkan / Hapus Pengajuan #{deleteTargetCode}?
+                                </h3>
+                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                    Pengajuan pemeliharaan beserta daftar barang dan riwayat disposisinya akan dihapus. Tindakan ini tidak dapat dibatalkan.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="mt-6 flex justify-end gap-2">
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={() => setDeleteTargetCode(null)}
+                                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+                            >
+                                Tutup
+                            </button>
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={handleConfirmDelete}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition disabled:opacity-60 cursor-pointer"
+                            >
+                                {deleting ? "Menghapus..." : "Ya, Batalkan & Hapus"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

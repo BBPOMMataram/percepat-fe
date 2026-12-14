@@ -21,7 +21,41 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
     const [perPage, setPerPage] = useState<string>("10");
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [localMergedData, setLocalMergedData] = useState<any[]>([]);
+    const [deleteTargetCode, setDeleteTargetCode] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState(false);
     const dispatch = useDispatch();
+
+    const handleConfirmDelete = async () => {
+        if (!deleteTargetCode || deleting) return;
+        setDeleting(true);
+        try {
+            await api.delete(
+                `${process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN}/api/delete-new-pemeliharaan/${encodeURIComponent(deleteTargetCode)}`
+            );
+            dispatch(
+                showAlert({
+                    type: "success",
+                    message: "Pengajuan Dibatalkan",
+                    description: `Pengajuan #${deleteTargetCode} berhasil dibatalkan dan dihapus.`,
+                })
+            );
+            if (Array.isArray(dataAnda)) {
+                setDataAnda(dataAnda.filter((item: any) => item.code !== deleteTargetCode));
+            } else if (dataAnda?.data) {
+                setDataAnda({
+                    ...dataAnda,
+                    data: dataAnda.data.filter((item: any) => item.code !== deleteTargetCode),
+                    total: Math.max(0, Number(dataAnda.total || 1) - 1),
+                });
+            }
+            setDeleteTargetCode(null);
+        } catch (err: any) {
+            const msg = err?.response?.data?.message || "Gagal membatalkan pengajuan pemeliharaan.";
+            dispatch(showAlert({ type: "error", message: msg, description: msg }));
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     // move ratedCodes here because we read/write it in effects below
     const [ratedCodes, setRatedCodes] = useState<Record<string, boolean>>({});
@@ -480,6 +514,15 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
                                                         <span className="hidden lg:inline">Rate</span>
                                                     </button>
                                                 )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDeleteTargetCode(item.code)}
+                                                    title="Batalkan / Hapus pengajuan ini"
+                                                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                                >
+                                                    <Icon icon="solar:trash-bin-trash-linear" width={14} />
+                                                    <span className="hidden lg:inline">Batal</span>
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -625,6 +668,50 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
                                 disabled={submittingRating}
                             >
                                 {submittingRating ? "Mengirim..." : "Kirim Rating"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal Konfirmasi Batalkan / Hapus Pengajuan */}
+            {deleteTargetCode && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget && !deleting) setDeleteTargetCode(null);
+                    }}
+                >
+                    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                                <Icon icon="solar:danger-triangle-bold" width={22} />
+                            </div>
+                            <div>
+                                <h3 className="text-base font-bold text-slate-900">
+                                    Batalkan / Hapus Pengajuan #{deleteTargetCode}?
+                                </h3>
+                                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                    Pengajuan pemeliharaan beserta daftar barang dan riwayat disposisinya akan dihapus. Tindakan ini tidak dapat dibatalkan.
+                                </p>
+                            </div>
+                        </div>
+                        <div className="mt-6 flex justify-end gap-2">
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={() => setDeleteTargetCode(null)}
+                                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+                            >
+                                Tutup
+                            </button>
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={handleConfirmDelete}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition disabled:opacity-60 cursor-pointer"
+                            >
+                                {deleting ? "Menghapus..." : "Ya, Batalkan & Hapus"}
                             </button>
                         </div>
                     </div>
