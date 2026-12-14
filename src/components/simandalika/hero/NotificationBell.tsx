@@ -31,7 +31,15 @@ interface NotificationItem {
 function formatModuleLabel(mod?: string | null): string {
     const trimmed = (mod || "").trim();
     if (!trimmed) return "";
-    if (trimmed.toLowerCase() === "admin-super") return "Umum";
+    const lower = trimmed.toLowerCase();
+    if (
+        lower === "admin-super" ||
+        lower === "admin bpom" ||
+        lower === "admin-bpom" ||
+        lower === "admin_bpom"
+    ) {
+        return "Umum";
+    }
     return trimmed;
 }
 
@@ -231,18 +239,18 @@ export default function NotificationBell({ compact = false }: NotificationBellPr
         return null; // Hanya tampil jika sudah login
     }
 
-    // Ekstrak modul unik yang memang memiliki notifikasi aktif (hanya modul dengan notif yang ditampilkan)
+    // Ekstrak modul unik berdasarkan label tampilan (agar admin-super & Admin BPOM menyatu jadi "Umum")
     const availableModules = Array.from(
         new Set(
             notifications
-                .map((n) => n.module?.trim().toUpperCase())
+                .map((n) => formatModuleLabel(n.module).toUpperCase())
                 .filter((mod): mod is string => Boolean(mod))
         )
     );
 
     const filteredList = notifications.filter((n) => {
         if (filterModule === "all") return true;
-        return n.module?.trim().toUpperCase() === filterModule.toUpperCase();
+        return formatModuleLabel(n.module).toUpperCase() === filterModule.toUpperCase();
     });
 
     const getTypeColor = (type: string) => {

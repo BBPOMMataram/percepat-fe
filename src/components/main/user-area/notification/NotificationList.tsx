@@ -22,7 +22,15 @@ interface NotificationItem {
 function formatModuleLabel(mod?: string | null): string {
     const trimmed = (mod || "").trim();
     if (!trimmed) return "";
-    if (trimmed.toLowerCase() === "admin-super") return "Umum";
+    const lower = trimmed.toLowerCase();
+    if (
+        lower === "admin-super" ||
+        lower === "admin bpom" ||
+        lower === "admin-bpom" ||
+        lower === "admin_bpom"
+    ) {
+        return "Umum";
+    }
     return trimmed;
 }
 
@@ -97,7 +105,7 @@ export default function NotificationList({ user }: { user: User }) {
         return Array.from(
             new Set(
                 notifications
-                    .map((n) => n.module?.trim().toUpperCase())
+                    .map((n) => formatModuleLabel(n.module).toUpperCase())
                     .filter((m): m is string => Boolean(m))
             )
         );
@@ -105,7 +113,7 @@ export default function NotificationList({ user }: { user: User }) {
 
     const filteredList = useMemo(() => {
         if (filterModule === "all") return notifications;
-        return notifications.filter((n) => n.module?.trim().toUpperCase() === filterModule.toUpperCase());
+        return notifications.filter((n) => formatModuleLabel(n.module).toUpperCase() === filterModule.toUpperCase());
     }, [notifications, filterModule]);
 
     return (

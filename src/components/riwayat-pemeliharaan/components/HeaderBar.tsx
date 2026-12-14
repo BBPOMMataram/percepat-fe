@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Icon } from "@iconify/react";
 import NotificationBell from "@/components/main/NotificationBell";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 import type { ActiveMaintenanceSession, AuthUser } from "../types";
 
 interface HeaderBarProps {
@@ -75,41 +76,9 @@ export default function HeaderBar({
               </button>
             )}
 
-            {/* Akun Petugas / PIC */}
+            {/* Akun Petugas / PIC (menggunakan komponen profil seragam) */}
             {currentUser ? (
-              <div className="flex items-center gap-1.5 h-9 rounded-xl border border-blue-200/80 bg-blue-50/70 px-1.5 sm:px-2.5 text-xs">
-                <span
-                  className={`flex h-6 w-6 items-center justify-center rounded-lg text-white font-bold text-[11px] shrink-0 ${
-                    currentUser.isPic ? "bg-emerald-600" : "bg-[#005baa]"
-                  }`}
-                >
-                  {currentUser.name.charAt(0)}
-                </span>
-                <div className="hidden md:block text-left">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-bold text-slate-900 block leading-tight max-w-[140px] truncate">
-                      {currentUser.name}
-                    </span>
-                    {currentUser.isPic && (
-                      <span className="rounded bg-emerald-100 px-1 py-0.2 text-[9px] font-extrabold text-emerald-800 border border-emerald-300">
-                        PIC
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-blue-700 block leading-tight">
-                    {currentUser.role}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="p-1 text-slate-400 hover:text-rose-600 transition"
-                  title="Keluar Akun"
-                  aria-label="Keluar Akun"
-                >
-                  <Icon icon="solar:logout-2-linear" width={15} />
-                </button>
-              </div>
+              <UserProfileDropdown size={36} />
             ) : (
               <button
                 type="button"

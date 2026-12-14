@@ -23,7 +23,15 @@ interface NotificationDetailData {
 function formatModuleLabel(mod?: string | null): string {
     const trimmed = (mod || "").trim();
     if (!trimmed) return "";
-    if (trimmed.toLowerCase() === "admin-super") return "Umum";
+    const lower = trimmed.toLowerCase();
+    if (
+        lower === "admin-super" ||
+        lower === "admin bpom" ||
+        lower === "admin-bpom" ||
+        lower === "admin_bpom"
+    ) {
+        return "Umum";
+    }
     return trimmed;
 }
 
