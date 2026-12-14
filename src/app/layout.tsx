@@ -6,6 +6,7 @@ import './percepat-new/globals.css';
 
 import Alert from '@/components/main/Alert';
 import Loading from '@/components/main/loading/Loading';
+import ModuleVisitTracker from '@/components/common/ModuleVisitTracker';
 
 export const metadata = {
   title: {
@@ -71,6 +72,7 @@ export default function RootLayout({
       </head>
       <body>
         <Providers>
+          <ModuleVisitTracker />
           <Loading />
           <Alert />
           <ToastContainer position="top-right" autoClose={4000} theme="colored" />

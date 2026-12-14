@@ -1,4 +1,5 @@
 import { AppData } from '@/types/app-data';
+import { trackSiteClick } from '@/utils/siteClicks';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -12,12 +13,26 @@ const ACCENTS = [
   { ring: 'hover:border-indigo-300', bar: 'from-indigo-500 to-blue-400', soft: 'bg-indigo-50', text: 'text-indigo-700', btn: 'bg-indigo-600 hover:bg-indigo-700' },
 ];
 
-const CardApp = ({ appData, isAdmin, isSuperadmin }: { appData: AppData, isAdmin?: boolean, isSuperadmin?: boolean }) => {
+const CardApp = ({
+  appData,
+  isAdmin,
+  isSuperadmin,
+  onAppClick,
+}: {
+  appData: AppData;
+  isAdmin?: boolean;
+  isSuperadmin?: boolean;
+  onAppClick?: (siteId: number) => void;
+}) => {
   const accent = ACCENTS[(appData?.id ?? 0) % ACCENTS.length];
-  const isExternal = appData.link?.includes('http');
+  const isExternal = appData.link?.toLowerCase().includes('http');
   // link internal di DB bisa berbentuk "/percepat" atau "percepat" → normalisasi agar tidak jadi "//" atau "/admin//"
   const slug = (appData.link ?? '').replace(/^\/+/, '');
   const href = isExternal ? appData.link : (isAdmin ? `/admin/${slug}` : `/${slug}`);
+  const handleTrack = () => {
+    trackSiteClick(appData.id, slug);
+    onAppClick?.(appData.id);
+  };
   const ctaLabel = isAdmin ? 'Panel Admin' : 'Buka Aplikasi';
   const showSuperadminActions = isSuperadmin && !isExternal;
   const userPicNames = Array.isArray(appData.users)
@@ -107,6 +122,7 @@ const CardApp = ({ appData, isAdmin, isSuperadmin }: { appData: AppData, isAdmin
             <>
               <Link
                 href={href}
+                onClick={handleTrack}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-xl ${accent.btn} px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors`}
               >
                 Buka Aplikasi
@@ -116,6 +132,7 @@ const CardApp = ({ appData, isAdmin, isSuperadmin }: { appData: AppData, isAdmin
               </Link>
               <Link
                 href={`/admin/${slug}`}
+                onClick={handleTrack}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-colors hover:bg-gray-50"
               >
                 Buka Panel Admin
@@ -152,14 +169,24 @@ const CardApp = ({ appData, isAdmin, isSuperadmin }: { appData: AppData, isAdmin
 
   if (isExternal) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 rounded-2xl">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={handleTrack}
+        className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 rounded-2xl"
+      >
         {body}
       </a>
     );
   }
 
   return (
-    <Link href={href} className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 rounded-2xl">
+    <Link
+      href={href}
+      onClick={handleTrack}
+      className="block h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2 rounded-2xl"
+    >
       {body}
     </Link>
   );

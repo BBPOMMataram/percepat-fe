@@ -40,54 +40,78 @@ export default function OurApps({
     user: User | null;
     onLoadedStats?: (stats: ModuleStats) => void;
 }) {
-    const [dataApp, setDataApp] = useState<AppData[]>([])
-    const [isLoading, setIsLoading] = useState(false)
-    const [query, setQuery] = useState("")
+    const [dataApp, setDataApp] = useState<AppData[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+    const [query, setQuery] = useState("");
 
     const fetchAppData = async () => {
         try {
-            const { data } = await api(process.env.NEXT_PUBLIC_BACKEND_URL_AUTH + '/api/site')
-            const list: AppData[] = data.data || []
-            setDataApp(list)
-            const external = list.filter((app) => Boolean(app.link?.toLowerCase().includes('http'))).length
-            const internal = list.length - external
-            onLoadedStats?.({ total: list.length, internal, external })
+            const { data } = await api(process.env.NEXT_PUBLIC_BACKEND_URL_AUTH + "/api/site");
+            const list: AppData[] = data.data || [];
+            setDataApp(list);
+            const external = list.filter((app) => Boolean(app.link?.toLowerCase().includes("http"))).length;
+            const internal = list.length - external;
+            onLoadedStats?.({ total: list.length, internal, external });
         } catch (error) {
-            console.log("Error fetching app data:", error)
+            console.log("Error fetching app data:", error);
         }
-        setIsLoading(false)
-    }
+        setIsLoading(false);
+    };
 
     useEffect(() => {
-        setIsLoading(true)
-        fetchAppData()
-    }, [])
+        setIsLoading(true);
+        fetchAppData();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
-    const adminApps = user?.sites ?? []
-    const isAdmin = user?.role?.level == "admin" && adminApps.length > 0
-    const isSuperadmin = user?.role?.level === "superadmin"
-    const managedApps = adminApps.map((adminApp) =>
-        dataApp.find((app) => app.id === adminApp.id) ?? adminApp
-    )
+    const handleOptimisticClick = (siteId: number) => {
+        setDataApp((prev) =>
+            prev.map((app) =>
+                app.id === siteId ? { ...app, clicks: Number(app.clicks || 0) + 1 } : app
+            )
+        );
+    };
+
+    const adminApps = user?.sites ?? [];
+    const isAdmin = user?.role?.level == "admin" && adminApps.length > 0;
+    const isSuperadmin = user?.role?.level === "superadmin";
+    const managedApps = adminApps.map(
+        (adminApp) => dataApp.find((app) => app.id === adminApp.id) ?? adminApp
+    );
 
     const filteredApps = useMemo(() => {
-        const q = query.trim().toLowerCase()
-        if (!q) return dataApp
-        return dataApp.filter(app =>
-            (app.name ?? '').toLowerCase().includes(q) ||
-            (app.desc ?? '').toLowerCase().includes(q) ||
-            (app.pic ?? '').toLowerCase().includes(q)
-        )
-    }, [dataApp, query])
+        const q = query.trim().toLowerCase();
+        if (!q) return dataApp;
+        return dataApp.filter(
+            (app) =>
+                (app.name ?? "").toLowerCase().includes(q) ||
+                (app.desc ?? "").toLowerCase().includes(q) ||
+                (app.pic ?? "").toLowerCase().includes(q)
+        );
+    }, [dataApp, query]);
+
+    const internalApps = useMemo(
+        () => filteredApps.filter((app) => !app.link?.toLowerCase().includes("http")),
+        [filteredApps]
+    );
+
+    const externalApps = useMemo(
+        () => filteredApps.filter((app) => Boolean(app.link?.toLowerCase().includes("http"))),
+        [filteredApps]
+    );
 
     return (
-        <div className="flex flex-col">
-            {isAdmin &&
-                <div className="mb-6 rounded-2xl bg-white p-6 shadow md:p-8">
+        <div className="flex flex-col gap-6">
+            {isAdmin && (
+                <div className="rounded-2xl bg-white p-6 shadow md:p-8">
                     <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-4">
                         <div>
-                            <h2 className="text-lg font-bold text-gray-900 md:text-xl">Aplikasi yang Anda Kelola</h2>
-                            <p className="mt-0.5 text-sm text-gray-500">Akses panel administrator untuk aplikasi berikut.</p>
+                            <h2 className="text-lg font-bold text-gray-900 md:text-xl">
+                                Aplikasi yang Anda Kelola
+                            </h2>
+                            <p className="mt-0.5 text-sm text-gray-500">
+                                Akses panel administrator untuk aplikasi berikut.
+                            </p>
                         </div>
                         <span className="rounded-full bg-gray-900 px-3 py-1 text-xs font-semibold text-white">
                             {adminApps.length} aplikasi
@@ -96,25 +120,50 @@ export default function OurApps({
 
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                         {managedApps.map((app, index) => (
-                            <CardApp key={index} appData={app} isAdmin={true} />
+                            <CardApp
+                                key={app.id ?? index}
+                                appData={app}
+                                isAdmin={true}
+                                onAppClick={handleOptimisticClick}
+                            />
                         ))}
                     </div>
                 </div>
-            }
+            )}
 
+            {/* CARD 1 (ATAS): APLIKASI INTERNAL */}
             <div className="rounded-2xl bg-white p-6 shadow md:p-8">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
                     <div>
-                        <h2 className="text-lg font-bold text-gray-900 md:text-xl">Aplikasi Kami</h2>
+                        <div className="flex items-center gap-2.5">
+                            <h2 className="text-lg font-bold text-gray-900 md:text-xl">
+                                Aplikasi Internal
+                            </h2>
+                            {!isLoading && (
+                                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                    {internalApps.length} modul
+                                </span>
+                            )}
+                        </div>
                         <p className="mt-0.5 text-sm text-gray-500">
-                            Kumpulan aplikasi internal BBPOM di Mataram.
-                            {!isLoading && dataApp.length > 0 && ` Tersedia ${dataApp.length} aplikasi.`}
+                            Kumpulan modul internal terintegrasi BBPOM di Mataram.
                         </p>
                     </div>
 
                     <div className="relative w-full sm:w-64">
-                        <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        <svg
+                            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={2}
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M21 21l-4.35-4.35M17 10a7 7 0 11-14 0 7 7 0 0114 0z"
+                            />
                         </svg>
                         <input
                             type="text"
@@ -129,22 +178,76 @@ export default function OurApps({
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                     {isLoading
                         ? Array.from({ length: 6 }).map((_, i) => <CardSkeleton key={i} />)
-                        : filteredApps.map((app, index) => (
-                            <CardApp key={index} appData={app} isSuperadmin={isSuperadmin} />
-                        ))
-                    }
+                        : internalApps.map((app, index) => (
+                              <CardApp
+                                  key={app.id ?? index}
+                                  appData={app}
+                                  isSuperadmin={isSuperadmin}
+                                  onAppClick={handleOptimisticClick}
+                              />
+                          ))}
                 </div>
 
-                {!isLoading && filteredApps.length === 0 && (
-                    <div className="py-12 text-center">
+                {!isLoading && internalApps.length === 0 && (
+                    <div className="py-10 text-center">
                         <p className="text-sm font-medium text-gray-700">
-                            {dataApp.length === 0 ? 'Belum ada aplikasi yang terdaftar.' : `Tidak ada aplikasi yang cocok dengan "${query}".`}
+                            {dataApp.length === 0
+                                ? "Belum ada aplikasi internal yang terdaftar."
+                                : `Tidak ada aplikasi internal yang cocok dengan "${query}".`}
                         </p>
-                        {dataApp.length > 0 && (
-                            <button onClick={() => setQuery("")} className="mt-2 text-sm font-semibold text-sky-600 hover:underline">
+                        {query && (
+                            <button
+                                type="button"
+                                onClick={() => setQuery("")}
+                                className="mt-2 text-sm font-semibold text-sky-600 hover:underline"
+                            >
                                 Reset pencarian
                             </button>
                         )}
+                    </div>
+                )}
+            </div>
+
+            {/* CARD 2 (BAWAH): APLIKASI EKSTERNAL */}
+            <div className="rounded-2xl bg-white p-6 shadow md:p-8">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                    <div>
+                        <div className="flex items-center gap-2.5">
+                            <h2 className="text-lg font-bold text-gray-900 md:text-xl">
+                                Aplikasi Eksternal
+                            </h2>
+                            {!isLoading && (
+                                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                                    {externalApps.length} aplikasi
+                                </span>
+                            )}
+                        </div>
+                        <p className="mt-0.5 text-sm text-gray-500">
+                            Tautan aplikasi dan layanan eksternal terkait BBPOM di Mataram.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                    {isLoading
+                        ? Array.from({ length: 2 }).map((_, i) => <CardSkeleton key={i} />)
+                        : externalApps.map((app, index) => (
+                              <CardApp
+                                  key={app.id ?? index}
+                                  appData={app}
+                                  isSuperadmin={isSuperadmin}
+                                  onAppClick={handleOptimisticClick}
+                              />
+                          ))}
+                </div>
+
+                {!isLoading && externalApps.length === 0 && (
+                    <div className="py-10 text-center">
+                        <p className="text-sm font-medium text-gray-700">
+                            {dataApp.length === 0
+                                ? "Belum ada aplikasi eksternal yang terdaftar."
+                                : `Tidak ada aplikasi eksternal yang cocok dengan "${query}".`}
+                        </p>
                     </div>
                 )}
             </div>

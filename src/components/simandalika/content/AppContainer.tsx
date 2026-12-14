@@ -1,4 +1,5 @@
 import { AppData } from '@/types/app-data';
+import { trackSiteClick } from '@/utils/siteClicks';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSelector } from 'react-redux';
@@ -130,6 +131,7 @@ const AppContainer = ({ appData }: { appData: AppData }) => {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackSiteClick(appData.id, slug)}
                 aria-label={`Kunjungi ${appData.name}`}
                 className="block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-bpom-green focus-visible:ring-offset-2"
             >
@@ -141,6 +143,7 @@ const AppContainer = ({ appData }: { appData: AppData }) => {
     return (
         <Link
             href={href}
+            onClick={() => trackSiteClick(appData.id, slug)}
             aria-label={`Kunjungi ${appData.name}`}
             className="block h-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-bpom-green focus-visible:ring-offset-2"
         >
