@@ -241,17 +241,20 @@ export default function VerifSukuCadangPercepat() {
                         {listBarangPermintaan.length === 0 ? (
                             <li className="text-gray-500">Tidak ada barang dalam permintaan ini.</li>
                         ) : (
-                            listBarangPermintaan.map((item: any, index: number) => (
+                            listBarangPermintaan.map((item: any, index: number) => {
+                                const sc = item.suku_cadang || item.sukuCadang;
+                                return (
                                 <li key={index} className="my-1 py-1 px-2 w-fit rounded">
-                                    {`${item.sukuCadang?.name} (Stok: ${item.sukuCadang?.stock})`}
+                                    {`${sc?.name || 'Nama tidak tersedia'} (Stok: ${sc?.stock ?? '-'})`}
                                     <div className="text-xs [&>span]:mr-1">
                                         <span className="badge badge-soft badge-primary">Jumlah Permintaan : {item.jumlahpermintaan}</span>
                                         <span className="badge badge-soft badge-primary">Jumlah Realisasi : {item.jumlahrealisasi || '-'}</span>
-                                        <span className="badge badge-soft badge-primary">Satuan : {item.sukuCadang?.satuan || '-'}</span>
+                                        <span className="badge badge-soft badge-primary">Satuan : {sc?.satuan || '-'}</span>
                                         <span className="badge badge-soft badge-primary">Ket : {item.keterangan || '-'}</span>
                                     </div>
                                 </li>
-                            ))
+                                );
+                            })
                         )}
                     </ul>
                 </ModalGeneral>

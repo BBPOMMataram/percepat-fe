@@ -351,17 +351,20 @@ export default function AdminSukuCadangPercepat() {
 
                 <ul className="max-h-96 overflow-y-auto list-decimal list-inside">
                     {
-                        listBarangPermintaan.map((item: any, index: number) => (
+                        listBarangPermintaan.map((item: any, index: number) => {
+                            const sc = item.suku_cadang || item.sukuCadang;
+                            return (
                             <li key={index} className="my-1 py-1 px-2 w-fit rounded">
-                                {item.sukuCadang ? `${item.sukuCadang.name} (Stok: ${item.sukuCadang.stock})` : `Barang tidak ditemukan (ID: ${item.suku_cadang_id || '-'})`}
+                                {sc ? `${sc.name} (Stok: ${sc.stock ?? '-'})` : `Barang tidak ditemukan (ID: ${item.suku_cadang_id || '-'})`}
                                 <div className="text-xs [&>span]:mr-1">
                                     <span className="badge badge-soft badge-primary">Jumlah Permintaan : {item.jumlahpermintaan}</span>
                                     <span className="badge badge-soft badge-primary">Jumlah Realisasi : {item.jumlahrealisasi || '-'}</span>
-                                    <span className="badge badge-soft badge-primary">Satuan : {item.sukuCadang?.satuan || '-'}</span>
+                                    <span className="badge badge-soft badge-primary">Satuan : {sc?.satuan || '-'}</span>
                                     <span className="badge badge-soft badge-primary">Ket : {item.keterangan || '-'}</span>
                                 </div>
                             </li>
-                        ))
+                            );
+                        })
                     }
                 </ul>
             </ModalGeneral>
@@ -392,9 +395,11 @@ export default function AdminSukuCadangPercepat() {
                     {listBarangPermintaan.length === 0 ? (
                         <li className="text-gray-500">Tidak ada barang dalam permintaan ini.</li>
                     ) : (
-                        listBarangPermintaan.map((item: any, index: number) => (
+                        listBarangPermintaan.map((item: any, index: number) => {
+                            const sc = item.suku_cadang || item.sukuCadang;
+                            return (
                             <li key={index} className="my-1 py-1 px-2 w-fit rounded">
-                                {item.sukuCadang ? `${item.sukuCadang.name} (Stok: ${item.sukuCadang.stock})` : `Barang tidak ditemukan (ID: ${item.suku_cadang_id || '-'})`}
+                                {sc ? `${sc.name} (Stok: ${sc.stock ?? '-'})` : `Barang tidak ditemukan (ID: ${item.suku_cadang_id || '-'})`}
                                 <span className="ml-4">
                                     <label htmlFor={`realisasi-${index}`} className="text-secondary">Realisasi : </label>
                                     <input
@@ -416,12 +421,13 @@ export default function AdminSukuCadangPercepat() {
                                 <div className="text-xs [&>span]:mr-1">
                                     <span className="badge badge-soft badge-primary">Jumlah Permintaan : {item.jumlahpermintaan}</span>
                                     <span className="badge badge-soft badge-primary">Jumlah Realisasi : {item.jumlahrealisasi || '-'}</span>
-                                    <span className="badge badge-soft badge-primary">Satuan : {item.sukuCadang?.satuan || '-'}</span>
+                                    <span className="badge badge-soft badge-primary">Satuan : {sc?.satuan || '-'}</span>
                                     <span className="badge badge-soft badge-primary">Ket : {item.keterangan || '-'}</span>
                                 </div>
 
                             </li>
-                        ))
+                            );
+                        })
                     )}
                 </ul>
 

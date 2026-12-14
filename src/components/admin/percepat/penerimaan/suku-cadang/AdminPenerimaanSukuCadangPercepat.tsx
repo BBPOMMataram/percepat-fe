@@ -152,7 +152,7 @@ export default function AdminPenerimaanSukuCadangPercepat() {
                                 data?.data?.map((item: any, index: number) => (
                                     <tr key={item.id}>
                                         <td>{rowNumber(index)}</td>
-                                        <td>{item.sukuCadang?.name}</td>
+                                        <td>{(item.suku_cadang || item.sukuCadang)?.name || '-'}</td>
                                         <td>{item.jumlah}</td>
                                         <td>{item.vendor}</td>
                                         <td>{item.created_at ? dayjs(item.created_at).format("DD MMM YYYY") : '-'}</td>

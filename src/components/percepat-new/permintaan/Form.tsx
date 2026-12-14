@@ -85,7 +85,7 @@ function FormPermintaanPercepat() {
                     if (editType === 'suku-cadang' || editType === 'suku cadang') mappedJenis = "suku_cadang";
 
                     const items = data.listBarang.map((it: any) => {
-                        const barang = it.barang || it.atk || it.sukuCadang || it.bakuPembanding || it.baku_pembanding || {};
+                        const barang = it.barang || it.atk || it.suku_cadang || it.sukuCadang || it.baku_pembanding || it.bakuPembanding || {};
                         return {
                             id: barang.id,
                             kode_baru: barang.kode_baru || "",

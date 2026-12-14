@@ -98,8 +98,9 @@ export default function AdminPenerimaanFormSukuCadangPercepat({ open, onClose, i
                 jumlah: initialData.jumlah ?? "",
                 vendor: initialData.vendor || "",
             });
-            setSelectedSukuCadang(initialData.sukuCadang);
-            setSearchTerm(initialData.sukuCadang?.name || "");
+            const sc = initialData.suku_cadang || initialData.sukuCadang || null;
+            setSelectedSukuCadang(sc);
+            setSearchTerm(sc?.name || "");
             if (initialData.created_at) {
                 setTglTerimaSelected(dayjs(initialData.created_at).format("YYYY-MM-DD"));
             }
