@@ -33,7 +33,7 @@ export default function AdminSuper() {
 
     const cards = [
         { label: "Total Users", value: stats?.total_users, bg: "bg-primary text-primary-content", href: "/admin/super/users" },
-        { label: "Aplikasi (Sites)", value: stats?.total_sites, bg: "bg-secondary text-secondary-content", href: "/admin/super/users" },
+        { label: "Aplikasi (Sites)", value: stats?.total_sites, bg: "bg-secondary text-secondary-content", href: "/admin/super/sites" },
         { label: "Pegawai", value: stats?.total_pegawai, bg: "bg-accent text-accent-content", href: "/admin/super/users" },
         { label: "Mahasiswa", value: stats?.total_mahasiswa, bg: "bg-info text-info-content", href: "/admin/super/users" },
         { label: "Admin", value: stats?.total_admin, bg: "bg-warning text-warning-content", href: "/admin/super/users" },

@@ -2,9 +2,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSelector } from "react-redux";
+import { RootState } from "@/redux/store";
 
 export default function SidebarAdminSuper() {
     const pathname = usePathname();
+    const { user } = useSelector((state: RootState) => state.auth);
+    // menu Data Aplikasi hanya untuk superadmin (admin Best Employee juga bisa membuka /admin/super)
+    const isSuperadmin = user?.role?.level === "superadmin";
 
     const isActive = (path: string) => pathname === path ?
         "bg-bpom-blue text-gray-100" :
@@ -27,6 +32,14 @@ export default function SidebarAdminSuper() {
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Data User</span>
             </Link>
+            {isSuperadmin && (
+                <Link href={'/admin/super/sites'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/sites')}`} data-tip="Data Aplikasi (Sites)">
+                    <span className="material-symbols-outlined">
+                        web
+                    </span>
+                    <span className="hidden lg:block whitespace-nowrap">Data Aplikasi</span>
+                </Link>
+            )}
             <Link href={'/admin/super/notifikasi'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/notifikasi')}`} data-tip="Notifikasi Telegram">
                 <span className="material-symbols-outlined">
                     notifications

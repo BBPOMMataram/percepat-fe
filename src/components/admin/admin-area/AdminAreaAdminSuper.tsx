@@ -10,6 +10,7 @@ import AdminSuper from "../super/AdminSuper";
 import AdminNotifikasiSuper from "../super/notifikasi/AdminNotifikasiSuper";
 import AdminSettingsBestEmployee from "../super/settings/AdminSettingsBestEmployee";
 import AdminUserAdminSuper from "../super/users/AdminUserAdminSuper";
+import AdminSitesSuper from "../super/sites/AdminSitesSuper";
 import SidebarAdminSuper from "./sidebar/SidebarAdminSuper";
 
 export default function AdminAreaAdminSuper() {
@@ -34,9 +35,14 @@ export default function AdminAreaAdminSuper() {
             const isAdmin = user.role?.level === 'admin' && isAdminThisSite
             if (!isAdmin && !isSuperadmin) {
                 router.replace('/unauthorized');
+                return;
+            }
+            // CRUD Data Aplikasi (sites) khusus superadmin
+            if (pathname === '/admin/super/sites' && !isSuperadmin) {
+                router.replace('/unauthorized');
             }
         }
-    }, [user, router]);
+    }, [user, router, pathname]);
 
     return (
         <main className="flex h-screen bg-gray-100 w-full">
@@ -53,6 +59,10 @@ export default function AdminAreaAdminSuper() {
                     {
                         pathname === '/admin/super/users' && user &&
                         <AdminUserAdminSuper />
+                    }
+                    {
+                        pathname === '/admin/super/sites' && user?.role?.level === 'superadmin' &&
+                        <AdminSitesSuper />
                     }
                     {
                         pathname === '/admin/super/notifikasi' && user &&
