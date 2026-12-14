@@ -136,7 +136,7 @@ export default function MainSimpelBmn() {
                                         className="btn btn-outline btn-primary btn-sm rounded-xl mt-2 gap-2 px-5 bg-white/80 hover:bg-primary hover:text-white"
                                     >
                                         <span className="material-symbols-outlined !text-[18px]">menu_book</span>
-                                        BUKU PANDUAN (HANDBOOK) SIMPEL BMN
+                                        BUKU PANDUAN SIMPEL BMN
                                     </Link>
 
                                     <dialog id="my_modal_2" className="modal" ref={modalTrackingRef}>
