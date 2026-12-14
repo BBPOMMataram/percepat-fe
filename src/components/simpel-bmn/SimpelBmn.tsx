@@ -73,7 +73,9 @@ export default function MainSimpelBmn() {
                             animate={{ x: 0 }}
                             transition={{ delay: .5 }}
                         >
-                            <Image src={"/assets/images/bpom.webp"} alt="Background simpel bmn" priority width={150} height={150} className="w-40 mb-10" />
+                            <Link href="/" title="Kembali ke Halaman Utama" className="inline-block transition-transform hover:scale-105">
+                                <Image src={"/assets/images/bpom.webp"} alt="Background simpel bmn" priority width={150} height={150} className="w-40 mb-10" />
+                            </Link>
                         </motion.div>
                         <motion.h1
                             initial={{ opacity: 0 }}

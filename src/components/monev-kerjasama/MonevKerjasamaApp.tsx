@@ -732,13 +732,17 @@ export default function MonevKerjasamaApp() {
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#0f2a43] to-[#0f172a] p-5 font-sans">
         <div className="w-full max-w-[420px] rounded-2xl bg-white p-8 shadow-2xl">
           <div className="mb-6 text-center">
-            <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5 shadow-md ring-1 ring-slate-200">
+            <Link
+              href="/"
+              title="Kembali ke Halaman Utama"
+              className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl bg-white p-1.5 shadow-md ring-1 ring-slate-200 transition-transform hover:scale-105"
+            >
               <img
                 src="/assets/images/bpomri_without_label.png"
                 alt="Logo BPOM"
                 className="h-full w-full object-contain"
               />
-            </div>
+            </Link>
             <h1 className="text-[20px] font-extrabold tracking-tight text-slate-900">
               Monev Kerja Sama
             </h1>
@@ -921,13 +925,17 @@ export default function MonevKerjasamaApp() {
         }`}
       >
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-sm">
+          <Link
+            href="/"
+            title="Kembali ke Halaman Utama"
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-1 shadow-sm transition-transform hover:scale-105"
+          >
             <img
               src="/assets/images/bpomri_without_label.png"
               alt="Logo BPOM"
               className="h-full w-full object-contain"
             />
-          </div>
+          </Link>
           <div className="min-w-0">
             <div className="truncate text-[14px] font-bold tracking-tight text-white">
               Monev Kerja Sama

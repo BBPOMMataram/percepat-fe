@@ -1,6 +1,6 @@
 "use client";
 
-import LogoutBtn from "@/components/main/LogoutBtn";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 import NotificationBell from "@/components/simandalika/hero/NotificationBell";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { getUserPhotoUrl } from "@/utils/userPhoto";
@@ -79,43 +79,7 @@ export default function NavBarSiapMelayani() {
                     <>
                         <div className="flex items-center gap-3">
                             <NotificationBell compact />
-                            <div className="dropdown dropdown-end">
-                                <div tabIndex={0} role="button" className="btn btn-ghost btn-circle avatar">
-                                    <div className="w-10">
-                                        {/* Profile photos may come from a runtime-configured auth host. */}
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            className="h-10 w-10 rounded-full object-cover"
-                                            alt="User's profile picture"
-                                            src={getUserPhotoUrl(user.photo_path)}
-                                            onError={(event) => {
-                                                event.currentTarget.src = "/assets/images/noimage.svg";
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-                                <ul
-                                    tabIndex={0}
-                                    className="menu dropdown-content bg-base-100 rounded-box z-1 mt-3 max-w-fit p-2 shadow">
-                                    <li>
-                                        <a className="whitespace-nowrap font-semibold flex flex-col gap-0 items-start">
-                                            <span>{`${user.employee?.gelar_depan || ""} ${user.name} ${user.employee?.gelar_belakang || ""}`}</span>
-                                            {/* if student */}
-                                            {user.student ? (<span className="whitespace-nowrap text-[.6rem] text-gray-500">NIM: {user.student.nim} </span>) : null}
-                                            {user.student ? (<span className="whitespace-nowrap text-[.6rem] text-gray-500">{user.student.university} </span>) : null}
-                                            {/* if employee */}
-                                            {user.employee ? (<span className="whitespace-nowrap text-[.6rem] text-gray-500">NIP: {user.employee.nip} </span>) : null}
-                                            {user.employee ? (<span className="whitespace-nowrap text-[.6rem] text-gray-500">{user.employee.unit_kerja} </span>) : null}
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <Link href={'/profile'}>Profile</Link>
-                                    </li>
-                                    <li className="mt-2 w-fit">
-                                        <LogoutBtn />
-                                    </li>
-                                </ul>
-                            </div>
+                            <UserProfileDropdown user={user} size={38} />
                         </div>
                     </>
                 ) : (

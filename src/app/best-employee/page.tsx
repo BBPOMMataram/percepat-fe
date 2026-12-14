@@ -40,13 +40,15 @@ export default function BestEmployeePage() {
                         transition={{ duration: 1.2, delay: 0.2, type: "spring", bounce: 0.3 }}
                         className="flex flex-col items-center space-y-4"
                     >
-                        <Image
-                            src="/assets/images/bpom.webp"
-                            alt="BPOM Logo"
-                            width={120}
-                            height={120}
-                            className="mb-4"
-                        />
+                        <Link href="/" title="Kembali ke Halaman Utama" className="inline-block transition-transform hover:scale-105">
+                            <Image
+                                src="/assets/images/bpom.webp"
+                                alt="BPOM Logo"
+                                width={120}
+                                height={120}
+                                className="mb-4"
+                            />
+                        </Link>
                         <h2
                             className="text-xl md:text-3xl font-medium bg-gradient-to-r from-blue-200 via-purple-200 to-pink-200 bg-clip-text text-transparent"
                             style={{

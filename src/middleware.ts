@@ -47,6 +47,7 @@ export async function middleware(req: NextRequest) {
   // ini untuk logika tambahan jika diperlukan nanti
   const protectedPaths = [
     "/admin",
+    "/dashboard",
     "/profile",
     "/settings",
     "/our-apps",

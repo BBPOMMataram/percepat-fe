@@ -18,7 +18,9 @@ export default function SidebarSismora() {
 
     return (
         <aside className="w-16 lg:w-52 bg-white flex flex-col items-center py-3 gap-4 shadow-xl px-2">
-            <Image src="/assets/images/bpom.webp" alt="Icon BPOM" width={100} height={100} priority className="mx-auto w-16 h-auto p-2" />
+            <Link href="/" title="Kembali ke Halaman Utama" className="block transition-transform hover:scale-105">
+                <Image src="/assets/images/bpom.webp" alt="Icon BPOM" width={100} height={100} priority className="mx-auto w-16 h-auto p-2" />
+            </Link>
             <Link href={'/sismora'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/sismora', true)}`} data-tip="Dashboard">
                 <span className="material-symbols-outlined">
                     apps

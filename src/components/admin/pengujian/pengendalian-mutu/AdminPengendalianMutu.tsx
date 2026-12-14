@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { getUserPhotoUrl } from "@/utils/userPhoto";
-import LogoutBtn from "@/components/main/LogoutBtn";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 import {
     fetchAllMasterPenyelia,
     createMasterPenyelia,
@@ -360,13 +360,15 @@ export default function AdminPengendalianMutu() {
             <header className="sticky top-0 z-30 border-b border-slate-200 bg-white shadow-xs">
                 <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
                     <div className="flex min-w-0 items-center gap-3">
-                        <Image
-                            src="/assets/images/bpomri_without_label.png"
-                            alt="Logo BBPOM"
-                            width={80}
-                            height={60}
-                            className="h-10 w-auto object-contain"
-                        />
+                        <Link href="/" title="Kembali ke Halaman Utama" className="shrink-0 transition-transform hover:scale-105">
+                            <Image
+                                src="/assets/images/bpomri_without_label.png"
+                                alt="Logo BBPOM"
+                                width={80}
+                                height={60}
+                                className="h-10 w-auto object-contain"
+                            />
+                        </Link>
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
@@ -396,40 +398,7 @@ export default function AdminPengendalianMutu() {
                             {authLoading ? (
                                 <span className="text-xs text-slate-400">Memuat...</span>
                             ) : user ? (
-                                <div className="dropdown dropdown-end">
-                                    <button
-                                        type="button"
-                                        tabIndex={0}
-                                        className="btn btn-ghost btn-circle avatar"
-                                        aria-label="Menu profil"
-                                    >
-                                        <div className="relative w-9 rounded-full ring-2 ring-slate-200">
-                                            <Image
-                                                fill
-                                                priority
-                                                unoptimized
-                                                className="rounded-full object-cover"
-                                                alt="Foto profil pengguna"
-                                                src={getUserPhotoUrl(user?.photo_path)}
-                                            />
-                                        </div>
-                                    </button>
-                                    <ul
-                                        tabIndex={0}
-                                        className="menu menu-sm dropdown-content mt-3 z-50 w-52 rounded-box bg-base-100 p-2 shadow-lg"
-                                    >
-                                        <li className="menu-title px-4 py-2">
-                                            <span className="font-bold text-slate-800">{user.name}</span>
-                                            <span className="text-xs font-normal text-slate-500">
-                                                {typeof user.role === "string" ? user.role : (user.role as any)?.name || "Administrator"}
-                                            </span>
-                                        </li>
-                                        <div className="divider my-1"></div>
-                                        <li>
-                                            <LogoutBtn />
-                                        </li>
-                                    </ul>
-                                </div>
+                                <UserProfileDropdown user={user} size={36} />
                             ) : null}
                         </div>
                     </div>

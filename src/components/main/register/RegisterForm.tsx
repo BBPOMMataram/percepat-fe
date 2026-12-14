@@ -99,7 +99,9 @@ export default function RegisterForm() {
     return (
         <div className="flex min-h-screen items-center justify-center">
             <div className="w-full max-w-lg rounded-2xl p-6 shadow-xl bg-white/70 font-serif my-4 overflow-auto max-h-[calc(100vh-2rem)] pr-8">
-                <Image src="/assets/images/bpom.webp" alt="Icon BPOM" width={100} height={100} priority className="mx-auto mb-6 w-auto h-auto" />
+                <Link href="/" title="Kembali ke Halaman Utama" className="block w-fit mx-auto transition-transform hover:scale-105">
+                    <Image src="/assets/images/bpom.webp" alt="Icon BPOM" width={100} height={100} priority className="mx-auto mb-6 w-auto h-auto" />
+                </Link>
                 <h1 className="text-center text-2xl font-bold tracking-wide">REGISTER FORM</h1>
                 <p className="text-center mb-4 text-gray-500">Balai Besar POM di Mataram</p>
 

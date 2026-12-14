@@ -32,13 +32,15 @@ const MainSimako = () => {
             </div>
 
             <div className="relative z-10 flex flex-col items-center justify-center min-h-screen px-4 py-16 text-center text-white">
-                <Image
-                    src="/assets/images/bpom.webp"
-                    alt="BPOM Logo"
-                    width={120}
-                    height={120}
-                    className="mb-10"
-                />
+                <Link href="/" title="Kembali ke Halaman Utama" className="inline-block transition-transform hover:scale-105">
+                    <Image
+                        src="/assets/images/bpom.webp"
+                        alt="BPOM Logo"
+                        width={120}
+                        height={120}
+                        className="mb-10"
+                    />
+                </Link>
                 {/* Floating badge */}
                 {/* <motion.div
                     initial={{ opacity: 0, y: -50, scale: 0.8 }}

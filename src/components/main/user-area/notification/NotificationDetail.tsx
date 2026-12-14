@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock, ExternalLink } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, CheckCircle2, Clock, ExternalLink, Trash2 } from "lucide-react";
 import { Icon } from "@iconify/react";
 import api from "@/utils/axios";
 import type { User } from "@/types/auth";
@@ -23,18 +23,33 @@ interface NotificationDetailData {
 function formatModuleLabel(mod?: string | null): string {
     const trimmed = (mod || "").trim();
     if (!trimmed) return "";
-    if (trimmed.toLowerCase() === "admin-super") return "Admin BPOM";
+    if (trimmed.toLowerCase() === "admin-super") return "Umum";
     return trimmed;
 }
 
 export default function NotificationDetail({ user }: { user: User }) {
     const params = useParams();
+    const router = useRouter();
     const id = String(params?.id || "");
     const authUrl = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH || "http://localhost:8000";
 
     const [notification, setNotification] = useState<NotificationDetailData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+
+    const handleDelete = async () => {
+        if (!id || isDeleting) return;
+        setIsDeleting(true);
+        try {
+            await api.delete(`${authUrl}/api/notifications/${id}`);
+            window.dispatchEvent(new CustomEvent("bpom:notifications-updated"));
+            router.push("/notification");
+        } catch (error) {
+            console.error("Gagal menghapus notifikasi:", error);
+            setIsDeleting(false);
+        }
+    };
 
     useEffect(() => {
         if (!user || !id) return;
@@ -95,6 +110,17 @@ export default function NotificationDetail({ user }: { user: User }) {
                     <ArrowLeft className="h-4 w-4" />
                     Semua Notifikasi
                 </Link>
+                {notification && (
+                    <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={handleDelete}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition disabled:opacity-50 cursor-pointer"
+                    >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {isDeleting ? "Menghapus..." : "Hapus Notifikasi"}
+                    </button>
+                )}
             </div>
 
             {isLoading ? (

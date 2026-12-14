@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { ClipboardCheck, ListChecks } from "lucide-react";
-import LogoutBtn from "@/components/main/LogoutBtn";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { getUserPhotoUrl } from "@/utils/userPhoto";
 
@@ -39,33 +39,7 @@ export default function PengendalianMutuShell({ children }: PengendalianMutuShel
                             {loading ? (
                                 <span className="px-2 text-sm text-slate-500">Memuat...</span>
                             ) : user ? (
-                                <div className="dropdown dropdown-end">
-                                    <button type="button" tabIndex={0} className="btn btn-ghost btn-circle avatar" aria-label="Buka menu profil">
-                                        <div className="relative w-10">
-                                            <Image
-                                                fill
-                                                priority
-                                                unoptimized
-                                                className="rounded-full object-cover"
-                                                alt="Foto profil pengguna"
-                                                src={getUserPhotoUrl(user.photo_path)}
-                                            />
-                                        </div>
-                                    </button>
-                                    <ul tabIndex={0} className="menu dropdown-content z-50 mt-3 w-64 rounded-box bg-base-100 p-2 shadow-lg">
-                                        <li>
-                                            <span className="flex cursor-default flex-col items-start gap-0 whitespace-normal">
-                                                <span className="font-semibold text-slate-800">
-                                                    {[user.employee?.gelar_depan, user.name, user.employee?.gelar_belakang].filter(Boolean).join(" ")}
-                                                </span>
-                                                {user.employee?.nip && <span className="text-xs text-slate-500">NIP: {user.employee.nip}</span>}
-                                                {user.employee?.unit_kerja && <span className="text-xs text-slate-500">{user.employee.unit_kerja}</span>}
-                                            </span>
-                                        </li>
-                                        <li><Link href="/profile">Profile</Link></li>
-                                        <li className="mt-2"><LogoutBtn /></li>
-                                    </ul>
-                                </div>
+                                <UserProfileDropdown user={user} size={38} />
                             ) : (
                                 <Link href={`/login?redirectUrl=${encodeURIComponent(pathname)}`} className="rounded-lg px-3 py-2 text-sm font-semibold text-[#005baa] hover:bg-blue-50">
                                     Masuk

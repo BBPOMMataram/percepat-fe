@@ -23,14 +23,16 @@ export default function ESapa() {
             <div className="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-secondary/20 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="max-w-4xl mx-auto px-6 text-center z-10">
-                <Image
-                    src="/assets/images/bpom.webp"
-                    alt="Logo BPOM"
-                    width={130}
-                    height={130}
-                    className="mx-auto mb-8 drop-shadow-lg"
-                    priority
-                />
+                <Link href="/" title="Kembali ke Halaman Utama" className="inline-block transition-transform hover:scale-105">
+                    <Image
+                        src="/assets/images/bpom.webp"
+                        alt="Logo BPOM"
+                        width={130}
+                        height={130}
+                        className="mx-auto mb-8 drop-shadow-lg"
+                        priority
+                    />
+                </Link>
                 
                 <h1 className="text-5xl md:text-7xl font-extrabold text-base-content mb-4 font-serif tracking-tight">
                     E-SAPA

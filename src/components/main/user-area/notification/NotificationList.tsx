@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, Clock } from "lucide-react";
+import { Bell, Check, CheckCheck, Clock, Trash2 } from "lucide-react";
 import { Icon } from "@iconify/react";
 import api from "@/utils/axios";
 import type { User } from "@/types/auth";
@@ -22,7 +22,7 @@ interface NotificationItem {
 function formatModuleLabel(mod?: string | null): string {
     const trimmed = (mod || "").trim();
     if (!trimmed) return "";
-    if (trimmed.toLowerCase() === "admin-super") return "Admin BPOM";
+    if (trimmed.toLowerCase() === "admin-super") return "Umum";
     return trimmed;
 }
 
@@ -52,6 +52,35 @@ export default function NotificationList({ user }: { user: User }) {
     useEffect(() => {
         fetchNotifications();
     }, [fetchNotifications]);
+
+    const handleMarkSingleAsRead = async (e: React.MouseEvent, item: NotificationItem) => {
+        e.stopPropagation();
+        if (item.is_read) return;
+        try {
+            await api.patch(`${authUrl}/api/notifications/${item.id}/read`);
+            setNotifications((prev) =>
+                prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
+            );
+            setUnreadCount((c) => Math.max(0, c - 1));
+            window.dispatchEvent(new CustomEvent("bpom:notifications-updated"));
+        } catch (error) {
+            console.error("Gagal menandai notifikasi dibaca:", error);
+        }
+    };
+
+    const handleDeleteSingle = async (e: React.MouseEvent, item: NotificationItem) => {
+        e.stopPropagation();
+        try {
+            await api.delete(`${authUrl}/api/notifications/${item.id}`);
+            setNotifications((prev) => prev.filter((n) => n.id !== item.id));
+            if (!item.is_read) {
+                setUnreadCount((c) => Math.max(0, c - 1));
+            }
+            window.dispatchEvent(new CustomEvent("bpom:notifications-updated"));
+        } catch (error) {
+            console.error("Gagal menghapus notifikasi:", error);
+        }
+    };
 
     const handleMarkAllAsRead = async () => {
         try {
@@ -181,9 +210,30 @@ export default function NotificationList({ user }: { user: User }) {
                                 <h2 className="text-sm font-bold text-slate-900">{item.title}</h2>
                                 <p className="text-xs text-slate-600 line-clamp-2">{item.message}</p>
                             </div>
-                            {!item.is_read && (
-                                <span className="mt-2 h-2.5 w-2.5 rounded-full bg-blue-600 shrink-0" title="Belum dibaca" />
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0 self-center">
+                                {!item.is_read && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => handleMarkSingleAsRead(e, item)}
+                                        title="Tandai sudah dibaca"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+                                    >
+                                        <Check className="h-3.5 w-3.5" />
+                                        <span className="hidden sm:inline">Tandai Dibaca</span>
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={(e) => handleDeleteSingle(e, item)}
+                                    title="Hapus notifikasi"
+                                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </button>
+                                {!item.is_read && (
+                                    <span className="ml-1 h-2.5 w-2.5 rounded-full bg-blue-600 shrink-0" title="Belum dibaca" />
+                                )}
+                            </div>
                         </div>
                     ))
                 )}

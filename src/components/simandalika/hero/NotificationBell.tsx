@@ -31,7 +31,7 @@ interface NotificationItem {
 function formatModuleLabel(mod?: string | null): string {
     const trimmed = (mod || "").trim();
     if (!trimmed) return "";
-    if (trimmed.toLowerCase() === "admin-super") return "Admin BPOM";
+    if (trimmed.toLowerCase() === "admin-super") return "Umum";
     return trimmed;
 }
 
@@ -179,6 +179,37 @@ export default function NotificationBell({ compact = false }: NotificationBellPr
     const handleNotificationClick = (notif: NotificationItem) => {
         setIsOpen(false);
         router.push(`/notification/${notif.id}`);
+    };
+
+    // Tandai 1 notifikasi telah dibaca
+    const handleMarkSingleAsRead = async (e: React.MouseEvent, notif: NotificationItem) => {
+        e.stopPropagation();
+        if (notif.is_read) return;
+        try {
+            await api.patch(`${authUrl}/api/notifications/${notif.id}/read`);
+            setNotifications((prev) =>
+                prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n))
+            );
+            setUnreadCount((c) => Math.max(0, c - 1));
+            window.dispatchEvent(new CustomEvent("bpom:notifications-updated"));
+        } catch (error) {
+            console.error("Gagal menandai notifikasi dibaca:", error);
+        }
+    };
+
+    // Hapus 1 notifikasi
+    const handleDeleteSingle = async (e: React.MouseEvent, notif: NotificationItem) => {
+        e.stopPropagation();
+        try {
+            await api.delete(`${authUrl}/api/notifications/${notif.id}`);
+            setNotifications((prev) => prev.filter((n) => n.id !== notif.id));
+            if (!notif.is_read) {
+                setUnreadCount((c) => Math.max(0, c - 1));
+            }
+            window.dispatchEvent(new CustomEvent("bpom:notifications-updated"));
+        } catch (error) {
+            console.error("Gagal menghapus notifikasi:", error);
+        }
     };
 
     // Tandai semua notifikasi telah dibaca
@@ -447,13 +478,35 @@ export default function NotificationBell({ compact = false }: NotificationBellPr
                                             </p>
                                         </div>
 
-                                        {/* Titik Penanda Belum Dibaca */}
-                                        {!item.is_read && (
-                                            <span
-                                                className={`w-2 h-2 rounded-full ${colors.dot} shrink-0 mt-1.5`}
-                                                title="Belum dibaca"
-                                            />
-                                        )}
+                                        {/* Aksi per item: Tandai dibaca & Hapus */}
+                                        <div className="flex flex-col items-end gap-1.5 shrink-0">
+                                            {!item.is_read && (
+                                                <span
+                                                    className={`w-2 h-2 rounded-full ${colors.dot}`}
+                                                    title="Belum dibaca"
+                                                />
+                                            )}
+                                            <div className="flex items-center gap-1 mt-0.5">
+                                                {!item.is_read && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => handleMarkSingleAsRead(e, item)}
+                                                        title="Tandai sudah dibaca"
+                                                        className="p-1 rounded-md text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
+                                                    >
+                                                        <Icon icon="solar:check-read-linear" width={15} />
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => handleDeleteSingle(e, item)}
+                                                    title="Hapus notifikasi"
+                                                    className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                >
+                                                    <Icon icon="solar:trash-bin-minimalistic-linear" width={15} />
+                                                </button>
+                                            </div>
+                                        </div>
                                     </div>
                                 );
                             })

@@ -1,6 +1,6 @@
 "use client";
 
-import LogoutBtn from "@/components/main/LogoutBtn";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 import { getUser } from "@/features/authSlice";
 import { AppDispatch, RootState } from "@/redux/store";
 import api from "@/utils/api";
@@ -310,64 +310,7 @@ export default function NavBarSiapMelayani() {
               </Link>
             )}
 
-            <div className="dropdown dropdown-end">
-              <div
-                tabIndex={0}
-                role="button"
-                className="btn btn-ghost btn-circle avatar ring-1 ring-slate-200"
-              >
-                <div className="w-9 h-9 relative">
-                  <Image
-                    fill
-                    priority
-                    className="rounded-full object-cover"
-                    alt="User's profile picture"
-                    src={user.photo_path || "/assets/images/noimage.svg"}
-                  />
-                </div>
-              </div>
-              <ul
-                tabIndex={0}
-                className="menu dropdown-content bg-white rounded-2xl z-50 mt-3 min-w-56 p-3 shadow-lg border border-slate-100 space-y-1"
-              >
-                <li className="px-2 py-1.5 border-b border-slate-100 mb-1">
-                  <div className="flex flex-col gap-0.5 p-0 hover:bg-transparent">
-                    <span className="font-semibold text-slate-800 text-sm">{`${user.employee?.gelar_depan || ""} ${user.name} ${user.employee?.gelar_belakang || ""}`}</span>
-                    {user.student ? (
-                      <span className="text-[11px] text-slate-500">
-                        NIM: {user.student.nim}
-                      </span>
-                    ) : null}
-                    {user.student ? (
-                      <span className="text-[11px] text-slate-500">
-                        {user.student.university}
-                      </span>
-                    ) : null}
-                    {user.employee ? (
-                      <span className="text-[11px] text-slate-500">
-                        NIP: {user.employee.nip}
-                      </span>
-                    ) : null}
-                    {user.employee ? (
-                      <span className="text-[11px] text-slate-500">
-                        {user.employee.unit_kerja}
-                      </span>
-                    ) : null}
-                  </div>
-                </li>
-                <li>
-                  <Link
-                    href={"/profile"}
-                    className="rounded-xl py-2 text-sm text-slate-700"
-                  >
-                    Profile
-                  </Link>
-                </li>
-                <li className="pt-1 border-t border-slate-100">
-                  <LogoutBtn />
-                </li>
-              </ul>
-            </div>
+            <UserProfileDropdown user={user} size={36} />
           </div>
         ) : (
           <div className="flex items-center gap-2">

@@ -27,7 +27,19 @@ const CardSkeleton = () => (
     </div>
 );
 
-export default function OurApps({ user }: { user: User | null }) {
+export interface ModuleStats {
+    total: number;
+    internal: number;
+    external: number;
+}
+
+export default function OurApps({
+    user,
+    onLoadedStats,
+}: {
+    user: User | null;
+    onLoadedStats?: (stats: ModuleStats) => void;
+}) {
     const [dataApp, setDataApp] = useState<AppData[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [query, setQuery] = useState("")
@@ -35,7 +47,11 @@ export default function OurApps({ user }: { user: User | null }) {
     const fetchAppData = async () => {
         try {
             const { data } = await api(process.env.NEXT_PUBLIC_BACKEND_URL_AUTH + '/api/site')
-            setDataApp(data.data)
+            const list: AppData[] = data.data || []
+            setDataApp(list)
+            const external = list.filter((app) => Boolean(app.link?.toLowerCase().includes('http'))).length
+            const internal = list.length - external
+            onLoadedStats?.({ total: list.length, internal, external })
         } catch (error) {
             console.log("Error fetching app data:", error)
         }

@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useRouter, usePathname } from "next/navigation";
+import Link from "next/link";
 import { RootState, AppDispatch } from "@/redux/store";
 import { getUser } from "@/features/authSlice";
 import api from "@/utils/api";
@@ -70,7 +71,7 @@ export default function DashboardESemu() {
             {/* HEADER STICKY */}
             <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-50">
                 <div className="max-w-screen-xl mx-auto px-4 md:px-8 flex justify-between items-center h-20">
-                    <div className="flex items-center gap-3 md:gap-4">
+                    <Link href="/" title="Kembali ke Halaman Utama" className="flex items-center gap-3 md:gap-4 transition-opacity hover:opacity-85">
                         <img src="/assets/images/e-semu/bpomri_without_label.png" className="w-10 md:w-12 object-contain drop-shadow-sm" alt="Logo BPOM" />
                         <span className="font-black text-sm md:text-lg text-slate-800 tracking-tight hidden sm:block">
                             BALAI BESAR POM DI MATARAM
@@ -78,7 +79,7 @@ export default function DashboardESemu() {
                         <span className="font-black text-lg text-slate-800 tracking-tight sm:hidden">
                             BBPOM Mataram
                         </span>
-                    </div>
+                    </Link>
                     <div>
                         <button 
                             onClick={handleBackToMenu}

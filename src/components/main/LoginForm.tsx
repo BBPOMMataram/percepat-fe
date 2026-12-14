@@ -17,7 +17,7 @@ export default function LoginForm() {
     const searchParams = useSearchParams();
 
     const { user, loading } = useSelector((state: RootState) => state.auth);
-    const callbackUrl = searchParams.get("redirectUrl") || "/our-apps";
+    const callbackUrl = searchParams.get("redirectUrl") || "/dashboard";
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -123,14 +123,16 @@ export default function LoginForm() {
     return (
         <div className="flex min-h-screen items-center justify-center">
             <div className="w-full max-w-sm rounded-2xl p-6 shadow-xl bg-white/70 font-serif">
-                <Image
-                    src="/assets/images/bpom.webp"
-                    alt="Icon BPOM"
-                    width={100}
-                    height={100}
-                    priority
-                    className="mx-auto mb-6 w-auto h-auto"
-                />
+                <Link href="/" title="Kembali ke Halaman Utama" className="block w-fit mx-auto transition-transform hover:scale-105">
+                    <Image
+                        src="/assets/images/bpom.webp"
+                        alt="Icon BPOM"
+                        width={100}
+                        height={100}
+                        priority
+                        className="mx-auto mb-6 w-auto h-auto"
+                    />
+                </Link>
 
                 <h1 className="text-center text-2xl font-bold tracking-wide">
                     LOGIN FORM

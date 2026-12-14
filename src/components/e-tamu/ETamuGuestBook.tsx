@@ -3,6 +3,7 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import Script from "next/script";
 import api from "@/utils/api";
 import { toast } from "react-toastify";
@@ -725,7 +726,9 @@ export default function ETamuGuestBook() {
             <NavbarETamu />
 
             <header className="flex flex-col text-center items-center pt-5 mb-6">
-                <Image src="/assets/images/bpomri_without_label.png" alt="logo BPOM" width={70} height={70} className="mb-2 w-auto h-auto" priority />
+                <Link href="/" title="Kembali ke Halaman Utama" className="inline-block transition-transform hover:scale-105">
+                    <Image src="/assets/images/bpomri_without_label.png" alt="logo BPOM" width={70} height={70} className="mb-2 w-auto h-auto" priority />
+                </Link>
                 <h1 className="text-black font-bold text-3xl">E Tamu - BBPOM di Mataram</h1>
             </header>
 

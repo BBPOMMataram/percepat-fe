@@ -21,14 +21,16 @@ export default function SidebarAdminSiapMelayani() {
         <aside className="w-16 lg:w-56 bg-white flex flex-col py-3 px-2 shadow-md shrink-0 h-full border-r border-slate-100 overflow-hidden select-none">
             {/* LOGO */}
             <div className="flex flex-col items-center pb-2 border-b border-slate-100 shrink-0">
-                <Image 
-                    src="/assets/images/bpom.webp" 
-                    alt="Logo BPOM" 
-                    width={100} 
-                    height={100} 
-                    priority 
-                    className="mx-auto w-12 h-auto p-1" 
-                />
+                <Link href="/" title="Kembali ke Halaman Utama" className="block transition-transform hover:scale-105">
+                    <Image 
+                        src="/assets/images/bpom.webp" 
+                        alt="Logo BPOM" 
+                        width={100} 
+                        height={100} 
+                        priority 
+                        className="mx-auto w-12 h-auto p-1" 
+                    />
+                </Link>
             </div>
 
             {/* NAV ITEMS - NO SCROLL, CLEAN FIT */}
