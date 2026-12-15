@@ -100,6 +100,26 @@ export default function RiwayatPemeliharaanMain() {
   const [accessDeniedModal, setAccessDeniedModal] =
     useState<AccessDeniedInfo | null>(null);
 
+  // Popup Konfirmasi Modern (menggantikan browser confirm())
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const handleRunConfirm = async () => {
+    if (!confirmDialog || confirmBusy) return;
+    setConfirmBusy(true);
+    try {
+      await confirmDialog.onConfirm();
+      setConfirmDialog(null);
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
   // Pencarian & Filter Kombinasi Tabel (Bulan, Tahun, Jenis Kegiatan)
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMonth, setSelectedMonth] = useState("all");
@@ -872,35 +892,35 @@ export default function RiwayatPemeliharaanMain() {
 
   // Handler PIC: Hapus Aset Pemeliharaan
   const handleDeleteAsset = async (id: number, name: string) => {
-    if (
-      !confirm(
-        `Apakah Anda yakin ingin menghapus aset "${name}" beserta daftar petugas & riwayat pemeliharaannya?`
-      )
-    ) {
-      return;
-    }
-    try {
-      const res = await axios.delete(
-        `${SIMPEL_BMN_URL}/api/maintenance/assets/${id}`
-      );
-      if (res.data?.success) {
-        const remaining = await fetchAssetsList();
-        await fetchMasterBarangs();
-        showToast(`Aset "${name}" berhasil dihapus.`);
-        if (remaining.length > 0) {
-          await loadAssetData(remaining[0].qr_token);
-        } else {
-          setAssetInfo(EMPTY_ASSET_INFO);
-          setAssetStatus("not_found");
-          setRecords([]);
-          setOfficers([]);
-          setActiveSession(null);
+    setConfirmDialog({
+      title: "Hapus Aset Pemeliharaan?",
+      message: `Apakah Anda yakin ingin menghapus aset "${name}" beserta daftar petugas & riwayat pemeliharaannya?`,
+      confirmLabel: "Ya, Hapus Aset",
+      onConfirm: async () => {
+        try {
+          const res = await axios.delete(
+            `${SIMPEL_BMN_URL}/api/maintenance/assets/${id}`
+          );
+          if (res.data?.success) {
+            const remaining = await fetchAssetsList();
+            await fetchMasterBarangs();
+            showToast(`Aset "${name}" berhasil dihapus.`);
+            if (remaining.length > 0) {
+              await loadAssetData(remaining[0].qr_token);
+            } else {
+              setAssetInfo(EMPTY_ASSET_INFO);
+              setAssetStatus("not_found");
+              setRecords([]);
+              setOfficers([]);
+              setActiveSession(null);
+            }
+          }
+        } catch (err: any) {
+          const errMsg = err?.response?.data?.message || "Gagal menghapus aset.";
+          showToast(`⚠️ ${errMsg}`);
         }
-      }
-    } catch (err: any) {
-      const errMsg = err?.response?.data?.message || "Gagal menghapus aset.";
-      showToast(`⚠️ ${errMsg}`);
-    }
+      },
+    });
   };
 
   // Handler PIC: Tambah Petugas Berwenang (Per Kelompok Aset: 'umum' vs 'mobil')
@@ -961,29 +981,28 @@ export default function RiwayatPemeliharaanMain() {
     officerId: number,
     officerName: string
   ) => {
-    if (
-      !confirm(
-        `Apakah Anda yakin ingin mencabut kewenangan pemeliharaan dari ${officerName}?`
-      )
-    ) {
-      return;
-    }
-
-    try {
-      const res = await axios.delete(
-        `${SIMPEL_BMN_URL}/api/maintenance/officers/${officerId}`
-      );
-      if (res.data?.success) {
-        setOfficers((prev) => prev.filter((o) => o.id !== officerId));
-        setAllOfficers((prev) => prev.filter((o) => o.id !== officerId));
-        showToast(`Kewenangan petugas ${officerName} berhasil dicabut.`);
-      }
-    } catch (err) {
-      console.warn("Gagal hapus petugas:", err);
-      setOfficers((prev) => prev.filter((o) => o.id !== officerId));
-      setAllOfficers((prev) => prev.filter((o) => o.id !== officerId));
-      showToast(`Kewenangan petugas ${officerName} dicabut.`);
-    }
+    setConfirmDialog({
+      title: "Cabut Kewenangan Petugas?",
+      message: `Apakah Anda yakin ingin mencabut kewenangan pemeliharaan dari ${officerName}?`,
+      confirmLabel: "Ya, Cabut Akses",
+      onConfirm: async () => {
+        try {
+          const res = await axios.delete(
+            `${SIMPEL_BMN_URL}/api/maintenance/officers/${officerId}`
+          );
+          if (res.data?.success) {
+            setOfficers((prev) => prev.filter((o) => o.id !== officerId));
+            setAllOfficers((prev) => prev.filter((o) => o.id !== officerId));
+            showToast(`Kewenangan petugas ${officerName} berhasil dicabut.`);
+          }
+        } catch (err) {
+          console.warn("Gagal hapus petugas:", err);
+          setOfficers((prev) => prev.filter((o) => o.id !== officerId));
+          setAllOfficers((prev) => prev.filter((o) => o.id !== officerId));
+          showToast(`Kewenangan petugas ${officerName} dicabut.`);
+        }
+      },
+    });
   };
 
   // Handler Buka Form Check-in (Mengecek Kewenangan Hak Akses Petugas / PIC)
@@ -1225,26 +1244,29 @@ export default function RiwayatPemeliharaanMain() {
   // Batalkan Sesi Berjalan
   const handleCancelActiveSession = async () => {
     if (!activeSession) return;
-    if (
-      confirm(
-        "Apakah Anda yakin ingin membatalkan sesi kegiatan yang sedang berjalan ini?"
-      )
-    ) {
-      try {
-        await axios.post(
-          `${SIMPEL_BMN_URL}/api/maintenance/cancel-active-session`,
-          {
-            log_id: activeSession.id,
-          }
-        );
-        loadAssetData();
-      } catch (err) {
-        console.warn("Gagal batalkan sesi di backend:", err);
-      } finally {
-        setActiveSession(null);
-        showToast("Sesi kegiatan dibatalkan. Aset kembali ke status Siaga.");
-      }
-    }
+    const sessionId = activeSession.id;
+    setConfirmDialog({
+      title: "Batalkan Sesi Berjalan?",
+      message:
+        "Apakah Anda yakin ingin membatalkan sesi kegiatan yang sedang berjalan ini?",
+      confirmLabel: "Ya, Batalkan Sesi",
+      onConfirm: async () => {
+        try {
+          await axios.post(
+            `${SIMPEL_BMN_URL}/api/maintenance/cancel-active-session`,
+            {
+              log_id: sessionId,
+            }
+          );
+          loadAssetData();
+        } catch (err) {
+          console.warn("Gagal batalkan sesi di backend:", err);
+        } finally {
+          setActiveSession(null);
+          showToast("Sesi kegiatan dibatalkan. Aset kembali ke status Siaga.");
+        }
+      },
+    });
   };
 
   // Verifikasi / Persetujuan Digital oleh Akun PIC
@@ -1286,31 +1308,31 @@ export default function RiwayatPemeliharaanMain() {
 
   // Hapus Catatan Pemeliharaan oleh Petugas (sebelum disetujui PIC)
   const handleDeleteLog = async (id: number) => {
-    if (
-      !confirm(
-        "Apakah Anda yakin ingin menghapus catatan pemeliharaan ini? Data yang sudah dihapus tidak dapat dikembalikan."
-      )
-    ) {
-      return;
-    }
-
-    setDeletingLogId(id);
-    try {
-      const res = await axios.delete(
-        `${SIMPEL_BMN_URL}/api/maintenance/logs/${id}`
-      );
-      if (res.data?.success) {
-        await loadAssetData();
-        showToast("✓ Catatan riwayat pemeliharaan berhasil dihapus.");
-      }
-    } catch (err: any) {
-      const errMsg =
-        err?.response?.data?.message ||
-        "Gagal menghapus catatan pemeliharaan.";
-      showToast(`⚠️ ${errMsg}`);
-    } finally {
-      setDeletingLogId(null);
-    }
+    setConfirmDialog({
+      title: "Hapus Catatan Pemeliharaan?",
+      message:
+        "Apakah Anda yakin ingin menghapus catatan pemeliharaan ini? Data yang sudah dihapus tidak dapat dikembalikan.",
+      confirmLabel: "Ya, Hapus Catatan",
+      onConfirm: async () => {
+        setDeletingLogId(id);
+        try {
+          const res = await axios.delete(
+            `${SIMPEL_BMN_URL}/api/maintenance/logs/${id}`
+          );
+          if (res.data?.success) {
+            await loadAssetData();
+            showToast("✓ Catatan riwayat pemeliharaan berhasil dihapus.");
+          }
+        } catch (err: any) {
+          const errMsg =
+            err?.response?.data?.message ||
+            "Gagal menghapus catatan pemeliharaan.";
+          showToast(`⚠️ ${errMsg}`);
+        } finally {
+          setDeletingLogId(null);
+        }
+      },
+    });
   };
 
   // Daftar Tahun yang Tersedia untuk Filter
@@ -1537,6 +1559,53 @@ export default function RiwayatPemeliharaanMain() {
         previewPhoto={previewPhoto}
         onClose={() => setPreviewPhoto(null)}
       />
+
+      {/* 11b. Modal Konfirmasi Modern (Aset, Petugas, Sesi, Catatan) */}
+      {confirmDialog && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[2px] no-print print:hidden"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !confirmBusy) {
+              setConfirmDialog(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
+                <Icon icon="solar:danger-triangle-bold" width={22} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900">
+                  {confirmDialog.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  {confirmDialog.message}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmDialog(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={handleRunConfirm}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition disabled:opacity-60 cursor-pointer"
+              >
+                {confirmBusy ? "Memproses..." : confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 12. Tampilan Khusus Cetak (Lembar Kendali Resmi dengan header.png & TTD PIC Kanan) */}
       <PrintSheetView
