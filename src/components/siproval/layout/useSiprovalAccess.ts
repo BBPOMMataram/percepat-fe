@@ -15,6 +15,8 @@ export type SiprovalAccess = {
   /** Anggota Tim IKSK (diatur PIC): memakai menu Katim untuk IKSK yang ditugaskan */
   is_anggota: boolean;
   anggota_iksk_ids: number[];
+  /** Sakelar fitur Anggota Tim dari server (mati = menu Kelola Anggota disembunyikan) */
+  anggota_enabled: boolean;
 };
 
 type AccessUser = {
@@ -41,6 +43,7 @@ function fetchSiprovalAccess(userId: string): Promise<SiprovalAccess | null> {
         anggota_iksk_ids: Array.isArray(data.anggota_iksk_ids)
           ? data.anggota_iksk_ids.map((id: unknown) => Number(id)).filter((id: number) => Number.isFinite(id))
           : [],
+        anggota_enabled: Boolean(data.anggota_enabled),
       };
     })
     .catch(() => {

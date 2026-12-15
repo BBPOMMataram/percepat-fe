@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import api from "@/utils/api";
+import TmsDetailTable, { type TmsField, type TmsItem } from "../katim/table/components/TmsDetailTable";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000";
@@ -40,6 +41,14 @@ type PengujianGroup = {
   tab_title: string;
   has_month_columns: boolean;
   rows: PengujianRow[];
+  /** Rincian produk TMS (diisi di Entry Data RHPK), Januari s.d. bulan terpilih, terbaru dulu */
+  tms_details?: Array<{
+    month: number | null;
+    month_name: string | null;
+    row_label: string;
+    expected: number | null;
+    items: TmsItem[];
+  }>;
 };
 
 type PengujianSummary = {
@@ -48,6 +57,7 @@ type PengujianSummary = {
   month_name: string;
   /** Asal sampel yang ditampilkan (disaring server), mis. "DIPA BBPOM Mataram" */
   origin_label?: string;
+  tms_fields?: TmsField[];
   groups: PengujianGroup[];
 };
 
@@ -248,6 +258,25 @@ export default function PengujianSummarySection({
               </tbody>
             </table>
           </div>
+          {(activeGroup.tms_details?.length ?? 0) > 0 && (
+            <div className="space-y-4 border-t border-slate-100 px-5 py-4">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">Rincian Produk TMS</h4>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Hasil cek label produk TMS{summary?.origin_label ? ` sampel ${summary.origin_label}` : ""}, s.d.{" "}
+                  {monthTitle}.
+                </p>
+              </div>
+              {activeGroup.tms_details!.map((d) => (
+                <div key={`${d.month}-${d.row_label}`}>
+                  <p className="mb-1.5 text-xs font-bold text-slate-800">
+                    {d.month_name ? titleCase(d.month_name) : "-"} · TMS {d.expected ?? 0}
+                  </p>
+                  <TmsDetailTable fields={summary?.tms_fields || []} items={d.items} expected={d.expected} compact />
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-2.5 text-[11px] text-slate-500">
             <span className="truncate">Sumber: {activeGroup.document}</span>
             {tabHref && (

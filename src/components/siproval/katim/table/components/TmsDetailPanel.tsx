@@ -8,6 +8,7 @@ import {
   type TmsDetailItem,
   type TmsDetailTarget,
 } from "../services/rhpkApiService";
+import TmsDetailTable from "./TmsDetailTable";
 
 /**
  * Rincian produk TMS untuk tab "Data detil Pengujian" (baris DIPA BBPOM Mataram).
@@ -48,6 +49,8 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
   const [formError, setFormError] = useState("");
   // Kesalahan server (mis. migrasi belum dijalankan) ditampilkan, bukan disembunyikan
   const [loadError, setLoadError] = useState("");
+  // Daftar produk per bulan: tampil terbuka bila sudah ada rinciannya, bisa disembunyikan per bulan
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // Angka TMS terakhir per sel, untuk membuka formulir otomatis saat angkanya bertambah
   const lastExpected = useRef<Record<string, number | null> | null>(null);
 
@@ -162,8 +165,10 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
             const expected = t.expected ?? 0;
             const complete = t.filled === expected && expected > 0;
             const over = t.filled > expected;
+            const showList = t.filled > 0 && !collapsed[keyOf(t)];
             return (
-              <li key={keyOf(t)} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <li key={keyOf(t)} className="px-4 py-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm">
                   <span className="font-semibold text-slate-900">{monthLabel(t)}</span>
                   <span className="text-slate-600"> · TMS {expected}</span>
@@ -190,6 +195,22 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
                 >
                   {t.can_edit ? (complete ? "Ubah rincian" : "Isi rincian") : "Lihat rincian"}
                 </button>
+              </div>
+              {t.filled > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCollapsed((prev) => ({ ...prev, [keyOf(t)]: !prev[keyOf(t)] }))}
+                  className="mt-2 text-sm font-semibold text-[#005baa] hover:underline"
+                  aria-expanded={showList}
+                >
+                  {showList ? "Sembunyikan daftar produk" : `Tampilkan daftar produk (${t.filled})`}
+                </button>
+              )}
+              {showList && (
+                <div className="mt-2">
+                  <TmsDetailTable fields={fields} items={t.items} expected={t.expected} compact />
+                </div>
+              )}
               </li>
             );
           })}

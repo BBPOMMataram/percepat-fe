@@ -56,6 +56,8 @@ export default function KelolaAnggota() {
   const [users, setUsers] = useState<UserOption[]>([]);
   const [iksks, setIksks] = useState<IkskOption[]>([]);
   const [schemaMessage, setSchemaMessage] = useState("");
+  // Fitur Anggota Tim bisa dimatikan dari server (config siproval.anggota_enabled)
+  const [disabledMessage, setDisabledMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterIksk, setFilterIksk] = useState<number | "">("");
@@ -81,7 +83,8 @@ export default function KelolaAnggota() {
       setAnggota(Array.isArray(data.anggota) ? data.anggota : []);
       setUsers(Array.isArray(data.options?.users) ? data.options.users : []);
       setIksks(Array.isArray(data.options?.iksks) ? data.options.iksks : []);
-      setSchemaMessage(data.schema_ready === false ? data.message || "" : "");
+      setDisabledMessage(data.enabled === false ? data.message || "Fitur Anggota Tim sedang dinonaktifkan." : "");
+      setSchemaMessage(data.enabled !== false && data.schema_ready === false ? data.message || "" : "");
     } catch (err) {
       setErrorMsg(errorText(err, "Gagal memuat data anggota."));
     } finally {
@@ -244,6 +247,17 @@ export default function KelolaAnggota() {
       setErrorMsg(errorText(err, "Gagal mengeluarkan anggota."));
     }
   };
+
+  if (disabledMessage) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-bold text-slate-900">Kelola Anggota</h1>
+        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {disabledMessage}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

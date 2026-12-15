@@ -363,6 +363,9 @@ type Props = {
   actor?: Actor;
 };
 
+/** Menu PIC untuk fitur Anggota Tim; disembunyikan selama fitur dimatikan di server. */
+const ANGGOTA_MENU_URL = "/siproval/admin/kelola-anggota";
+
 /** Menu Katim yang tidak dibuka untuk Anggota Tim IKSK (backend juga menolaknya). */
 const KATIM_ONLY_MENU_URLS = new Set(["/siproval/katim/realisasi-ro", "/siproval/katim/anggota"]);
 
@@ -375,11 +378,13 @@ export default function SidebarSiproval({ actor }: Props) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Akun dengan lebih dari satu aktor (mis. PIC yang juga TU) pindah aktor langsung dari sidebar, tanpa ke portal
-  const { resolvedActor, roles: switchableRoles, canSwitchActor, currentRoleId, isAnggotaOnly } =
+  const { resolvedActor, roles: switchableRoles, canSwitchActor, currentRoleId, isAnggotaOnly, anggotaEnabled } =
     useSiprovalActor(actor);
 
   const actorMenus = (menus[resolvedActor] ?? []).filter(
-    (menu) => !(isAnggotaOnly && resolvedActor === "katim" && KATIM_ONLY_MENU_URLS.has(menu.url)),
+    (menu) =>
+      !(isAnggotaOnly && resolvedActor === "katim" && KATIM_ONLY_MENU_URLS.has(menu.url)) &&
+      !(!anggotaEnabled && menu.url === ANGGOTA_MENU_URL),
   );
   const isCompactMenu = actorMenus.length > COMPACT_MENU_THRESHOLD;
 

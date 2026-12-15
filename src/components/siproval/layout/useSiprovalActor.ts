@@ -25,6 +25,8 @@ export type SiprovalActorState = {
   currentRoleId: SiprovalRoleId;
   /** Anggota Tim IKSK yang bukan Katim: menu Katim dibatasi (tanpa Realisasi RO & Anggota Tim). */
   isAnggotaOnly: boolean;
+  /** Fitur Anggota Tim aktif di server */
+  anggotaEnabled: boolean;
 };
 
 /**
@@ -115,5 +117,6 @@ export function useSiprovalActor(actor?: Actor): SiprovalActorState {
     canSwitchActor: roles.length > 1,
     currentRoleId: ROLE_ID_BY_ACTOR[resolvedActor],
     isAnggotaOnly,
+    anggotaEnabled: Boolean(access?.anggota_enabled),
   };
 }
