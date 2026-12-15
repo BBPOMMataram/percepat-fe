@@ -48,6 +48,8 @@ export async function middleware(req: NextRequest) {
   const protectedPaths = [
     "/admin",
     "/dashboard",
+    "/forum",
+    "/report-error",
     "/profile",
     "/settings",
     "/our-apps",
@@ -220,6 +222,8 @@ export const config = {
   matcher: [
     "/admin/:path*",
     "/profile/:path*",
+    "/forum/:path*",
+    "/report-error/:path*",
     "/our-apps/:path*",
     "/settings/:path*",
     "/siap-melayani/pengajuan-pkl/form/:path*",

@@ -56,12 +56,12 @@ export default function Sidebar() {
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Dashboard</span>
             </Link>
-            <button className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/forum')}`} data-tip="Forum">
+            <Link href={'/forum'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/forum')}`} data-tip="Forum">
                 <span className="material-symbols-outlined">
                     forum
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Forum</span>
-            </button>
+            </Link>
             <Link href={'/notification'} className={`relative flex items-center gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/notification')}`} data-tip="Notifikasi">
                 <span className="material-symbols-outlined">
                     notifications
@@ -79,12 +79,12 @@ export default function Sidebar() {
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Profil</span>
             </Link>
-            <button className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/report-error')}`} data-tip="Lapor Eror">
+            <Link href={'/report-error'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/report-error')}`} data-tip="Lapor Eror">
                 <span className="material-symbols-outlined">
                     report_gmailerrorred
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Lapor Eror</span>
-            </button>
+            </Link>
             <Link href={'/settings'} className={`mt-auto flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/settings')}`} data-tip="Pengaturan">
                 <span className="material-symbols-outlined">
                     settings

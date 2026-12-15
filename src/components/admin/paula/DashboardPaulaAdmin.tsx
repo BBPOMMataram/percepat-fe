@@ -109,19 +109,27 @@ export default function DashboardPaulaAdmin() {
         }
     }, [user, authLoading, router, pathname]);
 
+    const sortNewestFirst = (items: any[] = []) =>
+        [...items].sort((a, b) => {
+            const timeA = new Date(a?.created_at || a?.tanggal_pengajuan || a?.updated_at || 0).getTime() || 0;
+            const timeB = new Date(b?.created_at || b?.tanggal_pengajuan || b?.updated_at || 0).getTime() || 0;
+            if (timeB !== timeA) return timeB - timeA;
+            return Number(b?.id || 0) - Number(a?.id || 0);
+        });
+
     const fetchData = async () => {
         setIsLoading(true);
         try {
-            // Ambil Data Aula
+            // Ambil Data Aula (urutkan terbaru di atas)
             const resAula = await api.get(`${baseURL}/api/paula/admin/dashboard`);
-            setPengajuans(resAula.data.pengajuans || []);
-            setEditRequests(resAula.data.pengajuanEditRequests || []);
-            setPendingRequests(resAula.data.pendingPengajuan || []);
+            setPengajuans(sortNewestFirst(resAula.data.pengajuans || []));
+            setEditRequests(sortNewestFirst(resAula.data.pengajuanEditRequests || []));
+            setPendingRequests(sortNewestFirst(resAula.data.pendingPengajuan || []));
 
-            // Ambil Data Mobil
+            // Ambil Data Mobil (urutkan terbaru di atas)
             const resMobil = await api.get(`${baseURL}/api/paula/admin/mobil/dashboard`);
-            setMobilPengajuans(resMobil.data.pengajuans || []);
-            setMobilPending(resMobil.data.pendingPengajuan || []);
+            setMobilPengajuans(sortNewestFirst(resMobil.data.pengajuans || []));
+            setMobilPending(sortNewestFirst(resMobil.data.pendingPengajuan || []));
 
             const resMaster = await api.get(`${baseURL}/api/paula/mobils`);
             setMasterMobils(resMaster.data.data || resMaster.data || []);
@@ -151,7 +159,7 @@ export default function DashboardPaulaAdmin() {
                         : (Array.isArray(res.data?.laporans)
                             ? res.data.laporans
                             : (Array.isArray(res.data) ? res.data : []));
-                    setKerusakanAlerts(list.filter((k: any) => k.status !== 'selesai'));
+                    setKerusakanAlerts(sortNewestFirst(list.filter((k: any) => k.status !== 'selesai')));
                 })
                 .catch(() => {
                     setKerusakanAlerts([]);

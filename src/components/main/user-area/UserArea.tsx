@@ -9,7 +9,9 @@ import HeaderUserArea from "./Header";
 import NotificationDetail from "./notification/NotificationDetail";
 import NotificationList from "./notification/NotificationList";
 import Dashboard from "./dashboard/Dashboard";
+import ForumComingSoon from "./forum/ForumComingSoon";
 import Profile from "./profile/Profile";
+import ReportErrorPage from "./report-error/ReportErrorPage";
 import Settings from "./settings/Settings";
 import Sidebar from "./Sidebar";
 
@@ -56,6 +58,14 @@ export default function UserArea() {
                     {
                         pathname.startsWith('/notification/') && user &&
                         <NotificationDetail user={user} />
+                    }
+                    {
+                        pathname === '/forum' && user &&
+                        <ForumComingSoon />
+                    }
+                    {
+                        pathname === '/report-error' && user &&
+                        <ReportErrorPage user={user} />
                     }
                     <FooterUserArea />
                 </div>

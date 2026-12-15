@@ -33,12 +33,20 @@ export default function SidebarAdminSuper() {
                 <span className="hidden lg:block whitespace-nowrap">Data User</span>
             </Link>
             {isSuperadmin && (
-                <Link href={'/admin/super/sites'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/sites')}`} data-tip="Data Aplikasi (Sites)">
-                    <span className="material-symbols-outlined">
-                        web
-                    </span>
-                    <span className="hidden lg:block whitespace-nowrap">Data Aplikasi</span>
-                </Link>
+                <>
+                    <Link href={'/admin/super/sites'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/sites')}`} data-tip="Data Aplikasi (Sites)">
+                        <span className="material-symbols-outlined">
+                            web
+                        </span>
+                        <span className="hidden lg:block whitespace-nowrap">Data Aplikasi</span>
+                    </Link>
+                    <Link href={'/admin/super/error-reports'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/error-reports')}`} data-tip="Laporan Eror">
+                        <span className="material-symbols-outlined">
+                            report_gmailerrorred
+                        </span>
+                        <span className="hidden lg:block whitespace-nowrap">Laporan Eror</span>
+                    </Link>
+                </>
             )}
             <Link href={'/admin/super/notifikasi'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/notifikasi')}`} data-tip="Notifikasi Telegram">
                 <span className="material-symbols-outlined">
