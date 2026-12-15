@@ -304,7 +304,7 @@ export default function HandbookSimpelBmn() {
                             <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-600">
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                                    <span>Pelapor dapat membatalkan/menghapus pengajuan <strong>milik sendiri</strong> lewat tombol <strong>Batal</strong> di tab <strong>Pemeliharaan Anda</strong> atau <strong>Semua Pemeliharaan</strong>.</span>
+                                    <span>Pelapor dapat membatalkan/menghapus pengajuan <strong>milik sendiri</strong> lewat tombol <strong>Batal</strong> di tab <strong>Pemeliharaan Anda</strong> atau <strong>Semua Pemeliharaan</strong> selama pengajuan masih baru dan <strong>belum ditindaklanjuti oleh KaTU/KaTim</strong>.</span>
                                 </li>
                                 <li className="flex items-start gap-2">
                                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />

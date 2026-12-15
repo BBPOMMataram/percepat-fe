@@ -25,6 +25,15 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
     const [deleting, setDeleting] = useState(false);
     const dispatch = useDispatch();
 
+    const canCancelSubmission = (item: any): boolean => {
+        if (String(item?.status || "").toLowerCase() !== "open") return false;
+        if (item?.petugas_id || item?.petugas) return false;
+        if (typeof item?.can_cancel === "boolean") return item.can_cancel;
+        if (typeof item?.processed_disposisi_count === "number" && item.processed_disposisi_count > 0) return false;
+        if (typeof item?.disposisi_count === "number" && item.disposisi_count > 1) return false;
+        return true;
+    };
+
     const handleConfirmDelete = async () => {
         if (!deleteTargetCode || deleting) return;
         setDeleting(true);
@@ -514,15 +523,17 @@ export default function ContentPemeliharaanAnda({ dataAnda, setDataAnda, current
                                                         <span className="hidden lg:inline">Rate</span>
                                                     </button>
                                                 )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setDeleteTargetCode(item.code)}
-                                                    title="Batalkan / Hapus pengajuan ini"
-                                                    className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                                                >
-                                                    <Icon icon="solar:trash-bin-trash-linear" width={14} />
-                                                    <span className="hidden lg:inline">Batal</span>
-                                                </button>
+                                                {canCancelSubmission(item) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDeleteTargetCode(item.code)}
+                                                        title="Batalkan / Hapus pengajuan ini"
+                                                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                                    >
+                                                        <Icon icon="solar:trash-bin-trash-linear" width={14} />
+                                                        <span className="hidden lg:inline">Batal</span>
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

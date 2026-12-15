@@ -39,6 +39,16 @@ export default function ContentPemeliharaanAll({
         return false;
     };
 
+    const canCancelSubmission = (item: any): boolean => {
+        if (!isOwnSubmission(item)) return false;
+        if (String(item?.status || "").toLowerCase() !== "open") return false;
+        if (item?.petugas_id || item?.petugas) return false;
+        if (typeof item?.can_cancel === "boolean") return item.can_cancel;
+        if (typeof item?.processed_disposisi_count === "number" && item.processed_disposisi_count > 0) return false;
+        if (typeof item?.disposisi_count === "number" && item.disposisi_count > 1) return false;
+        return true;
+    };
+
     const handleConfirmDelete = async () => {
         if (!deleteTargetCode || deleting) return;
         setDeleting(true);
@@ -660,7 +670,7 @@ export default function ContentPemeliharaanAll({
                                                     <Icon icon="solar:eye-linear" width={15} />
                                                     <span className="hidden lg:inline">Detail</span>
                                                 </button>
-                                                {isOwnSubmission(item) && (
+                                                {canCancelSubmission(item) && (
                                                     <button
                                                         type="button"
                                                         onClick={() => setDeleteTargetCode(item.code)}
