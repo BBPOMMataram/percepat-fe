@@ -14,6 +14,7 @@ import {
   importTabExcel as apiImportTabExcel,
   uploadExcel as apiUploadExcel,
 } from "./table/services/rhpkApiService";
+import TmsDetailPanel from "./table/components/TmsDetailPanel";
 
 export {
   rhpkApiService,
@@ -3748,6 +3749,11 @@ export default function TestLocalTableKatim({
         }}
         hideTabButtons={lockToCapaianRapk}
       />
+
+      {/* Rincian produk TMS (hanya tab Data detil Pengujian; backend yang menentukan) */}
+      {activeTab?.id ? (
+        <TmsDetailPanel tabId={activeTab.id} userId={user?.id} refreshToken={activeTab.rows_data} />
+      ) : null}
 
       {/* Main Table Entry */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

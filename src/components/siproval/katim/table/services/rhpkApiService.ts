@@ -194,6 +194,62 @@ export const fetchImportUndoStatus = async (params: TabImportUndoParams) =>
 export const undoTabImport = async (params: TabImportUndoParams) =>
   api.post<UndoTabImportResponse>(tabImportUndoUrl(params));
 
+/* Rincian produk TMS (tab "Data detil Pengujian", baris DIPA BBPOM Mataram) */
+export type TmsDetailField = {
+  key: string;
+  label: string;
+  required?: boolean;
+  max?: number;
+  multiline?: boolean;
+};
+
+export type TmsDetailItem = Record<string, string>;
+
+export type TmsDetailTarget = {
+  column_key: string;
+  column_label: string;
+  month: number | null;
+  month_name: string | null;
+  row_key: string;
+  row_label: string;
+  /** Angka TMS bulan itu; null bila belum diisi */
+  expected: number | null;
+  items: TmsDetailItem[];
+  filled: number;
+  can_edit: boolean;
+  updated_by_name: string | null;
+  updated_at: string | null;
+};
+
+export type TmsDetailResponse = {
+  applies: boolean;
+  fields: TmsDetailField[];
+  targets: TmsDetailTarget[];
+};
+
+export const fetchTmsDetails = async (
+  tabId: number,
+  userId?: number | string | null,
+  baseUrl: string = DEFAULT_BASE_URL,
+): Promise<TmsDetailResponse> => {
+  const res = await api.get(
+    `${baseUrl}/api/test-local-table/tab/${tabId}/tms-details${buildAuthQuery(userId)}`,
+  );
+  return res.data?.data ?? { applies: false, fields: [], targets: [] };
+};
+
+export const saveTmsDetails = async (
+  tabId: number,
+  payload: { column_key: string; row_key: string; items: TmsDetailItem[] },
+  userId?: number | string | null,
+  baseUrl: string = DEFAULT_BASE_URL,
+) => {
+  return api.put(
+    `${baseUrl}/api/test-local-table/tab/${tabId}/tms-details${buildAuthQuery(userId)}`,
+    payload,
+  );
+};
+
 export const rhpkApiService = {
   buildAuthQuery,
   fetchTableData,
@@ -204,6 +260,8 @@ export const rhpkApiService = {
   uploadExcel,
   fetchImportUndoStatus,
   undoTabImport,
+  fetchTmsDetails,
+  saveTmsDetails,
 };
 
 export default rhpkApiService;
