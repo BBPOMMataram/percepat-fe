@@ -6,6 +6,7 @@ import { RootState } from "@/redux/store";
 import api from "@/utils/api";
 import { DEFAULT_BASE_URL } from "../katim/table/constants/tableConstants";
 import { useConfirmAction } from "../katim/table/components/useConfirmAction";
+import IkskYearBar from "./IkskYearBar";
 
 /**
  * Kelola Anggota Tim IKSK (PIC). Anggota membantu Katim mengisi RHPK pada IKSK yang ditugaskan:
@@ -14,7 +15,8 @@ import { useConfirmAction } from "../katim/table/components/useConfirmAction";
  */
 
 type KatimOption = { katim_id: number; user_id: string; name: string };
-type IkskOption = { id: number; name: string; katims: KatimOption[] };
+/** IKSK tiap tahun punya ID sendiri: `nomor` untuk label, `year` untuk filter tahun */
+type IkskOption = { id: number; nomor: number; year: number | null; name: string; katims: KatimOption[] };
 type UserOption = { id: string; name: string; email: string; nip: string | null; fungsi: string | null };
 type AnggotaItem = {
   id: number;
@@ -24,6 +26,8 @@ type AnggotaItem = {
   nip: string | null;
   fungsi: string | null;
   iksk_id: number | null;
+  iksk_nomor: number | null;
+  year: number | null;
   iksk_name: string;
   katim: { user_id: string; name: string; otomatis: boolean } | null;
   katim_perlu_dipilih: boolean;
@@ -39,7 +43,8 @@ const errorText = (err: unknown, fallback: string) => {
   return firstValidation || e.response?.data?.message || fallback;
 };
 
-const ikskLabel = (iksk: { id: number; name: string }) => `IKSK ${iksk.id}. ${iksk.name}`;
+const ikskLabel = (iksk: { id: number; nomor?: number | null; name: string }) =>
+  `IKSK ${iksk.nomor ?? iksk.id}. ${iksk.name}`;
 
 export default function KelolaAnggota() {
   const { user } = useSelector((state: RootState) => state.auth);
@@ -54,6 +59,7 @@ export default function KelolaAnggota() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterIksk, setFilterIksk] = useState<number | "">("");
+  const [year, setYear] = useState<number | null>(null);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -88,18 +94,43 @@ export default function KelolaAnggota() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  // Tahun dari IKSK (relasi ke tabel years); IKSK tanpa tahun (sebelum migrasi) tampil di semua tahun
+  const yearList = useMemo(() => {
+    const set = new Set<number>();
+    iksks.forEach((i) => i.year && set.add(i.year));
+    return Array.from(set).sort((a, b) => a - b);
+  }, [iksks]);
+  const activeYear = year ?? (yearList.length > 0 ? yearList[yearList.length - 1] : null);
+  const inYear = (y: number | null | undefined) => activeYear === null || y === null || y === undefined || y === activeYear;
+  const yearIksks = useMemo(() => iksks.filter((i) => inYear(i.year)).sort((a, b) => a.nomor - b.nomor),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [iksks, activeYear]);
+  const yearAnggota = useMemo(() => anggota.filter((a) => inYear(a.year)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [anggota, activeYear]);
+  const yearSummaries = yearList.map((y) => ({
+    year: y,
+    iksk_count: iksks.filter((i) => i.year === y).length,
+    katim_count: anggota.filter((a) => a.year === y).length,
+  }));
+
+  const selectYear = (y: number) => {
+    setYear(y);
+    setFilterIksk("");
+  };
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    return anggota.filter((a) => {
+    return yearAnggota.filter((a) => {
       if (filterIksk !== "" && a.iksk_id !== filterIksk) return false;
       if (!q) return true;
       return [a.name, a.email, a.nip, a.iksk_name, a.katim?.name]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [anggota, search, filterIksk]);
+  }, [yearAnggota, search, filterIksk]);
 
-  const needsKatimCount = anggota.filter((a) => a.katim_perlu_dipilih).length;
+  const needsKatimCount = yearAnggota.filter((a) => a.katim_perlu_dipilih).length;
 
   const selectedIksk = iksks.find((i) => i.id === formIksk) || null;
   const katimChoices = selectedIksk?.katims ?? [];
@@ -197,7 +228,7 @@ export default function KelolaAnggota() {
     const ok = await confirmAction({
       title: "Keluarkan anggota?",
       message: `${item.name} tidak lagi bisa mengisi data IKSK ini.`,
-      target: item.iksk_name ? `IKSK ${item.iksk_id}. ${item.iksk_name}` : undefined,
+      target: item.iksk_name ? `IKSK ${item.iksk_nomor ?? item.iksk_id}. ${item.iksk_name}` : undefined,
       note: "Akun Auth-BPOM pegawai tidak dihapus. Data yang sudah diisi tetap tersimpan.",
       danger: true,
       confirmLabel: "Ya, Keluarkan",
@@ -234,6 +265,16 @@ export default function KelolaAnggota() {
         </button>
       </div>
 
+      {yearList.length > 0 && (
+        <IkskYearBar
+          years={yearSummaries}
+          selected={activeYear}
+          onSelect={selectYear}
+          summary={(y) => `${y.katim_count} anggota`}
+          disabled={loading}
+        />
+      )}
+
       {schemaMessage && (
         <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           {schemaMessage}
@@ -258,7 +299,9 @@ export default function KelolaAnggota() {
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-semibold text-slate-800">{anggota.length} anggota terdaftar</p>
+          <p className="text-sm font-semibold text-slate-800">
+            {yearAnggota.length} anggota terdaftar{activeYear ? ` di tahun ${activeYear}` : ""}
+          </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <select
               value={filterIksk}
@@ -267,7 +310,7 @@ export default function KelolaAnggota() {
               aria-label="Saring IKSK"
             >
               <option value="">Semua IKSK</option>
-              {iksks.map((i) => (
+              {yearIksks.map((i) => (
                 <option key={i.id} value={i.id}>
                   {ikskLabel(i)}
                 </option>
@@ -310,7 +353,7 @@ export default function KelolaAnggota() {
                       </p>
                     </td>
                     <td className="px-4 py-3 text-slate-800">
-                      {a.iksk_id ? `IKSK ${a.iksk_id}. ${a.iksk_name}` : "-"}
+                      {a.iksk_id ? `IKSK ${a.iksk_nomor ?? a.iksk_id}. ${a.iksk_name}` : "-"}
                     </td>
                     <td className="px-4 py-3">
                       {a.katim ? (
@@ -352,7 +395,10 @@ export default function KelolaAnggota() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <div role="dialog" aria-modal="true" className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <div className="bg-[#014083] px-6 py-4 text-white">
-              <h2 className="text-lg font-bold">{editing ? "Ubah Penugasan Anggota" : "Tambah Anggota"}</h2>
+              <h2 className="text-lg font-bold">
+                {editing ? "Ubah Penugasan Anggota" : "Tambah Anggota"}
+                {activeYear ? ` ${activeYear}` : ""}
+              </h2>
               {editing && <p className="text-sm text-white/80">{editing.name}</p>}
             </div>
 
@@ -365,7 +411,7 @@ export default function KelolaAnggota() {
                   className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm focus:border-[#005baa] focus:outline-none"
                 >
                   <option value="">Pilih IKSK</option>
-                  {iksks.map((i) => (
+                  {yearIksks.map((i) => (
                     <option key={i.id} value={i.id}>
                       {ikskLabel(i)}
                     </option>

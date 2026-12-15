@@ -78,6 +78,8 @@ export type YearItem = {
 
 export type IkskItem = {
   id: number;
+  /** Nomor IKSK tahun ini ("IKSK n"); ID bisa berbeda antar tahun */
+  nomor?: number;
   name: string;
 };
 

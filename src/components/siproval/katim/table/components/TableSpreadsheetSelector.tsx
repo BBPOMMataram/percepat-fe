@@ -95,7 +95,7 @@ export const TableSpreadsheetSelector: React.FC<TableSpreadsheetSelectorProps> =
                   ) : (
                     iksks.map((i) => (
                       <option key={i.id} value={i.id}>
-                        IKSK {i.id}. {i.name}
+                        IKSK {i.nomor ?? i.id}. {i.name}
                       </option>
                     ))
                   )}
@@ -190,7 +190,7 @@ export const TableSpreadsheetSelector: React.FC<TableSpreadsheetSelectorProps> =
                     )}
                     {iksks.map((i) => (
                       <option key={i.id} value={i.id}>
-                        IKSK {i.id}
+                        IKSK {i.nomor ?? i.id}
                         {assignedIkskIds.includes(i.id) ? " (Ampuan)" : ""} —{" "}
                         {i.name}
                       </option>

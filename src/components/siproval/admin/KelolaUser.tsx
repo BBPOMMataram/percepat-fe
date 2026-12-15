@@ -5,12 +5,15 @@ import { Icon } from "@iconify/react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/redux/store";
 import api from "@/utils/api";
+import IkskYearBar, { IkskYearSummary } from "./IkskYearBar";
+import CopyYearModal from "./CopyYearModal";
 
 const baseUrl = (
   process.env.NEXT_PUBLIC_BACKEND_URL_SIPROVAL || "http://localhost:8000"
 ).replace(/\/+$/, "");
 
-type IkskOption = { id: number; name: string };
+/** IKSK tiap tahun punya ID sendiri; `nomor` = nomor IKSK yang ditampilkan ("IKSK 19") */
+type IkskOption = { id: number; nomor: number; name: string };
 type UserOption = { id: string; name: string; email: string };
 type KatimItem = {
   user_id: string;
@@ -53,14 +56,22 @@ export default function KelolaUser() {
   const [deleteTarget, setDeleteTarget] = useState<KatimItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const fetchData = async () => {
+  // Penempatan Katim dikelola per tahun (IKSK tiap tahun terpisah)
+  const [year, setYear] = useState<number | null>(null);
+  const [years, setYears] = useState<IkskYearSummary[]>([]);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const yearQuery = (y: number | null) => `${authQuery}${authQuery ? "&" : "?"}${y ? `year=${y}` : ""}`;
+
+  const fetchData = async (targetYear: number | null = year) => {
     setLoading(true);
     try {
-      const res = await api.get(`${baseUrl}/api/superadmin/kelola-user${authQuery}`);
+      const res = await api.get(`${baseUrl}/api/superadmin/kelola-user${yearQuery(targetYear)}`);
       const data = res.data?.data || {};
       setKatims(Array.isArray(data.katims) ? data.katims : []);
       setUsers(Array.isArray(data.users) ? data.users : []);
       setIksks(Array.isArray(data.iksks) ? data.iksks : []);
+      setYears(Array.isArray(data.years) ? data.years : []);
+      if (typeof data.year === "number") setYear(data.year);
     } catch (err) {
       setErrorMsg(errorText(err, "Gagal memuat data Katim."));
     } finally {
@@ -69,9 +80,18 @@ export default function KelolaUser() {
   };
 
   useEffect(() => {
-    if (user?.id) fetchData();
+    if (user?.id) fetchData(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  const selectYear = (y: number) => {
+    if (y === year) return;
+    setYear(y);
+    setSearch("");
+    setSuccessMsg("");
+    setErrorMsg("");
+    fetchData(y);
+  };
 
   const filteredKatims = useMemo(() => {
     const q = search.toLowerCase().trim();
@@ -80,7 +100,7 @@ export default function KelolaUser() {
       (k) =>
         k.name?.toLowerCase().includes(q) ||
         k.email?.toLowerCase().includes(q) ||
-        k.iksks.some((i) => i.name.toLowerCase().includes(q)),
+        k.iksks.some((i) => i.name.toLowerCase().includes(q) || String(i.nomor) === q),
     );
   }, [katims, search]);
 
@@ -96,7 +116,7 @@ export default function KelolaUser() {
 
   const filteredIksks = useMemo(() => {
     const q = ikskSearch.toLowerCase().trim();
-    return iksks.filter((i) => !q || i.name.toLowerCase().includes(q) || String(i.id) === q);
+    return iksks.filter((i) => !q || i.name.toLowerCase().includes(q) || String(i.nomor) === q);
   }, [iksks, ikskSearch]);
 
   const openAdd = () => {
@@ -137,10 +157,12 @@ export default function KelolaUser() {
       const res = editingUserId
         ? await api.put(`${baseUrl}/api/superadmin/kelola-user/${editingUserId}${authQuery}`, {
             iksk_ids: formIkskIds,
+            year,
           })
         : await api.post(`${baseUrl}/api/superadmin/kelola-user${authQuery}`, {
             user_id: formUserId,
             iksk_ids: formIkskIds,
+            year,
           });
       setSuccessMsg(res.data?.message || "Data Katim berhasil disimpan.");
       setModalOpen(false);
@@ -159,7 +181,7 @@ export default function KelolaUser() {
     setSuccessMsg("");
     try {
       const res = await api.delete(
-        `${baseUrl}/api/superadmin/kelola-user/${deleteTarget.user_id}${authQuery}`,
+        `${baseUrl}/api/superadmin/kelola-user/${deleteTarget.user_id}${yearQuery(year)}`,
       );
       setSuccessMsg(res.data?.message || "Katim berhasil dihapus.");
       setDeleteTarget(null);
@@ -178,19 +200,44 @@ export default function KelolaUser() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Kelola User (Katim)</h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Tambah, ubah, atau hapus Ketua Tim beserta penempatan IKSK yang menjadi tanggung jawabnya.
+          <p className="mt-1 text-sm text-slate-600">
+            Penempatan Katim diatur per tahun. Katim tahun lain tetap tersimpan dan tidak berubah.
           </p>
         </div>
         <button
           type="button"
           onClick={openAdd}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#005baa] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#004b8d]"
+          disabled={year === null || iksks.length === 0}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#005baa] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#004b8d] disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           <Icon icon="solar:user-plus-bold" width={16} />
-          Tambah Katim
+          Tambah Katim {year ?? ""}
         </button>
       </div>
+
+      <IkskYearBar years={years} selected={year} onSelect={selectYear} disabled={loading} />
+
+      {!loading && year !== null && iksks.length === 0 && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Tahun {year} belum punya IKSK. Siapkan dulu IKSK-nya di menu Kelola IKSK, lalu kembali ke sini untuk
+          menempatkan Katim.
+        </p>
+      )}
+      {!loading && year !== null && iksks.length > 0 && katims.length === 0 && years.some((y) => y.year !== year && y.katim_count > 0) && (
+        <section className="flex flex-col gap-3 rounded-2xl border-2 border-dashed border-[#005baa]/40 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-slate-800">
+            <strong>Belum ada Katim di tahun {year}.</strong> Salin penempatan Katim dari tahun lain ke IKSK bernomor
+            sama, lalu sesuaikan yang berubah.
+          </p>
+          <button
+            type="button"
+            onClick={() => setCopyOpen(true)}
+            className="h-11 shrink-0 rounded-lg bg-[#005baa] px-5 text-sm font-semibold text-white hover:bg-[#004b8d]"
+          >
+            Salin Katim dari Tahun Lain
+          </button>
+        </section>
+      )}
 
       {successMsg && (
         <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
@@ -218,8 +265,8 @@ export default function KelolaUser() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/50 px-6 py-4">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">Daftar Katim</h2>
-            <p className="text-xs text-slate-500">{katims.length} Katim terdaftar</p>
+            <h2 className="text-sm font-bold text-slate-900">Daftar Katim {year ?? ""}</h2>
+            <p className="text-xs text-slate-500">{katims.length} Katim terdaftar di tahun ini</p>
           </div>
           <div className="relative w-full sm:w-72">
             <Icon
@@ -270,7 +317,7 @@ export default function KelolaUser() {
                             title={i.name}
                             className="inline-flex max-w-md items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800"
                           >
-                            <strong>{i.id}.</strong>
+                            <strong>{i.nomor ?? i.id}.</strong>
                             <span className="truncate">{i.name}</span>
                           </span>
                         ))}
@@ -313,7 +360,7 @@ export default function KelolaUser() {
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-bold text-slate-900">
-                {editingUserId ? "Edit Penempatan IKSK Katim" : "Tambah Katim"}
+                {editingUserId ? `Edit Penempatan IKSK Katim ${year ?? ""}` : `Tambah Katim ${year ?? ""}`}
               </h2>
               <button type="button" onClick={() => setModalOpen(false)} className="text-slate-500">
                 <Icon icon="solar:close-circle-linear" width={20} />
@@ -383,7 +430,7 @@ export default function KelolaUser() {
 
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="block text-xs font-bold text-slate-700">2. Penempatan IKSK</label>
+                  <label className="block text-xs font-bold text-slate-700">2. Penempatan IKSK tahun {year}</label>
                   <span className="text-[11px] font-semibold text-[#005baa]">
                     {formIkskIds.length} dipilih
                   </span>
@@ -408,7 +455,7 @@ export default function KelolaUser() {
                           className="mt-0.5 accent-[#005baa]"
                         />
                         <span className="text-slate-700">
-                          <strong>{i.id}.</strong> {i.name}
+                          <strong>{i.nomor}.</strong> {i.name}
                         </span>
                       </label>
                     ))}
@@ -449,8 +496,9 @@ export default function KelolaUser() {
               <h2 className="text-base font-bold text-slate-900">Hapus Katim?</h2>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              <strong>{deleteTarget.name}</strong> akan dihapus dari daftar Katim beserta{" "}
-              {deleteTarget.iksks.length} penempatan IKSK dan anggota timnya. Akun user tidak ikut terhapus.
+              <strong>{deleteTarget.name}</strong> akan dihapus dari daftar Katim tahun {year} beserta{" "}
+              {deleteTarget.iksks.length} penempatan IKSK-nya. Penempatan di tahun lain dan akun user tidak ikut
+              terhapus.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -471,6 +519,21 @@ export default function KelolaUser() {
             </div>
           </div>
         </div>
+      )}
+      {year !== null && (
+        <CopyYearModal
+          open={copyOpen}
+          toYear={year}
+          years={years}
+          endpoint={`${baseUrl}/api/superadmin/kelola-iksk/copy-year`}
+          authQuery={authQuery}
+          onClose={() => setCopyOpen(false)}
+          onDone={(message) => {
+            setCopyOpen(false);
+            setSuccessMsg(message);
+            fetchData(year);
+          }}
+        />
       )}
     </div>
   );
