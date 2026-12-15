@@ -467,27 +467,35 @@ export default function AdminErrorReportsSuper() {
                                                 {formatDateTime(item.created_at)}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
-                                                <div className="inline-flex items-center gap-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openRespondModal(item)}
-                                                        className="inline-flex items-center gap-1 rounded-lg bg-[#005baa] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#00448a] transition cursor-pointer whitespace-nowrap"
-                                                    >
-                                                        <MessageSquareText className="h-3.5 w-3.5" />
-                                                        <span>Respon</span>
-                                                    </button>
-                                                    {item.status === "open" &&
-                                                        !(item.admin_note && item.admin_note.trim() !== "") && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setDeleteTarget(item)}
-                                                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                                                                title="Hapus laporan"
-                                                            >
-                                                                <Trash2 className="h-3.5 w-3.5" />
-                                                            </button>
-                                                        )}
-                                                </div>
+                                                {item.status === "resolved" ? (
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+                                                        <CheckCircle2 className="h-3 w-3" />
+                                                        Selesai
+                                                    </span>
+                                                ) : (
+                                                    <div className="inline-flex items-center gap-1.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openRespondModal(item)}
+                                                            className="inline-flex items-center gap-1 rounded-lg bg-[#005baa] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#00448a] transition cursor-pointer whitespace-nowrap"
+                                                        >
+                                                            <MessageSquareText className="h-3.5 w-3.5" />
+                                                            <span>Respon</span>
+                                                        </button>
+                                                        {item.status === "open" &&
+                                                            !(item.admin_note && item.admin_note.trim() !== "") &&
+                                                            !String(item.description || "").includes("[Keluhan Lanjutan") && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setDeleteTarget(item)}
+                                                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                                                    title="Hapus laporan"
+                                                                >
+                                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                                </button>
+                                                            )}
+                                                    </div>
+                                                )}
                                             </td>
                                         </tr>
                                     );
