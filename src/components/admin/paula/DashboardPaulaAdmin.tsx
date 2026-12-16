@@ -12,6 +12,7 @@ import { toast } from "react-toastify";
 import Link from "next/link";
 import { Icon } from "@iconify/react";
 import { getMobilPhotoUrl } from "@/utils/carPhoto";
+import PaginationBar from "@/components/common/PaginationBar";
 
 export default function DashboardPaulaAdmin() {
     const dispatch = useDispatch<AppDispatch>();
@@ -26,6 +27,16 @@ export default function DashboardPaulaAdmin() {
     const [searchAula, setSearchAula] = useState("");
     const [filterAulaType, setFilterAulaType] = useState<'all' | 'besar' | 'kecil'>('all');
     const [searchMobil, setSearchMobil] = useState("");
+
+    // Pagination states
+    const [pendingAulaPage, setPendingAulaPage] = useState(1);
+    const [pendingAulaPerPage, setPendingAulaPerPage] = useState(5);
+    const [aulaPage, setAulaPage] = useState(1);
+    const [aulaPerPage, setAulaPerPage] = useState(10);
+    const [pendingMobilPage, setPendingMobilPage] = useState(1);
+    const [pendingMobilPerPage, setPendingMobilPerPage] = useState(5);
+    const [mobilPage, setMobilPage] = useState(1);
+    const [mobilPerPage, setMobilPerPage] = useState(10);
 
     // STATE AULA
     const [pengajuans, setPengajuans] = useState<any[]>([]);
@@ -221,7 +232,9 @@ export default function DashboardPaulaAdmin() {
             await api.patch(`${baseURL}/api/paula/admin/approve-pengajuan/${id}`);
             toast.success("Pengajuan disetujui");
             fetchData();
-        } catch (error) { toast.error("Gagal menyetujui pengajuan"); }
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Gagal menyetujui pengajuan");
+        }
     };
 
     const handleApproveEdit = async (id: number) => {
@@ -337,7 +350,9 @@ export default function DashboardPaulaAdmin() {
             await api.patch(`${baseURL}/api/paula/admin/mobil/approve-pengajuan/${id}`);
             toast.success("Peminjaman Mobil disetujui");
             fetchData();
-        } catch (error) { toast.error("Gagal menyetujui pengajuan"); }
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Gagal menyetujui pengajuan");
+        }
     };
 
     const handleDeleteMobil = async (id: number) => {
@@ -518,6 +533,14 @@ export default function DashboardPaulaAdmin() {
     };
 
 
+    useEffect(() => {
+        setAulaPage(1);
+    }, [searchAula, filterAulaType]);
+
+    useEffect(() => {
+        setMobilPage(1);
+    }, [searchMobil]);
+
     // Data terfilter untuk pencarian & filtering instan
     const filteredPengajuans = pengajuans.filter((p) => {
         const matchSearch =
@@ -542,6 +565,31 @@ export default function DashboardPaulaAdmin() {
             p.user?.name?.toLowerCase().includes(q)
         );
     });
+
+    // Data terpaginasi (dengan clamp halaman aman saat item dihapus/disetujui)
+    const safePendingAulaPage = Math.min(pendingAulaPage, Math.max(1, Math.ceil(pendingRequests.length / pendingAulaPerPage)));
+    const paginatedPendingRequests = pendingRequests.slice(
+        (safePendingAulaPage - 1) * pendingAulaPerPage,
+        safePendingAulaPage * pendingAulaPerPage
+    );
+
+    const safeAulaPage = Math.min(aulaPage, Math.max(1, Math.ceil(filteredPengajuans.length / aulaPerPage)));
+    const paginatedPengajuans = filteredPengajuans.slice(
+        (safeAulaPage - 1) * aulaPerPage,
+        safeAulaPage * aulaPerPage
+    );
+
+    const safePendingMobilPage = Math.min(pendingMobilPage, Math.max(1, Math.ceil(mobilPending.length / pendingMobilPerPage)));
+    const paginatedMobilPending = mobilPending.slice(
+        (safePendingMobilPage - 1) * pendingMobilPerPage,
+        safePendingMobilPage * pendingMobilPerPage
+    );
+
+    const safeMobilPage = Math.min(mobilPage, Math.max(1, Math.ceil(filteredMobilPengajuans.length / mobilPerPage)));
+    const paginatedMobilPengajuans = filteredMobilPengajuans.slice(
+        (safeMobilPage - 1) * mobilPerPage,
+        safeMobilPage * mobilPerPage
+    );
 
     if (authLoading || isLoading) {
         return (
@@ -747,7 +795,7 @@ export default function DashboardPaulaAdmin() {
                                 <span className="text-[11px] text-slate-500 font-semibold">Menunggu persetujuan admin</span>
                             </div>
                             <div className="grid grid-cols-1 gap-3">
-                                {pendingRequests.map(req => (
+                                {paginatedPendingRequests.map(req => (
                                     <div key={req.id} className="bg-white border-l-4 border-l-blue-600 border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md transition flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                                         <div className="space-y-1.5">
                                             <div className="flex flex-wrap items-center gap-2">
@@ -793,6 +841,19 @@ export default function DashboardPaulaAdmin() {
                                     </div>
                                 ))}
                             </div>
+                            {pendingRequests.length > 5 && (
+                                <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                                    <PaginationBar
+                                        currentPage={safePendingAulaPage}
+                                        totalItems={pendingRequests.length}
+                                        perPage={pendingAulaPerPage}
+                                        onPageChange={setPendingAulaPage}
+                                        onPerPageChange={setPendingAulaPerPage}
+                                        perPageOptions={[5, 10, 20]}
+                                        itemLabel="permohonan aula"
+                                    />
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -923,11 +984,12 @@ export default function DashboardPaulaAdmin() {
                                         <th className="px-5 py-3.5">Pengusul & PJ</th>
                                         <th className="px-5 py-3.5">Pelaksanaan</th>
                                         <th className="px-5 py-3.5">Aula</th>
+                                        <th className="px-5 py-3.5 text-center">Disetujui</th>
                                         <th className="px-5 py-3.5 text-center">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 text-slate-700 text-xs">
-                                    {filteredPengajuans.map((p) => (
+                                    {paginatedPengajuans.map((p) => (
                                         <tr key={p.id} className="hover:bg-blue-50/30 transition-colors">
                                             <td className="px-5 py-4 whitespace-nowrap text-slate-500 font-medium">
                                                 {new Date(p.tanggal_pengajuan).toLocaleDateString('id-ID')}
@@ -964,6 +1026,23 @@ export default function DashboardPaulaAdmin() {
                                                     Aula {p.aula}
                                                 </span>
                                             </td>
+                                            <td className="px-5 py-4 text-center whitespace-nowrap">
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                                                    <span className="material-symbols-outlined text-[13px]">check_circle</span>
+                                                    Disetujui
+                                                </span>
+                                                {p.updated_at && (
+                                                    <div className="text-[10px] text-slate-400 mt-1 font-medium">
+                                                        {new Date(p.updated_at).toLocaleString('id-ID', {
+                                                            day: '2-digit',
+                                                            month: 'short',
+                                                            year: 'numeric',
+                                                            hour: '2-digit',
+                                                            minute: '2-digit',
+                                                        })}
+                                                    </div>
+                                                )}
+                                            </td>
                                             <td className="px-5 py-4 text-center">
                                                 <div className="flex items-center justify-center gap-1.5">
                                                     <button
@@ -988,7 +1067,7 @@ export default function DashboardPaulaAdmin() {
                                     ))}
                                     {filteredPengajuans.length === 0 && (
                                         <tr>
-                                            <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                                            <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
                                                 <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-2">
                                                     <span className="material-symbols-outlined text-[24px]">event_busy</span>
                                                 </div>
@@ -1002,6 +1081,15 @@ export default function DashboardPaulaAdmin() {
                                 </tbody>
                             </table>
                         </div>
+                        <PaginationBar
+                            currentPage={safeAulaPage}
+                            totalItems={filteredPengajuans.length}
+                            perPage={aulaPerPage}
+                            onPageChange={setAulaPage}
+                            onPerPageChange={setAulaPerPage}
+                            perPageOptions={[5, 10, 25, 50]}
+                            itemLabel="kegiatan aula"
+                        />
                     </div>
                 </div>
             )}
@@ -1111,7 +1199,7 @@ export default function DashboardPaulaAdmin() {
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-3">
-                                        {mobilPending.map(req => (
+                                        {paginatedMobilPending.map(req => (
                                             <div key={req.id} className="bg-white border-l-4 border-l-indigo-600 border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md transition flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                                                 <div className="space-y-1.5 flex-1">
                                                     <div className="flex flex-wrap items-center gap-2">
@@ -1167,6 +1255,20 @@ export default function DashboardPaulaAdmin() {
                                             </div>
                                         ))}
                                     </div>
+                                    {mobilPending.length > 5 && (
+                                        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+                                            <PaginationBar
+                                                currentPage={safePendingMobilPage}
+                                                totalItems={mobilPending.length}
+                                                perPage={pendingMobilPerPage}
+                                                onPageChange={setPendingMobilPage}
+                                                onPerPageChange={setPendingMobilPerPage}
+                                                perPageOptions={[5, 10, 20]}
+                                                itemLabel="permohonan mobil"
+                                                accentColor="indigo"
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 text-xs font-semibold text-emerald-800 flex items-center gap-2">
@@ -1219,11 +1321,12 @@ export default function DashboardPaulaAdmin() {
                                                 <th className="px-5 py-3.5">Pengusul</th>
                                                 <th className="px-5 py-3.5">Waktu Peminjaman</th>
                                                 <th className="px-5 py-3.5">Mobil & Driver</th>
+                                                <th className="px-5 py-3.5 text-center">Disetujui</th>
                                                 <th className="px-5 py-3.5 text-center">Aksi</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-slate-100 text-slate-700 text-xs">
-                                            {filteredMobilPengajuans.map((p) => (
+                                            {paginatedMobilPengajuans.map((p) => (
                                                 <tr key={p.id} className="hover:bg-indigo-50/30 transition-colors">
                                                     <td className="px-5 py-4 whitespace-nowrap text-slate-500 font-medium">
                                                         {new Date(p.tanggal_pengajuan).toLocaleDateString('id-ID')}
@@ -1259,6 +1362,23 @@ export default function DashboardPaulaAdmin() {
                                                             </span>
                                                         </div>
                                                     </td>
+                                                    <td className="px-5 py-4 text-center whitespace-nowrap">
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                                                            <span className="material-symbols-outlined text-[13px]">check_circle</span>
+                                                            Disetujui
+                                                        </span>
+                                                        {p.updated_at && (
+                                                            <div className="text-[10px] text-slate-400 mt-1 font-medium">
+                                                                {new Date(p.updated_at).toLocaleString('id-ID', {
+                                                                    day: '2-digit',
+                                                                    month: 'short',
+                                                                    year: 'numeric',
+                                                                    hour: '2-digit',
+                                                                    minute: '2-digit',
+                                                                })}
+                                                            </div>
+                                                        )}
+                                                    </td>
                                                     <td className="px-5 py-4 text-center">
                                                         <button
                                                             type="button"
@@ -1273,7 +1393,7 @@ export default function DashboardPaulaAdmin() {
                                             ))}
                                             {filteredMobilPengajuans.length === 0 && (
                                                 <tr>
-                                                    <td colSpan={6} className="px-6 py-12 text-center text-slate-400">
+                                                    <td colSpan={7} className="px-6 py-12 text-center text-slate-400">
                                                         <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-2">
                                                             <span className="material-symbols-outlined text-[24px]">directions_car</span>
                                                         </div>
@@ -1287,6 +1407,16 @@ export default function DashboardPaulaAdmin() {
                                         </tbody>
                                     </table>
                                 </div>
+                                <PaginationBar
+                                    currentPage={safeMobilPage}
+                                    totalItems={filteredMobilPengajuans.length}
+                                    perPage={mobilPerPage}
+                                    onPageChange={setMobilPage}
+                                    onPerPageChange={setMobilPerPage}
+                                    perPageOptions={[5, 10, 25, 50]}
+                                    itemLabel="peminjaman mobil"
+                                    accentColor="indigo"
+                                />
                             </div>
                         </div>
                     )}

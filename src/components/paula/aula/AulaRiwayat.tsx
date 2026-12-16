@@ -5,10 +5,13 @@ import { useEffect, useState } from "react";
 import api from "@/utils/axios";
 import { toast } from "react-toastify";
 import Link from "next/link";
+import PaginationBar from "@/components/common/PaginationBar";
 
 export default function AulaRiwayat() {
     const [pengajuans, setPengajuans] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [perPage, setPerPage] = useState(10);
 
     const [settings, setSettings] = useState({ max_booking_days: 7, max_peserta_besar: 100, max_peserta_kecil: 50 });
 
@@ -151,8 +154,8 @@ export default function AulaRiwayat() {
             toast.success("Pengajuan berhasil diperbarui!");
             setEditModalOpen(false);
             fetchUserPengajuan();
-        } catch (error) {
-            toast.error("Gagal memperbarui pengajuan.");
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Gagal memperbarui pengajuan.");
         } finally {
             setIsSaving(false);
         }
@@ -177,6 +180,10 @@ export default function AulaRiwayat() {
             toast.error("Gagal menghapus pengajuan");
         }
     };
+
+    const totalPages = Math.max(1, Math.ceil(pengajuans.length / perPage));
+    const safePage = Math.min(currentPage, totalPages);
+    const paginatedPengajuans = pengajuans.slice((safePage - 1) * perPage, safePage * perPage);
 
     if (isLoading) {
         return (
@@ -212,7 +219,7 @@ export default function AulaRiwayat() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-slate-700">
-                            {pengajuans.map((p) => (
+                            {paginatedPengajuans.map((p) => (
                                 <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                                     <td className="px-6 py-4 whitespace-nowrap text-slate-500">{new Date(p.tanggal_pengajuan).toLocaleDateString('id-ID')}</td>
                                     <td className="px-6 py-4 font-bold text-slate-900">{p.nama_kegiatan}</td>
@@ -271,6 +278,15 @@ export default function AulaRiwayat() {
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar
+                    currentPage={safePage}
+                    totalItems={pengajuans.length}
+                    perPage={perPage}
+                    onPageChange={setCurrentPage}
+                    onPerPageChange={setPerPage}
+                    perPageOptions={[5, 10, 25, 50]}
+                    itemLabel="pengajuan"
+                />
             </div>
 
             {/* MODAL POPUP FORM EDIT */}

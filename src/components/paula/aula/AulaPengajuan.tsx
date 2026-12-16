@@ -114,8 +114,8 @@ export default function AulaPengajuan() {
             await api.post(`${process.env.NEXT_PUBLIC_BACKEND_URL_PAULA}/api/paula/pengajuan`, payload);
             toast.success("Pengajuan berhasil dikirim!");
             router.push('/paula/aula'); 
-        } catch (error) {
-            toast.error("Gagal mengirim pengajuan.");
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Gagal mengirim pengajuan.");
         } finally {
             setIsLoading(false);
         }

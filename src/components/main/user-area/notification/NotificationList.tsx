@@ -6,6 +6,7 @@ import { Bell, Check, CheckCheck, Clock, Trash2 } from "lucide-react";
 import { Icon } from "@iconify/react";
 import api from "@/utils/axios";
 import type { User } from "@/types/auth";
+import PaginationBar from "@/components/common/PaginationBar";
 
 interface NotificationItem {
     id: number;
@@ -42,6 +43,8 @@ export default function NotificationList({ user }: { user: User }) {
     const [unreadCount, setUnreadCount] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [filterModule, setFilterModule] = useState("all");
+    const [currentPage, setCurrentPage] = useState(1);
+    const [perPage, setPerPage] = useState(10);
 
     const fetchNotifications = useCallback(async () => {
         if (!user) return;
@@ -116,6 +119,17 @@ export default function NotificationList({ user }: { user: User }) {
         return notifications.filter((n) => formatModuleLabel(n.module).toUpperCase() === filterModule.toUpperCase());
     }, [notifications, filterModule]);
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [filterModule]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredList.length / perPage));
+    const safePage = Math.min(currentPage, totalPages);
+    const paginatedList = useMemo(() => {
+        const start = (safePage - 1) * perPage;
+        return filteredList.slice(start, start + perPage);
+    }, [filteredList, safePage, perPage]);
+
     return (
         <div className="space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -176,7 +190,7 @@ export default function NotificationList({ user }: { user: User }) {
                 </div>
             )}
 
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs divide-y divide-slate-100">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
                 {isLoading ? (
                     <div className="py-16 text-center text-sm text-slate-500">Memuat pemberitahuan...</div>
                 ) : filteredList.length === 0 ? (
@@ -186,64 +200,77 @@ export default function NotificationList({ user }: { user: User }) {
                         <p className="text-xs text-slate-400">Semua notifikasi Anda akan muncul di halaman ini.</p>
                     </div>
                 ) : (
-                    filteredList.map((item) => (
-                        <div
-                            key={item.id}
-                            onClick={() => router.push(`/notification/${item.id}`)}
-                            className={`p-5 flex items-start gap-4 cursor-pointer transition ${
-                                item.is_read
-                                    ? "bg-white hover:bg-slate-50/80 opacity-80"
-                                    : "bg-blue-50/40 hover:bg-blue-50/70"
-                            }`}
-                        >
-                            <div className="h-10 w-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-                                <Icon icon={item.icon || "solar:bell-bing-bold"} width={20} />
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-1">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
-                                        {formatModuleLabel(item.module)}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                                        <Clock className="h-3 w-3" />
-                                        {new Date(item.created_at).toLocaleString("id-ID", {
-                                            day: "numeric",
-                                            month: "short",
-                                            year: "numeric",
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                        })}
-                                    </span>
-                                </div>
-                                <h2 className="text-sm font-bold text-slate-900">{item.title}</h2>
-                                <p className="text-xs text-slate-600 line-clamp-2">{item.message}</p>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0 self-center">
-                                {!item.is_read && (
-                                    <button
-                                        type="button"
-                                        onClick={(e) => handleMarkSingleAsRead(e, item)}
-                                        title="Tandai sudah dibaca"
-                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
-                                    >
-                                        <Check className="h-3.5 w-3.5" />
-                                        <span className="hidden sm:inline">Tandai Dibaca</span>
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={(e) => handleDeleteSingle(e, item)}
-                                    title="Hapus notifikasi"
-                                    className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                    <>
+                        <div className="divide-y divide-slate-100">
+                            {paginatedList.map((item) => (
+                                <div
+                                    key={item.id}
+                                    onClick={() => router.push(`/notification/${item.id}`)}
+                                    className={`p-5 flex items-start gap-4 cursor-pointer transition ${
+                                        item.is_read
+                                            ? "bg-white hover:bg-slate-50/80 opacity-80"
+                                            : "bg-blue-50/40 hover:bg-blue-50/70"
+                                    }`}
                                 >
-                                    <Trash2 className="h-4 w-4" />
-                                </button>
-                                {!item.is_read && (
-                                    <span className="ml-1 h-2.5 w-2.5 rounded-full bg-blue-600 shrink-0" title="Belum dibaca" />
-                                )}
-                            </div>
+                                    <div className="h-10 w-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                        <Icon icon={item.icon || "solar:bell-bing-bold"} width={20} />
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
+                                                {formatModuleLabel(item.module)}
+                                            </span>
+                                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                                                <Clock className="h-3 w-3" />
+                                                {new Date(item.created_at).toLocaleString("id-ID", {
+                                                    day: "numeric",
+                                                    month: "short",
+                                                    year: "numeric",
+                                                    hour: "2-digit",
+                                                    minute: "2-digit",
+                                                })}
+                                            </span>
+                                        </div>
+                                        <h2 className="text-sm font-bold text-slate-900">{item.title}</h2>
+                                        <p className="text-xs text-slate-600 line-clamp-2">{item.message}</p>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0 self-center">
+                                        {!item.is_read && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => handleMarkSingleAsRead(e, item)}
+                                                title="Tandai sudah dibaca"
+                                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+                                            >
+                                                <Check className="h-3.5 w-3.5" />
+                                                <span className="hidden sm:inline">Tandai Dibaca</span>
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={(e) => handleDeleteSingle(e, item)}
+                                            title="Hapus notifikasi"
+                                            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 transition cursor-pointer"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </button>
+                                        {!item.is_read && (
+                                            <span className="ml-1 h-2.5 w-2.5 rounded-full bg-blue-600 shrink-0" title="Belum dibaca" />
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
                         </div>
-                    ))
+                        <PaginationBar
+                            currentPage={safePage}
+                            totalItems={filteredList.length}
+                            perPage={perPage}
+                            onPageChange={setCurrentPage}
+                            onPerPageChange={setPerPage}
+                            perPageOptions={[5, 10, 20, 50]}
+                            itemLabel="notifikasi"
+                        />
+                    </>
                 )}
             </div>
         </div>

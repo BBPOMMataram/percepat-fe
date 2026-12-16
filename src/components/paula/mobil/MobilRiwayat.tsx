@@ -5,10 +5,13 @@ import { useEffect, useState } from "react";
 import api from "@/utils/axios";
 import { toast } from "react-toastify";
 import Link from "next/link";
+import PaginationBar from "@/components/common/PaginationBar";
 
 export default function MobilRiwayat() {
     const [pengajuans, setPengajuans] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [perPage, setPerPage] = useState(10);
 
 
     const fetchUserPengajuan = async () => {
@@ -49,6 +52,10 @@ export default function MobilRiwayat() {
         }
     };
 
+    const totalPages = Math.max(1, Math.ceil(pengajuans.length / perPage));
+    const safePage = Math.min(currentPage, totalPages);
+    const paginatedPengajuans = pengajuans.slice((safePage - 1) * perPage, safePage * perPage);
+
     if (isLoading) {
         return (
             <div className="flex h-[50vh] w-full items-center justify-center">
@@ -83,7 +90,7 @@ export default function MobilRiwayat() {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-slate-700">
-                            {pengajuans.map((p) => {
+                            {paginatedPengajuans.map((p) => {
                                 const isReturningRequired = p.is_approved && p.status === 'disetujui' && !p.tanggal_kembali;
 
                                 return (
@@ -160,6 +167,16 @@ export default function MobilRiwayat() {
                         </tbody>
                     </table>
                 </div>
+                <PaginationBar
+                    currentPage={safePage}
+                    totalItems={pengajuans.length}
+                    perPage={perPage}
+                    onPageChange={setCurrentPage}
+                    onPerPageChange={setPerPage}
+                    perPageOptions={[5, 10, 25, 50]}
+                    itemLabel="pengajuan mobil"
+                    accentColor="indigo"
+                />
             </div>
         </div>
     );

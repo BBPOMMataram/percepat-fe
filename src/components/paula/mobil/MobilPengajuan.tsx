@@ -100,8 +100,8 @@ export default function MobilPengajuan() {
             await api.post(`${process.env.NEXT_PUBLIC_BACKEND_URL_PAULA}/api/paula/mobil/pengajuan`, payload);
             toast.success("Pengajuan kendaraan berhasil dikirim!");
             router.push('/paula/mobil/riwayat'); 
-        } catch (error) {
-            toast.error("Gagal mengirim pengajuan kendaraan.");
+        } catch (error: any) {
+            toast.error(error?.response?.data?.message || "Gagal mengirim pengajuan kendaraan.");
         } finally {
             setIsLoading(false);
         }
