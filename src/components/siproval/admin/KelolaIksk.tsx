@@ -7,6 +7,7 @@ import api from "@/utils/api";
 import { DEFAULT_BASE_URL } from "../katim/table/constants/tableConstants";
 import IkskYearBar, { IkskYearSummary } from "./IkskYearBar";
 import CopyYearModal from "./CopyYearModal";
+import PicIkskModal, { PicAssignment, PicCandidate } from "./PicIkskModal";
 
 /**
  * Kelola IKSK per tahun. IKSK tiap tahun disimpan terpisah (relasi ke tabel `years`):
@@ -21,6 +22,8 @@ type IkskItem = {
   katim_count: number;
   katim_names: string[];
   tab_count: number;
+  /** PIC pengampu (hanya PIC ini yang bisa mengubah data IKSK) */
+  pics?: PicAssignment[];
   updated_at: string | null;
 };
 
@@ -59,6 +62,13 @@ export default function KelolaIksk() {
   const [deleting, setDeleting] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
 
+  // PIC pengampu per IKSK
+  const [picReady, setPicReady] = useState(true);
+  const [picCandidates, setPicCandidates] = useState<PicCandidate[]>([]);
+  const [picTarget, setPicTarget] = useState<IkskItem | null>(null);
+  const [picSaving, setPicSaving] = useState(false);
+  const [picError, setPicError] = useState("");
+
   const yearQuery = (y: number | null) => `${authQuery}${authQuery ? "&" : "?"}${y ? `year=${y}` : ""}`;
 
   const fetchData = async (targetYear: number | null = year) => {
@@ -69,6 +79,8 @@ export default function KelolaIksk() {
       setIksks(Array.isArray(data.iksks) ? data.iksks : []);
       setYears(Array.isArray(data.years) ? data.years : []);
       setYearReady(data.year_ready !== false);
+      setPicReady(data.pic_ready !== false);
+      setPicCandidates(Array.isArray(data.pic_candidates) ? data.pic_candidates : []);
       if (typeof data.year === "number") setYear(data.year);
     } catch (err) {
       setErrorMsg(errorText(err, "Gagal memuat daftar IKSK."));
@@ -168,6 +180,28 @@ export default function KelolaIksk() {
     }
   };
 
+  const openPic = (item: IkskItem) => {
+    setPicError("");
+    setPicTarget(item);
+  };
+
+  const handleSavePic = async (userIds: string[]) => {
+    if (!picTarget) return;
+    setPicSaving(true);
+    setPicError("");
+    setSuccessMsg("");
+    try {
+      const res = await api.put(`${endpoint}/${picTarget.id}/pics${authQuery}`, { user_ids: userIds });
+      setSuccessMsg(res.data?.message || "PIC pengampu berhasil disimpan.");
+      setPicTarget(null);
+      fetchData();
+    } catch (err) {
+      setPicError(errorText(err, "Gagal menyimpan PIC pengampu."));
+    } finally {
+      setPicSaving(false);
+    }
+  };
+
   const hasOtherYearWithIksk = years.some((y) => y.year !== year && y.iksk_count > 0);
 
   return (
@@ -178,6 +212,12 @@ export default function KelolaIksk() {
           IKSK disimpan per tahun. Mengubah IKSK satu tahun tidak mengubah tahun lain.
         </p>
       </div>
+
+      {!picReady && (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Pengaturan PIC pengampu belum aktif (migrasi <code>pic_iksks</code> belum dijalankan).
+        </p>
+      )}
 
       {!yearReady && (
         <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -281,7 +321,8 @@ export default function KelolaIksk() {
                     <th className="w-20 px-4 py-3 text-center font-semibold">Nomor</th>
                     <th className="px-4 py-3 font-semibold">Nama IKSK</th>
                     <th className="w-64 px-4 py-3 font-semibold">Katim</th>
-                    <th className="w-48 px-4 py-3 text-center font-semibold">Aksi</th>
+                    <th className="w-56 px-4 py-3 font-semibold">PIC pengampu</th>
+                    <th className="w-64 px-4 py-3 text-center font-semibold">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -296,6 +337,13 @@ export default function KelolaIksk() {
                           <span className="text-amber-700">Belum ada Katim</span>
                         )}
                       </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {i.pics && i.pics.length > 0 ? (
+                          i.pics.map((p) => p.name).join(", ")
+                        ) : (
+                          <span className="text-slate-400">Semua PIC</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-center gap-2">
                           <button
@@ -305,6 +353,15 @@ export default function KelolaIksk() {
                           >
                             Ubah
                           </button>
+                          {picReady && (
+                            <button
+                              type="button"
+                              onClick={() => openPic(i)}
+                              className="h-9 rounded-lg border border-[#005baa] px-3 text-sm font-semibold text-[#005baa] hover:bg-[#005baa]/5"
+                            >
+                              Atur PIC
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(i)}
@@ -421,6 +478,18 @@ export default function KelolaIksk() {
           </div>
         </div>
       )}
+
+      <PicIkskModal
+        open={picTarget !== null}
+        ikskLabel={picTarget ? `IKSK ${picTarget.nomor}` : ""}
+        year={year}
+        candidates={picCandidates}
+        selected={picTarget?.pics ?? []}
+        saving={picSaving}
+        error={picError}
+        onClose={() => setPicTarget(null)}
+        onSave={handleSavePic}
+      />
 
       {year !== null && (
         <CopyYearModal

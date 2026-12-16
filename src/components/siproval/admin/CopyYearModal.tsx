@@ -137,8 +137,8 @@ export default function CopyYearModal({
                   className="mt-0.5 h-5 w-5 accent-[#005baa]"
                 />
                 <span className="text-sm text-slate-800">
-                  <span className="block font-semibold">2. Salin juga penempatan Katim</span>
-                  Katim yang memegang IKSK di tahun asal ikut ditempatkan ke IKSK bernomor sama di {toYear}.
+                  <span className="block font-semibold">2. Salin juga penempatan Katim &amp; PIC pengampu</span>
+                  Katim dan PIC pengampu IKSK di tahun asal ikut ditempatkan ke IKSK bernomor sama di {toYear}.
                 </span>
               </label>
 

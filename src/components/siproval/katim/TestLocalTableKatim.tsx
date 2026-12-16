@@ -248,6 +248,11 @@ export default function TestLocalTableKatim({
   const activeSpreadsheet = useMemo(() => {
     return spreadsheets.find((s) => s.id === selectedSpId) || null;
   }, [spreadsheets, selectedSpId]);
+  // PIC yang bukan pengampu IKSK dokumen ini hanya melihat (server juga menolak perubahan)
+  const isPicViewOnly = activeSpreadsheet?.pic_can_write === false;
+  const picOwnerNames = activeSpreadsheet?.pic_names ?? [];
+  // Mode lihat-saja: Kepala Balai, atau PIC pada IKSK yang diampu PIC lain
+  const isViewOnly = isKabalai || isPicViewOnly;
 
   const isIksk1DetilPengujian = useMemo(() => {
     return isIksk1DetilPengujianTab(activeTab?.title, activeSpreadsheet?.name);
@@ -3150,7 +3155,7 @@ export default function TestLocalTableKatim({
 
   // Batalkan impor Excel terakhir: hanya untuk pengguna yang boleh mengimpor ke tab ini
   const canManageTabImport =
-    !isKabalai && !isTuView && !isActiveSpreadsheetReadOnly;
+    !isViewOnly && !isTuView && !isActiveSpreadsheetReadOnly;
   const activeTabId = activeTab?.id ?? null;
 
   const loadImportUndo = async (tabId: number) => {
@@ -3228,7 +3233,7 @@ export default function TestLocalTableKatim({
       getFillModeColumnKeys(
         effectiveColumnsSchema,
         {
-          isReadOnly: isKabalai || isTuView || isActiveSpreadsheetReadOnly,
+          isReadOnly: isViewOnly || isTuView || isActiveSpreadsheetReadOnly,
           isPic: isPicUser,
           userId: user?.id,
           isAssignedToIksk: Boolean(
@@ -3242,6 +3247,7 @@ export default function TestLocalTableKatim({
       isKabalai,
       isTuView,
       isActiveSpreadsheetReadOnly,
+      isViewOnly,
       isPicUser,
       user?.id,
       selectedIkskId,
@@ -3810,9 +3816,13 @@ export default function TestLocalTableKatim({
               {activeTab ? activeTab.title : "Tabel Formulir"}
             </h2>
             <p className="text-xs text-slate-500">
-              {isKabalai
-                ? "Mode baca-saja."
-                : "Isi kolom bertanda titik hijau. Kolom lain terkunci atau dihitung otomatis."}
+              {isPicViewOnly
+                ? `Mode lihat-saja: IKSK ini diampu ${
+                    picOwnerNames.length ? picOwnerNames.join(", ") : "PIC lain"
+                  }.`
+                : isKabalai
+                  ? "Mode baca-saja."
+                  : "Isi kolom bertanda titik hijau. Kolom lain terkunci atau dihitung otomatis."}
             </p>
           </div>
         </div>
@@ -3852,12 +3862,12 @@ export default function TestLocalTableKatim({
               focusSelectedIksk={focusSelectedIksk}
               displayedColumnsSchema={displayedColumnsSchema}
               effectiveColumnsSchema={effectiveColumnsSchema}
-              isReadOnly={isKabalai}
+              isReadOnly={isViewOnly}
               viewMode={viewMode}
               canUseFillMode={canUseFillMode}
               showNoFillColumnsNote={
                 !canUseFillMode &&
-                !isKabalai &&
+                !isViewOnly &&
                 !isTuView &&
                 !isActiveSpreadsheetReadOnly
               }
@@ -3948,7 +3958,7 @@ export default function TestLocalTableKatim({
                                           assignedIkskIds.includes(selectedIkskId),
                                       );
                                     const isEditableForMe =
-                                      !isKabalai &&
+                                      !isViewOnly &&
                                       col.can_edit &&
                                       isColAllowedForMe;
                                     return (
@@ -4278,7 +4288,7 @@ export default function TestLocalTableKatim({
                               assignedIkskIds.includes(selectedIkskId),
                           );
                         const isEditableForMe =
-                          !isKabalai && col.can_edit && isColAllowedForMe;
+                          !isViewOnly && col.can_edit && isColAllowedForMe;
                         const stickyStyle = leftStickyConfig.getClasses(
                           cIdx,
                           true,
@@ -4461,7 +4471,7 @@ export default function TestLocalTableKatim({
                         Boolean(selectedIkskId && assignedIkskIds.includes(selectedIkskId));
 
                       const canEditThisRow =
-                        !isKabalai &&
+                        !isViewOnly &&
                         !isTotalRow &&
                         !isFormulaRow &&
                         !isSectionRow &&
@@ -5267,7 +5277,7 @@ export default function TestLocalTableKatim({
             />
 
             {/* Tombol simpan tepat di bawah tabel (aturan tampil sama dengan tombol di atas) */}
-            {!isKabalai &&
+            {!isViewOnly &&
               !(
                 spreadsheets.find((s) => s.id === selectedSpId)?.is_readonly &&
                 !isPicEffective

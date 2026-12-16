@@ -48,8 +48,10 @@ export const TableBanner: React.FC<TableBannerProps> = ({
       ? "Isi dan kelola seluruh dokumen RHPK."
       : "Isi capaian bulanan IKSK yang Anda ampu.";
 
+  // PIC pada IKSK yang diampu PIC lain hanya melihat (server juga menolak unggah)
   const canUpload =
     !isKabalai &&
+    activeSpreadsheet?.pic_can_write !== false &&
     Boolean(selectedSpId) &&
     (isPicUser ||
       !spreadsheets.find((s) => s.id === selectedSpId)?.is_readonly);

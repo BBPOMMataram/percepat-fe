@@ -12,6 +12,10 @@ export type SpreadsheetItem = {
   year: number;
   is_readonly?: boolean;
   is_balai_rekap?: boolean;
+  /** Khusus PIC: false bila IKSK dokumen ini diampu PIC lain (lihat saja) */
+  pic_can_write?: boolean;
+  /** Nama PIC pengampu IKSK dokumen ini */
+  pic_names?: string[];
   tabs: TabItem[];
 };
 
