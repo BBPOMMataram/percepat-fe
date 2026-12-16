@@ -9,7 +9,8 @@ import { getUser } from "@/features/authSlice";
 import api from "@/utils/axios";
 import Link from "next/link";
 import { Icon } from "@iconify/react";
-import { getUserPhotoUrl } from "@/utils/userPhoto";
+import NotificationBell from "@/components/simandalika/hero/NotificationBell";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 
 export default function PaulaHome() {
     const dispatch = useDispatch<AppDispatch>();
@@ -20,16 +21,6 @@ export default function PaulaHome() {
     const [paulaUser, setPaulaUser] = useState<any>(null);
 
     const baseURL = process.env.NEXT_PUBLIC_BACKEND_URL_PAULA;
-
-    const handleLogout = async () => {
-        try {
-            const authURL = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH;
-            await api.post(`${authURL}/api/logout`);
-        } catch (error) {
-            console.error("Gagal logout:", error);
-        }
-        window.location.href = '/';
-    };
 
     useEffect(() => {
         dispatch(getUser());
@@ -98,13 +89,17 @@ export default function PaulaHome() {
                 <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
                     {/* BRAND */}
                     <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center p-2">
+                        <Link
+                            href="/"
+                            title="Kembali ke Halaman Utama"
+                            className="w-11 h-11 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center p-2 transition-transform hover:scale-105"
+                        >
                             <img 
                                 src="/assets/images/paula/logo_bpom_no_label.webp" 
                                 alt="Logo BBPOM" 
                                 className="w-full h-full object-contain" 
                             />
-                        </div>
+                        </Link>
                         <div>
                             <div className="flex items-center gap-2">
                                 <span className="font-black text-xl tracking-wider text-slate-900">PAULA</span>
@@ -113,35 +108,11 @@ export default function PaulaHome() {
                         </div>
                     </div>
 
-                    {/* USER PROFILE & LOGOUT */}
+                    {/* NOTIFIKASI & PROFIL SERAGAM */}
                     {user && (
-                        <div className="flex items-center gap-3">
-                            <div className="hidden sm:flex items-center gap-3 pl-3 pr-4 py-1.5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                                <div className="w-8 h-8 rounded-xl overflow-hidden border border-slate-200/80 bg-slate-100 shrink-0 shadow-xs flex items-center justify-center">
-                                    <img
-                                        src={getUserPhotoUrl(user?.photo_path)}
-                                        alt={user.name || "Foto Profil"}
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => {
-                                             e.currentTarget.src = "/assets/images/noimage.svg";
-                                        }}
-                                    />
-                                </div>
-                                <div className="text-left">
-                                    <p className="text-xs font-bold text-slate-800 leading-tight truncate max-w-[160px]">{user.name}</p>
-                                    <span className="text-[10px] font-semibold text-slate-500 block leading-tight">
-                                        {user?.employee?.fungsi?.name  || "User"}
-                                    </span>
-                                </div>
-                            </div>
-                            <button
-                                onClick={handleLogout}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-200/60 transition cursor-pointer"
-                                title="Keluar dari Akun"
-                            >
-                                <span className="material-symbols-outlined text-[16px]">logout</span>
-                                <span className="hidden sm:inline">Keluar</span>
-                            </button>
+                        <div className="flex items-center gap-3 sm:gap-4">
+                            <NotificationBell />
+                            <UserProfileDropdown user={user} size={40} />
                         </div>
                     )}
                 </div>

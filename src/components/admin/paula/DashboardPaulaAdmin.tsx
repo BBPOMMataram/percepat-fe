@@ -13,6 +13,8 @@ import Link from "next/link";
 import { Icon } from "@iconify/react";
 import { getMobilPhotoUrl } from "@/utils/carPhoto";
 import PaginationBar from "@/components/common/PaginationBar";
+import NotificationBell from "@/components/simandalika/hero/NotificationBell";
+import UserProfileDropdown from "@/components/common/UserProfileDropdown";
 
 export default function DashboardPaulaAdmin() {
     const dispatch = useDispatch<AppDispatch>();
@@ -662,7 +664,45 @@ export default function DashboardPaulaAdmin() {
     }
 
     return (
-        <div className="max-w-screen-2xl mx-auto animate-in fade-in duration-500 pb-16 px-4 md:px-8">
+        <div className="min-h-screen bg-slate-50/70">
+            {/* TOP NAVBAR SERAGAM */}
+            <header className="w-full bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+                <div className="max-w-screen-2xl mx-auto px-4 md:px-8 h-18 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <Link
+                            href="/"
+                            title="Kembali ke Halaman Utama"
+                            className="w-10 h-10 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center p-1.5 transition-transform hover:scale-105 shrink-0"
+                        >
+                            <img
+                                src="/assets/images/paula/logo_bpom_no_label.webp"
+                                alt="Logo BBPOM"
+                                className="w-full h-full object-contain"
+                            />
+                        </Link>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <span className="font-black text-lg tracking-wider text-slate-900">PAULA</span>
+                                <span className="rounded-md bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-blue-700">
+                                    Admin
+                                </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
+                                Panel Administrator Peminjaman Aula &amp; Armada Mobil Dinas
+                            </p>
+                        </div>
+                    </div>
+
+                    {user && (
+                        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                            <NotificationBell />
+                            <UserProfileDropdown user={user} size={40} />
+                        </div>
+                    )}
+                </div>
+            </header>
+
+            <div className="max-w-screen-2xl mx-auto animate-in fade-in duration-500 pb-16 px-4 md:px-8">
             {/* HERO HEADER ADMIN MODERN */}
             <div className="mt-4 mb-6 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden border border-slate-800">
                 <div className="absolute -right-16 -top-16 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -2794,6 +2834,7 @@ export default function DashboardPaulaAdmin() {
                 </div>
             )}
 
+            </div>
         </div>
     );
 }

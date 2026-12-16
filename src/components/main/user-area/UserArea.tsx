@@ -9,7 +9,7 @@ import HeaderUserArea from "./Header";
 import NotificationDetail from "./notification/NotificationDetail";
 import NotificationList from "./notification/NotificationList";
 import Dashboard from "./dashboard/Dashboard";
-import ForumComingSoon from "./forum/ForumComingSoon";
+import ForumFeed from "./forum/ForumFeed";
 import Profile from "./profile/Profile";
 import ReportErrorPage from "./report-error/ReportErrorPage";
 import Settings from "./settings/Settings";
@@ -34,11 +34,11 @@ export default function UserArea() {
     }, [user]);
 
     return (
-        <main className="flex h-screen bg-gray-100 select-none">
+        <main className="flex min-h-dvh md:h-screen w-full overflow-x-hidden bg-gray-100 select-none">
             <Sidebar />
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 min-w-0 flex flex-col">
                 <HeaderUserArea user={user} callName={callName} />
-                <div className="flex-1 p-8 overflow-y-auto">
+                <div className="flex-1 min-w-0 px-3.5 py-4 pb-24 sm:px-6 sm:py-6 md:p-8 md:pb-8 overflow-y-auto overflow-x-hidden">
                     {
                         pathname === '/profile' && user &&
                         <Profile user={user} updateCallName={setCallName} callName={callName} />
@@ -61,7 +61,7 @@ export default function UserArea() {
                     }
                     {
                         pathname === '/forum' && user &&
-                        <ForumComingSoon />
+                        <ForumFeed user={user} />
                     }
                     {
                         pathname === '/report-error' && user &&
