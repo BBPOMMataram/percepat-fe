@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Icon } from "@iconify/react";
 import { MONTH_NAMES, PeerEntryItem, RekapDetailData } from "./types";
+import { narrativeProblem, parseNoteRules } from "../katim/table/utils/narrativeRule";
 
 interface Props {
   detail: RekapDetailData;
@@ -19,6 +20,8 @@ interface Props {
     has_rtl: boolean;
     rekap_kendala_text: string;
     rekap_rtl_text: string;
+    alasan_tanpa_kendala_text: string;
+    alasan_tanpa_rtl_text: string;
     rekomendasi_text: string;
     analisis_text: string;
     analisis_type: "keberhasilan" | "kegagalan" | "mixed";
@@ -36,6 +39,67 @@ const fmtNum = (val: number | null) => {
   if (val === null || Number.isNaN(val)) return "-";
   return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(val);
 };
+
+/** Isian alasan bila memilih "Tidak Ada Kendala" / "Tidak Ada RTL". */
+function NarrativeReasonField({
+  id,
+  label,
+  value,
+  disabled,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-xs font-semibold text-slate-700">
+        {label} <span className="text-rose-600">*</span>
+      </label>
+      <textarea
+        id={id}
+        rows={2}
+        disabled={disabled}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-[#005baa] focus:outline-none disabled:bg-slate-50"
+      />
+    </div>
+  );
+}
+
+/** Keterangan aturan isian; berubah menjadi pesan merah bila isian belum memenuhi saat disimpan. */
+function RuleHint({
+  rules,
+  problem,
+  visible,
+}: {
+  rules: { min_chars: number; min_words: number } | null;
+  problem: string | null;
+  visible: boolean;
+}) {
+  if (!visible) return null;
+  if (problem) {
+    return (
+      <p role="alert" className="text-xs font-medium text-rose-700">
+        {problem}
+      </p>
+    );
+  }
+  if (!rules) return null;
+  return (
+    <p className="text-[11px] text-slate-500">
+      Wajib berupa penjelasan, minimal {rules.min_words} kata dan {rules.min_chars} huruf/angka.
+      Isian &quot;-&quot; atau &quot;.&quot; tidak diterima.
+    </p>
+  );
+}
 
 function StepHeader({
   step,
@@ -207,6 +271,15 @@ export default function RekapRhpkForm({
     own_entry.rekap_kendala_text
   );
   const [rtlText, setRtlText] = useState<string>(own_entry.rekap_rtl_text);
+  // Alasan bila memilih "Tidak Ada Kendala/RTL": tetap wajib dijelaskan (diperiksa ulang di server)
+  const [alasanKendala, setAlasanKendala] = useState<string>(
+    own_entry.alasan_tanpa_kendala_text || ""
+  );
+  const [alasanRtl, setAlasanRtl] = useState<string>(
+    own_entry.alasan_tanpa_rtl_text || ""
+  );
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const noteRules = useMemo(() => parseNoteRules(detail.note_rules), [detail.note_rules]);
   const [rekomendasiText, setRekomendasiText] = useState<string>(
     own_entry.rekomendasi_text
   );
@@ -229,6 +302,9 @@ export default function RekapRhpkForm({
     setHasRtl(own_entry.has_rtl);
     setKendalaText(own_entry.rekap_kendala_text || "");
     setRtlText(own_entry.rekap_rtl_text || "");
+    setAlasanKendala(own_entry.alasan_tanpa_kendala_text || "");
+    setAlasanRtl(own_entry.alasan_tanpa_rtl_text || "");
+    setSubmitAttempted(false);
     setRekomendasiText(own_entry.rekomendasi_text || "");
     setAnalisisText(own_entry.analisis_text || "");
     setAnalisisType(
@@ -256,6 +332,8 @@ export default function RekapRhpkForm({
       hasRtl !== own_entry.has_rtl ||
       kendalaText !== (own_entry.rekap_kendala_text || "") ||
       rtlText !== (own_entry.rekap_rtl_text || "") ||
+      alasanKendala !== (own_entry.alasan_tanpa_kendala_text || "") ||
+      alasanRtl !== (own_entry.alasan_tanpa_rtl_text || "") ||
       rekomendasiText !== (own_entry.rekomendasi_text || "") ||
       analisisText !== (own_entry.analisis_text || "") ||
       analisisType !==
@@ -273,12 +351,21 @@ export default function RekapRhpkForm({
     hasRtl,
     kendalaText,
     rtlText,
+    alasanKendala,
+    alasanRtl,
     rekomendasiText,
     analisisText,
     analisisType,
     timelineDate,
     performance.suggested_analisis_type,
   ]);
+
+  const kendalaProblem = hasKendala
+    ? narrativeProblem(kendalaText, noteRules, "Uraian kendala")
+    : narrativeProblem(alasanKendala, noteRules, "Alasan tidak ada kendala");
+  const rtlProblem = hasRtl
+    ? narrativeProblem(rtlText, noteRules, "Uraian RTL")
+    : narrativeProblem(alasanRtl, noteRules, "Alasan tidak ada RTL");
 
   useEffect(() => {
     onDirtyChange(isDirty);
@@ -291,6 +378,8 @@ export default function RekapRhpkForm({
     setHasRtl(peer.has_rtl);
     setKendalaText(peer.rekap_kendala_text || "");
     setRtlText(peer.rekap_rtl_text || "");
+    setAlasanKendala(peer.alasan_tanpa_kendala_text || "");
+    setAlasanRtl(peer.alasan_tanpa_rtl_text || "");
     setRekomendasiText(peer.rekomendasi_text || "");
     setAnalisisText(peer.analisis_text || "");
     setAnalisisType(
@@ -318,6 +407,8 @@ export default function RekapRhpkForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitAttempted(true);
+    if (kendalaProblem || rtlProblem) return;
     await onSave({
       year: detail.year,
       iksk_id: detail.iksk_id,
@@ -327,6 +418,8 @@ export default function RekapRhpkForm({
       has_rtl: hasRtl,
       rekap_kendala_text: hasKendala ? kendalaText : "",
       rekap_rtl_text: hasRtl ? rtlText : "",
+      alasan_tanpa_kendala_text: hasKendala ? "" : alasanKendala,
+      alasan_tanpa_rtl_text: hasRtl ? "" : alasanRtl,
       rekomendasi_text: rekomendasiText,
       analisis_text: analisisText,
       analisis_type: analisisType,
@@ -643,13 +736,23 @@ export default function RekapRhpkForm({
                     <span className="text-slate-800 whitespace-pre-line">
                       {peer.has_kendala
                         ? peer.rekap_kendala_text || "-"
-                        : "Tidak Ada Kendala"}
+                        : `Tidak Ada Kendala${
+                            peer.alasan_tanpa_kendala_text
+                              ? ` (alasan: ${peer.alasan_tanpa_kendala_text})`
+                              : ""
+                          }`}
                     </span>
                   </div>
                   <div>
                     <span className="font-semibold text-slate-500">RTL: </span>
                     <span className="text-slate-800 whitespace-pre-line">
-                      {peer.has_rtl ? peer.rekap_rtl_text || "-" : "Tidak Ada RTL"}
+                      {peer.has_rtl
+                        ? peer.rekap_rtl_text || "-"
+                        : `Tidak Ada RTL${
+                            peer.alasan_tanpa_rtl_text
+                              ? ` (alasan: ${peer.alasan_tanpa_rtl_text})`
+                              : ""
+                          }`}
                     </span>
                   </div>
                   {peer.rekomendasi_text && (
@@ -733,7 +836,7 @@ export default function RekapRhpkForm({
                 />
               }
             />
-            {hasKendala && (
+            {hasKendala ? (
               <textarea
                 rows={3}
                 disabled={!canEdit}
@@ -742,7 +845,21 @@ export default function RekapRhpkForm({
                 placeholder="Uraikan kendala yang dihadapi pada periode ini..."
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-[#005baa] focus:outline-none disabled:bg-slate-50"
               />
+            ) : (
+              <NarrativeReasonField
+                id="rekap-alasan-tanpa-kendala"
+                label="Alasan tidak ada kendala"
+                value={alasanKendala}
+                disabled={!canEdit}
+                onChange={setAlasanKendala}
+                placeholder="Jelaskan mengapa pada periode ini tidak ada kendala..."
+              />
             )}
+            <RuleHint
+              rules={noteRules}
+              problem={submitAttempted ? kendalaProblem : null}
+              visible={canEdit}
+            />
           </div>
 
           {/* Langkah 4: Rencana Tindak Lanjut (RTL) */}
@@ -761,7 +878,7 @@ export default function RekapRhpkForm({
                 />
               }
             />
-            {hasRtl && (
+            {hasRtl ? (
               <textarea
                 rows={3}
                 disabled={!canEdit}
@@ -770,7 +887,21 @@ export default function RekapRhpkForm({
                 placeholder="Tuliskan rencana tindak lanjut yang akan dilaksanakan..."
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:border-[#005baa] focus:outline-none disabled:bg-slate-50"
               />
+            ) : (
+              <NarrativeReasonField
+                id="rekap-alasan-tanpa-rtl"
+                label="Alasan tidak ada RTL"
+                value={alasanRtl}
+                disabled={!canEdit}
+                onChange={setAlasanRtl}
+                placeholder="Jelaskan mengapa pada periode ini tidak diperlukan rencana tindak lanjut..."
+              />
             )}
+            <RuleHint
+              rules={noteRules}
+              problem={submitAttempted ? rtlProblem : null}
+              visible={canEdit}
+            />
           </div>
 
           {/* Langkah 5: Rekomendasi */}

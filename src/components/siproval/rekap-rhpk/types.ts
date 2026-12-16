@@ -1,3 +1,5 @@
+import type { NoteRules } from "../katim/table/utils/narrativeRule";
+
 export interface ActorContext {
   actor: "pic_admin" | "katim" | "tu" | "kabalai";
   is_pic_or_admin: boolean;
@@ -90,6 +92,9 @@ export interface OwnEntryData {
   has_rtl: boolean;
   rekap_kendala_text: string;
   rekap_rtl_text: string;
+  /** Alasan bila memilih "Tidak Ada Kendala" / "Tidak Ada RTL" (wajib diisi) */
+  alasan_tanpa_kendala_text: string;
+  alasan_tanpa_rtl_text: string;
   rekomendasi_text: string;
   analisis_text: string;
   analisis_type: "keberhasilan" | "kegagalan" | "mixed";
@@ -111,6 +116,8 @@ export interface PeerEntryItem {
   has_rtl: boolean;
   rekap_kendala_text: string | null;
   rekap_rtl_text: string | null;
+  alasan_tanpa_kendala_text?: string;
+  alasan_tanpa_rtl_text?: string;
   rekomendasi_text: string | null;
   analisis_text: string | null;
   analisis_type: "keberhasilan" | "kegagalan" | "mixed" | null;
@@ -211,6 +218,8 @@ export interface RekapDetailData {
   };
   own_entry: OwnEntryData;
   peer_entries: PeerEntryItem[];
+  /** Aturan isian Kendala/RTL & alasannya dari server (config siproval.catatan_wajib) */
+  note_rules?: NoteRules;
   monitoring_items: MonitoringItem[];
   monitoring_history: MonitoringHistoryRecord[];
 }

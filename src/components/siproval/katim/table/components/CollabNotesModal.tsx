@@ -67,6 +67,15 @@ export const CollabNotesModal: React.FC<CollabNotesModalProps> = ({
             {guideText(modal.isLocked, isPicUser)}
           </p>
 
+          {modal.noteError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+            >
+              {modal.noteError}
+            </p>
+          )}
+
           {/* Daftar catatan */}
           <div>
             <h4 className="mb-2 text-xs font-bold text-slate-800">
@@ -100,6 +109,7 @@ export const CollabNotesModal: React.FC<CollabNotesModalProps> = ({
                               onUpdateModal({
                                 ...modal,
                                 editingText: e.target.value,
+                                noteError: "",
                               })
                             }
                             rows={2}
@@ -211,12 +221,19 @@ export const CollabNotesModal: React.FC<CollabNotesModalProps> = ({
                   onUpdateModal({
                     ...modal,
                     newNoteText: e.target.value,
+                    noteError: "",
                   })
                 }
                 placeholder={`Tulis ${modal.colLabel.toLowerCase()} di sini...`}
                 rows={3}
                 className={`w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-900 ${SIDEBAR_TONE.field}`}
               />
+              {modal.noteRules && (
+                <p className="text-[11px] text-slate-500">
+                  Tulis berupa penjelasan, minimal {modal.noteRules.min_words} kata dan{" "}
+                  {modal.noteRules.min_chars} huruf/angka. Isian &quot;-&quot; atau &quot;.&quot; tidak diterima.
+                </p>
+              )}
             </div>
           )}
         </div>

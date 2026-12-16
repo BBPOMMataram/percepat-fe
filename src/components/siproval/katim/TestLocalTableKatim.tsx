@@ -40,6 +40,7 @@ import {
 } from "./table/constants/tableConstants";
 import { computePagination, paginateRows } from "./table/utils/pagination";
 import { registeredKatimIds } from "./table/utils/accountNames";
+import { narrativeProblem, parseNoteRules, type NoteRules } from "./table/utils/narrativeRule";
 import {
   getFillModeColumnKeys,
   getFillModeMonths,
@@ -320,6 +321,8 @@ export default function TestLocalTableKatim({
   const [monthLocksMap, setMonthLocksMap] = useState<Record<number, boolean>>(
     {},
   );
+  // Aturan isian Kendala/RTL dari server (config siproval.catatan_wajib)
+  const [noteRules, setNoteRules] = useState<NoteRules | null>(null);
   const [isTogglingLock, setIsTogglingLock] = useState(false);
 
   // State untuk Modal Upload / Import Excel
@@ -512,6 +515,9 @@ export default function TestLocalTableKatim({
       }
       if (d.month_locks) {
         setMonthLocksMap(d.month_locks);
+      }
+      if (d.note_rules !== undefined) {
+        setNoteRules(parseNoteRules(d.note_rules));
       }
       if (Array.isArray(d.years) && d.years.length > 0) {
         setYears(d.years);
@@ -2306,6 +2312,10 @@ export default function TestLocalTableKatim({
       parseNotes(currentVal),
       sourceRow?.cells?.[col.key + NOTE_META_SUFFIX],
     );
+    // Aturan isian hanya untuk Kendala & RTL (sama dengan pemeriksaan server: sub_label lalu label)
+    const subLabel = String((col as any).sub_label || "");
+    const isKendalaNote = isKendalaCol(subLabel) || isKendalaCol(col.label);
+    const isRtlNote = !isKendalaNote && (isRtlCol(subLabel) || isRtlCol(col.label));
     setCollabModal({
       isOpen: true,
       rowKey,
@@ -2319,6 +2329,9 @@ export default function TestLocalTableKatim({
       newNoteText: "",
       editingIndex: null,
       editingText: "",
+      noteRules: isKendalaNote || isRtlNote ? noteRules : null,
+      noteLabel: isKendalaNote ? "Kendala" : isRtlNote ? "RTL" : undefined,
+      noteError: "",
     });
   };
 
@@ -2336,6 +2349,15 @@ export default function TestLocalTableKatim({
 
   const handleSaveEditedCollabNote = (index: number) => {
     if (!collabModal || !collabModal.editingText.trim()) return;
+    const editProblem = narrativeProblem(
+      collabModal.editingText,
+      collabModal.noteRules,
+      collabModal.noteLabel || "Catatan",
+    );
+    if (editProblem) {
+      setCollabModal({ ...collabModal, noteError: editProblem });
+      return;
+    }
     const updated = [...collabModal.notes];
     updated[index] = {
       ...updated[index],
@@ -2346,12 +2368,29 @@ export default function TestLocalTableKatim({
       notes: updated,
       editingIndex: null,
       editingText: "",
+      noteError: "",
     });
   };
 
   // Simpan catatan kendala/RTL langsung ke database dan tampilkan seketika di tabel (1 Tombol Simpan)
   const handleSaveCollabModal = async () => {
     if (!collabModal || !activeTab) return;
+    // Kendala/RTL: catatan baru atau yang sedang diubah wajib berupa penjelasan (server memeriksa ulang)
+    const pendingTexts = [
+      collabModal.editingIndex !== null ? collabModal.editingText : "",
+      collabModal.newNoteText,
+    ].filter((text) => text.trim() !== "");
+    for (const text of pendingTexts) {
+      const problem = narrativeProblem(
+        text,
+        collabModal.noteRules,
+        collabModal.noteLabel || "Catatan",
+      );
+      if (problem) {
+        setCollabModal({ ...collabModal, noteError: problem });
+        return;
+      }
+    }
     setSavingCollab(true);
     setErrorMsg("");
     setSuccessMsg("");
@@ -2440,6 +2479,14 @@ export default function TestLocalTableKatim({
         message: `Catatan ${collabModal.colLabel} bulan ${collabModal.monthName} berhasil disimpan.`,
       });
     } catch (err: any) {
+      // Isian ditolak aturan (422): modal tetap terbuka agar catatan bisa diperbaiki, tidak masuk tabel lokal
+      if (err?.response?.status === 422) {
+        setCollabModal({
+          ...collabModal,
+          noteError: err.response?.data?.message || "Isian catatan belum memenuhi aturan.",
+        });
+        return;
+      }
       // Jika request API gagal, tetap simpan ke state tabel lokal
       handleCellChange(
         collabModal.rowKey,

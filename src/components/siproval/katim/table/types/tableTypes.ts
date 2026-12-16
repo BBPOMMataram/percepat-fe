@@ -130,6 +130,12 @@ export type CollabModalState = {
   newNoteText: string;
   editingIndex: number | null;
   editingText: string;
+  /** Aturan isian dari server; diisi hanya untuk kolom Kendala/RTL */
+  noteRules?: import("../utils/narrativeRule").NoteRules | null;
+  /** Nama isian untuk pesan aturan, mis. "Kendala" atau "RTL" */
+  noteLabel?: string;
+  /** Pesan aturan isian terakhir (ditampilkan di modal) */
+  noteError?: string;
 };
 
 export type ConfirmDialogState = {
