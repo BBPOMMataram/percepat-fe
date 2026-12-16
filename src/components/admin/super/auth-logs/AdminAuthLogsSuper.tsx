@@ -5,6 +5,7 @@ import {
     Activity,
     AlertTriangle,
     CheckCircle2,
+    FileDown,
     LogIn,
     LogOut,
     Monitor,
@@ -15,6 +16,8 @@ import {
 } from "lucide-react";
 import api from "@/utils/axios";
 import PaginationBar from "@/components/common/PaginationBar";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 
 type AuthEventType = "login_success" | "login_failed" | "logout";
 
@@ -117,6 +120,7 @@ export default function AdminAuthLogsSuper() {
     const [tableMissing, setTableMissing] = useState(false);
 
     const [isLoading, setIsLoading] = useState(true);
+    const [isExportingPdf, setIsExportingPdf] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const [eventFilter, setEventFilter] = useState<string>("all");
@@ -190,6 +194,177 @@ export default function AdminAuthLogsSuper() {
     const hasActiveFilter =
         eventFilter !== "all" || Boolean(debouncedSearch) || Boolean(dateFrom) || Boolean(dateTo);
 
+    const handleExportPdf = async () => {
+        if (isExportingPdf || tableMissing) return;
+        setIsExportingPdf(true);
+        setErrorMessage(null);
+        try {
+            const res = await api.get(`${authUrl}/api/super/auth-logs`, {
+                params: {
+                    export: 1,
+                    ...(eventFilter !== "all" ? { event: eventFilter } : {}),
+                    ...(debouncedSearch ? { search: debouncedSearch } : {}),
+                    ...(dateFrom ? { date_from: dateFrom } : {}),
+                    ...(dateTo ? { date_to: dateTo } : {}),
+                },
+            });
+
+            const rows: AuthLogItem[] = Array.isArray(res.data?.data) ? res.data.data : [];
+            if (rows.length === 0) {
+                setErrorMessage("Tidak ada data log autentikasi untuk diekspor ke PDF.");
+                return;
+            }
+
+            const doc = new jsPDF({
+                orientation: "landscape",
+                unit: "mm",
+                format: "a4",
+            });
+
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const nowLabel = new Date().toLocaleString("id-ID", {
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+
+            // Header judul
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(13);
+            doc.setTextColor(15, 23, 42);
+            doc.text("LAPORAN LOG AKTIVITAS AUTENTIKASI (LOG AUTH)", 14, 15);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.setTextColor(71, 85, 105);
+            doc.text("Balai Besar POM di Mataram — Portal SI MANDALIKA", 14, 20.5);
+            doc.text(`Dicetak: ${nowLabel}`, pageWidth - 14, 15, { align: "right" });
+
+            // Ringkasan filter & jumlah
+            const eventLabel =
+                eventFilter === "all"
+                    ? "Semua Aktivitas"
+                    : EVENT_META[eventFilter]?.label || eventFilter;
+            const dateRangeLabel =
+                dateFrom || dateTo
+                    ? `${dateFrom || "..."} s/d ${dateTo || "..."}`
+                    : "Semua Tanggal";
+            const filterText = [
+                `Aktivitas: ${eventLabel}`,
+                `Periode: ${dateRangeLabel}`,
+                ...(debouncedSearch ? [`Pencarian: "${debouncedSearch}"`] : []),
+            ].join("  |  ");
+
+            const countSuccess = rows.filter((r) => r.event === "login_success").length;
+            const countFailed = rows.filter((r) => r.event === "login_failed").length;
+            const countLogout = rows.filter((r) => r.event === "logout").length;
+
+            doc.setFontSize(8.5);
+            doc.setTextColor(51, 65, 85);
+            doc.text(filterText, 14, 26.5);
+            doc.text(
+                `Total: ${rows.length} log   •   Login Sukses: ${countSuccess}   •   Login Gagal: ${countFailed}   •   Logout: ${countLogout}`,
+                14,
+                31.5
+            );
+
+            const body = rows.map((item, idx) => {
+                const name = item.user?.name || item.user_name || "Akun Tidak Dikenal";
+                const role = item.user?.role?.level ? ` (${item.user.role.level.toUpperCase()})` : "";
+                const email = item.email || item.user?.email || "-";
+                const evLabel = EVENT_META[item.event]?.label || item.event;
+                return [
+                    String(idx + 1),
+                    formatDateTime(item.created_at),
+                    `${name}${role}`,
+                    email,
+                    evLabel,
+                    item.status_message || "-",
+                    item.ip_address || "-",
+                    summarizeUserAgent(item.user_agent),
+                ];
+            });
+
+            autoTable(doc, {
+                startY: 35,
+                head: [[
+                    "No",
+                    "Waktu",
+                    "Pengguna",
+                    "Email",
+                    "Aktivitas",
+                    "Keterangan",
+                    "IP Address",
+                    "Perangkat",
+                ]],
+                body,
+                styles: {
+                    font: "helvetica",
+                    fontSize: 8,
+                    cellPadding: 2.2,
+                    textColor: [30, 41, 59],
+                    overflow: "linebreak",
+                },
+                headStyles: {
+                    fillColor: [0, 91, 170],
+                    textColor: [255, 255, 255],
+                    fontStyle: "bold",
+                    fontSize: 8,
+                },
+                alternateRowStyles: {
+                    fillColor: [248, 250, 252],
+                },
+                columnStyles: {
+                    0: { cellWidth: 10, halign: "center" },
+                    1: { cellWidth: 32 },
+                    2: { cellWidth: 44 },
+                    3: { cellWidth: 44 },
+                    4: { cellWidth: 24, fontStyle: "bold" },
+                    5: { cellWidth: 50 },
+                    6: { cellWidth: 28 },
+                    7: { cellWidth: 37 },
+                },
+                didParseCell: (hookData) => {
+                    if (hookData.section === "body" && hookData.column.index === 4) {
+                        const raw = String(hookData.cell.raw || "");
+                        if (raw === "Login Sukses") {
+                            hookData.cell.styles.textColor = [4, 120, 87];
+                        } else if (raw === "Login Gagal") {
+                            hookData.cell.styles.textColor = [190, 18, 60];
+                        } else {
+                            hookData.cell.styles.textColor = [71, 85, 105];
+                        }
+                    }
+                },
+                didDrawPage: (data) => {
+                    const pageCount = doc.getNumberOfPages();
+                    const pageHeight = doc.internal.pageSize.getHeight();
+                    doc.setFontSize(7.5);
+                    doc.setTextColor(148, 163, 184);
+                    doc.text(
+                        `Halaman ${data.pageNumber} dari ${pageCount}`,
+                        pageWidth - 14,
+                        pageHeight - 8,
+                        { align: "right" }
+                    );
+                    doc.text("SI MANDALIKA — BBPOM di Mataram", 14, pageHeight - 8);
+                },
+            });
+
+            const fileDate = new Date().toISOString().slice(0, 10);
+            doc.save(`log-auth-simandalika-${fileDate}.pdf`);
+        } catch (err: any) {
+            console.error("Gagal export PDF log auth:", err);
+            setErrorMessage(
+                err?.response?.data?.message || "Gagal mengekspor PDF log autentikasi."
+            );
+        } finally {
+            setIsExportingPdf(false);
+        }
+    };
+
     return (
         <div className="space-y-4">
             {/* Header Bar */}
@@ -206,6 +381,15 @@ export default function AdminAuthLogsSuper() {
                     <span className="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider text-slate-400">
                         Admin Panel Super Admin
                     </span>
+                    <button
+                        type="button"
+                        onClick={handleExportPdf}
+                        disabled={isExportingPdf || isLoading || tableMissing || totalItems === 0}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <FileDown className="h-3.5 w-3.5" />
+                        {isExportingPdf ? "Mengekspor..." : "Export PDF"}
+                    </button>
                     <button
                         type="button"
                         onClick={fetchLogs}

@@ -16,6 +16,7 @@ export interface AppData {
     /** jumlah relasi site_user (hanya pada endpoint superadmin) */
     users_count?: number,
     clicks: number,
+    is_active?: boolean,
     expanation_name?: string,
     created_at?: string | null,
     updated_at?: string | null,

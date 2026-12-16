@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
     AlertTriangle,
     Check,
+    ChevronLeft,
     ChevronRight,
     CornerDownRight,
     ExternalLink,
@@ -65,7 +66,9 @@ interface ForumPostItem {
     user_id: string;
     content: string;
     image_path?: string | null;
+    images?: string[] | null;
     image_url?: string | null;
+    image_urls?: string[];
     status: "open" | "closed";
     created_at: string;
     updated_at: string;
@@ -174,6 +177,170 @@ function resolveMediaUrl(rawUrl: string | null | undefined, authUrl: string): st
     return `${authUrl.replace(/\/$/, "")}/${rawUrl.replace(/^\//, "")}`;
 }
 
+const MAX_FORUM_IMAGES = 10;
+
+function getPostImageUrls(post: ForumPostItem, authUrl: string): string[] {
+    if (Array.isArray(post.image_urls) && post.image_urls.length > 0) {
+        return post.image_urls
+            .map((u) => resolveMediaUrl(u, authUrl))
+            .filter((u): u is string => Boolean(u));
+    }
+    const single = resolveMediaUrl(post.image_url, authUrl);
+    return single ? [single] : [];
+}
+
+function getPostImageEntries(post: ForumPostItem, authUrl: string): { path: string; url: string }[] {
+    const paths: string[] =
+        Array.isArray(post.images) && post.images.length > 0
+            ? post.images.filter((p): p is string => typeof p === "string" && p.trim() !== "")
+            : post.image_path
+            ? [post.image_path]
+            : [];
+    const urls = getPostImageUrls(post, authUrl);
+    return paths
+        .map((path, idx) => ({
+            path,
+            url: urls[idx] || resolveMediaUrl(`/storage/${path}`, authUrl) || "",
+        }))
+        .filter((item) => Boolean(item.url));
+}
+
+function PostImageCarousel({
+    images,
+    onOpenLightbox,
+}: {
+    images: string[];
+    onOpenLightbox: (index: number) => void;
+}) {
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const [activeIndex, setActiveIndex] = useState(0);
+
+    const handleScroll = () => {
+        const el = scrollRef.current;
+        if (!el || el.clientWidth === 0) return;
+        const idx = Math.round(el.scrollLeft / el.clientWidth);
+        const clamped = Math.max(0, Math.min(images.length - 1, idx));
+        if (clamped !== activeIndex) {
+            setActiveIndex(clamped);
+        }
+    };
+
+    const scrollToIndex = (index: number) => {
+        const el = scrollRef.current;
+        if (!el) return;
+        const clamped = Math.max(0, Math.min(images.length - 1, index));
+        setActiveIndex(clamped);
+        el.scrollTo({
+            left: clamped * el.clientWidth,
+            behavior: "smooth",
+        });
+    };
+
+    if (images.length === 0) return null;
+
+    if (images.length === 1) {
+        return (
+            <button
+                type="button"
+                onClick={() => onOpenLightbox(0)}
+                className="block w-full cursor-zoom-in overflow-hidden bg-slate-100/60"
+            >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                    src={images[0]}
+                    alt="Lampiran postingan"
+                    className="w-full max-h-[460px] object-cover hover:opacity-95 transition"
+                />
+            </button>
+        );
+    }
+
+    return (
+        <div className="relative group bg-slate-950/95 select-none">
+            {/* Counter badge ala Instagram / TikTok */}
+            <div className="absolute top-3 right-3 z-10 rounded-full bg-slate-900/75 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs pointer-events-none">
+                {activeIndex + 1}/{images.length}
+            </div>
+
+            {/* Track geser horizontal (swipeable mobile + scroll-snap) */}
+            <div
+                ref={scrollRef}
+                onScroll={handleScroll}
+                className="flex w-full overflow-x-auto snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+                {images.map((url, idx) => (
+                    <div
+                        key={`${url}-${idx}`}
+                        className="w-full shrink-0 snap-center flex items-center justify-center bg-slate-950/95"
+                    >
+                        <button
+                            type="button"
+                            onClick={() => onOpenLightbox(idx)}
+                            className="block w-full cursor-zoom-in overflow-hidden"
+                        >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                                src={url}
+                                alt={`Lampiran postingan ${idx + 1}`}
+                                draggable={false}
+                                className="w-full h-[300px] sm:h-[420px] object-cover"
+                            />
+                        </button>
+                    </div>
+                ))}
+            </div>
+
+            {/* Tombol panah kiri / kanan (hanya tampil di desktop, di mobile cukup swipe) */}
+            {activeIndex > 0 && (
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        scrollToIndex(activeIndex - 1);
+                    }}
+                    aria-label="Foto sebelumnya"
+                    className="hidden md:flex absolute left-2.5 top-1/2 -translate-y-1/2 z-10 h-8 w-8 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-xs hover:bg-slate-900/85 transition cursor-pointer shadow-sm"
+                >
+                    <ChevronLeft className="h-4 w-4" />
+                </button>
+            )}
+            {activeIndex < images.length - 1 && (
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        scrollToIndex(activeIndex + 1);
+                    }}
+                    aria-label="Foto berikutnya"
+                    className="hidden md:flex absolute right-2.5 top-1/2 -translate-y-1/2 z-10 h-8 w-8 items-center justify-center rounded-full bg-slate-900/60 text-white backdrop-blur-xs hover:bg-slate-900/85 transition cursor-pointer shadow-sm"
+                >
+                    <ChevronRight className="h-4 w-4" />
+                </button>
+            )}
+
+            {/* Titik-titik indikator di dalam gambar bagian bawah */}
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 rounded-full bg-black/35 backdrop-blur-[2px] px-2.5 py-1.5">
+                {images.map((_, idx) => (
+                    <button
+                        key={idx}
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            scrollToIndex(idx);
+                        }}
+                        aria-label={`Lihat foto ${idx + 1}`}
+                        className={`rounded-full transition-all cursor-pointer ${
+                            idx === activeIndex
+                                ? "h-2 w-2 bg-white shadow-xs scale-110"
+                                : "h-1.5 w-1.5 bg-slate-300/65 hover:bg-slate-200"
+                        }`}
+                    />
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export default function ForumFeed({ user }: { user: User }) {
     const authUrl = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH || "http://localhost:8000";
     const isSuperadmin = user?.role?.level === "superadmin";
@@ -198,10 +365,9 @@ export default function ForumFeed({ user }: { user: User }) {
     const [perPage, setPerPage] = useState(15);
     const [totalItems, setTotalItems] = useState(0);
 
-    // Composer state
+    // Composer state (multi-gambar maks 10)
     const [newContent, setNewContent] = useState("");
-    const [newImageFile, setNewImageFile] = useState<File | null>(null);
-    const [newImagePreview, setNewImagePreview] = useState<string | null>(null);
+    const [newImages, setNewImages] = useState<{ file: File; preview: string }[]>([]);
     const [isPosting, setIsPosting] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -226,16 +392,36 @@ export default function ForumFeed({ user }: { user: User }) {
         label: string;
     } | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+    const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
-    // Modal edit postingan
+    // Modal edit postingan (multi-gambar maks 10)
     const [editingPost, setEditingPost] = useState<ForumPostItem | null>(null);
     const [editContent, setEditContent] = useState("");
-    const [editImageFile, setEditImageFile] = useState<File | null>(null);
-    const [editImagePreview, setEditImagePreview] = useState<string | null>(null);
-    const [removeEditImage, setRemoveEditImage] = useState(false);
+    const [editKeepImages, setEditKeepImages] = useState<{ path: string; url: string }[]>([]);
+    const [editNewImages, setEditNewImages] = useState<{ file: File; preview: string }[]>([]);
     const [isSavingEdit, setIsSavingEdit] = useState(false);
     const editFileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        if (!lightbox) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                setLightbox(null);
+            } else if (e.key === "ArrowLeft") {
+                setLightbox((prev) =>
+                    prev && prev.index > 0 ? { ...prev, index: prev.index - 1 } : prev
+                );
+            } else if (e.key === "ArrowRight") {
+                setLightbox((prev) =>
+                    prev && prev.index < prev.images.length - 1
+                        ? { ...prev, index: prev.index + 1 }
+                        : prev
+                );
+            }
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [lightbox]);
 
     useEffect(() => {
         const closeMenu = () => setOpenMenuPostId(null);
@@ -304,34 +490,73 @@ export default function ForumFeed({ user }: { user: User }) {
     }, [posts]);
 
     const handlePickImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (file.size > 4 * 1024 * 1024) {
-            setBannerNotice({ type: "error", text: "Ukuran gambar maksimal 4 MB." });
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+
+        const remaining = MAX_FORUM_IMAGES - newImages.length;
+        if (remaining <= 0) {
+            setBannerNotice({ type: "error", text: `Maksimal ${MAX_FORUM_IMAGES} foto per postingan.` });
+            if (fileInputRef.current) fileInputRef.current.value = "";
             return;
         }
-        setNewImageFile(file);
-        setNewImagePreview(URL.createObjectURL(file));
+
+        const valid: { file: File; preview: string }[] = [];
+        let skippedSize = 0;
+        let skippedLimit = 0;
+
+        for (const file of files) {
+            if (valid.length >= remaining) {
+                skippedLimit++;
+                continue;
+            }
+            if (file.size > 4 * 1024 * 1024) {
+                skippedSize++;
+                continue;
+            }
+            valid.push({ file, preview: URL.createObjectURL(file) });
+        }
+
+        if (valid.length > 0) {
+            setNewImages((prev) => [...prev, ...valid]);
+        }
+        if (skippedSize > 0 || skippedLimit > 0) {
+            const notes: string[] = [];
+            if (skippedSize > 0) notes.push(`${skippedSize} foto melebihi batas 4 MB`);
+            if (skippedLimit > 0) notes.push(`maksimal ${MAX_FORUM_IMAGES} foto per postingan`);
+            setBannerNotice({ type: "error", text: `Sebagian foto dilewati (${notes.join(", ")}).` });
+        }
+
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
+    const removeComposerImage = (index: number) => {
+        setNewImages((prev) => {
+            const item = prev[index];
+            if (item?.preview) URL.revokeObjectURL(item.preview);
+            return prev.filter((_, i) => i !== index);
+        });
     };
 
     const clearImage = () => {
-        setNewImageFile(null);
-        setNewImagePreview(null);
+        newImages.forEach((img) => {
+            if (img.preview) URL.revokeObjectURL(img.preview);
+        });
+        setNewImages([]);
         if (fileInputRef.current) fileInputRef.current.value = "";
     };
 
     const handleCreatePost = async (e?: React.FormEvent) => {
         e?.preventDefault();
-        if (!newContent.trim() || isPosting) return;
+        if ((!newContent.trim() && newImages.length === 0) || isPosting) return;
 
         setIsPosting(true);
         setBannerNotice(null);
         try {
             const fd = new FormData();
             fd.append("content", newContent.trim());
-            if (newImageFile) {
-                fd.append("image", newImageFile);
-            }
+            newImages.forEach((img) => {
+                fd.append("images[]", img.file);
+            });
 
             const res = await api.post(`${authUrl}/api/forum/posts`, fd, {
                 headers: { "Content-Type": "multipart/form-data" },
@@ -373,39 +598,75 @@ export default function ForumFeed({ user }: { user: User }) {
         setOpenMenuPostId(null);
         setEditingPost(post);
         setEditContent(post.content || "");
-        setEditImageFile(null);
-        setEditImagePreview(resolveMediaUrl(post.image_url, authUrl));
-        setRemoveEditImage(false);
+        setEditKeepImages(getPostImageEntries(post, authUrl));
+        setEditNewImages([]);
         if (editFileInputRef.current) editFileInputRef.current.value = "";
     };
 
     const handlePickEditImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (file.size > 4 * 1024 * 1024) {
-            setBannerNotice({ type: "error", text: "Ukuran gambar maksimal 4 MB." });
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+
+        const currentCount = editKeepImages.length + editNewImages.length;
+        const remaining = MAX_FORUM_IMAGES - currentCount;
+        if (remaining <= 0) {
+            setBannerNotice({ type: "error", text: `Maksimal ${MAX_FORUM_IMAGES} foto per postingan.` });
+            if (editFileInputRef.current) editFileInputRef.current.value = "";
             return;
         }
-        setEditImageFile(file);
-        setEditImagePreview(URL.createObjectURL(file));
-        setRemoveEditImage(false);
+
+        const valid: { file: File; preview: string }[] = [];
+        let skippedSize = 0;
+        let skippedLimit = 0;
+
+        for (const file of files) {
+            if (valid.length >= remaining) {
+                skippedLimit++;
+                continue;
+            }
+            if (file.size > 4 * 1024 * 1024) {
+                skippedSize++;
+                continue;
+            }
+            valid.push({ file, preview: URL.createObjectURL(file) });
+        }
+
+        if (valid.length > 0) {
+            setEditNewImages((prev) => [...prev, ...valid]);
+        }
+        if (skippedSize > 0 || skippedLimit > 0) {
+            const notes: string[] = [];
+            if (skippedSize > 0) notes.push(`${skippedSize} foto melebihi batas 4 MB`);
+            if (skippedLimit > 0) notes.push(`maksimal ${MAX_FORUM_IMAGES} foto per postingan`);
+            setBannerNotice({ type: "error", text: `Sebagian foto dilewati (${notes.join(", ")}).` });
+        }
+
+        if (editFileInputRef.current) editFileInputRef.current.value = "";
     };
 
     const handleSaveEditPost = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!editingPost || !editContent.trim() || isSavingEdit) return;
+        const totalImages = editKeepImages.length + editNewImages.length;
+        if (!editingPost || (!editContent.trim() && totalImages === 0) || isSavingEdit) return;
 
         setIsSavingEdit(true);
         setBannerNotice(null);
         try {
             const fd = new FormData();
             fd.append("content", editContent.trim());
-            if (removeEditImage) {
+            if (editKeepImages.length === 0 && editNewImages.length === 0) {
                 fd.append("remove_image", "1");
+            } else {
+                editKeepImages.forEach((img) => {
+                    fd.append("keep_images[]", img.path);
+                });
+                if (editKeepImages.length === 0) {
+                    fd.append("remove_image", "1");
+                }
             }
-            if (editImageFile) {
-                fd.append("image", editImageFile);
-            }
+            editNewImages.forEach((img) => {
+                fd.append("images[]", img.file);
+            });
 
             const res = await api.post(`${authUrl}/api/forum/posts/${editingPost.id}`, fd, {
                 headers: { "Content-Type": "multipart/form-data" },
@@ -414,6 +675,10 @@ export default function ForumFeed({ user }: { user: User }) {
             if (updated) {
                 setPosts((prev) => prev.map((p) => (p.id === editingPost.id ? updated : p)));
             }
+            editNewImages.forEach((img) => {
+                if (img.preview) URL.revokeObjectURL(img.preview);
+            });
+            setEditNewImages([]);
             setEditingPost(null);
             setBannerNotice({ type: "success", text: "Postingan berhasil diperbarui." });
         } catch (err: any) {
@@ -816,22 +1081,48 @@ export default function ForumFeed({ user }: { user: User }) {
                             className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-[#005baa] focus:ring-2 focus:ring-[#005baa]/15 focus:outline-none transition"
                         />
 
-                        {newImagePreview && (
-                            <div className="relative mt-2.5 inline-block rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                    src={newImagePreview}
-                                    alt="Preview lampiran"
-                                    className="max-h-64 w-auto object-contain"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={clearImage}
-                                    title="Hapus gambar"
-                                    className="absolute top-2 right-2 rounded-full bg-slate-900/75 p-1 text-white hover:bg-slate-900 transition cursor-pointer"
-                                >
-                                    <X className="h-3.5 w-3.5" />
-                                </button>
+                        {newImages.length > 0 && (
+                            <div className="mt-2.5 space-y-1.5">
+                                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                    <span className="font-semibold">
+                                        {newImages.length} / {MAX_FORUM_IMAGES} foto dipilih
+                                    </span>
+                                    {newImages.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={clearImage}
+                                            className="font-semibold text-rose-600 hover:underline cursor-pointer"
+                                        >
+                                            Hapus semua
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                                    {newImages.map((img, idx) => (
+                                        <div
+                                            key={img.preview}
+                                            className="relative shrink-0 h-24 w-24 sm:h-28 sm:w-28 rounded-xl overflow-hidden border border-slate-200 bg-slate-50"
+                                        >
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={img.preview}
+                                                alt={`Preview ${idx + 1}`}
+                                                className="h-full w-full object-cover"
+                                            />
+                                            <span className="absolute bottom-1 left-1 rounded-full bg-slate-900/70 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                                                {idx + 1}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => removeComposerImage(idx)}
+                                                title="Hapus foto"
+                                                className="absolute top-1 right-1 rounded-full bg-slate-900/75 p-1 text-white hover:bg-slate-900 transition cursor-pointer"
+                                            >
+                                                <X className="h-3 w-3" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
@@ -842,17 +1133,23 @@ export default function ForumFeed({ user }: { user: User }) {
                         <input
                             ref={fileInputRef}
                             type="file"
+                            multiple
                             accept="image/jpeg,image/png,image/webp,image/gif"
                             onChange={handlePickImage}
                             className="hidden"
                         />
                         <button
                             type="button"
+                            disabled={newImages.length >= MAX_FORUM_IMAGES}
                             onClick={() => fileInputRef.current?.click()}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-blue-50 hover:text-[#005baa] hover:border-blue-200 transition cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-blue-50 hover:text-[#005baa] hover:border-blue-200 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                             <ImagePlus className="h-3.5 w-3.5" />
-                            <span>Lampiran Foto</span>
+                            <span>
+                                {newImages.length > 0
+                                    ? `Foto (${newImages.length}/${MAX_FORUM_IMAGES})`
+                                    : `Lampiran Foto`}
+                            </span>
                         </button>
                     </div>
 
@@ -866,7 +1163,7 @@ export default function ForumFeed({ user }: { user: User }) {
                         </span>
                         <button
                             type="submit"
-                            disabled={isPosting || !newContent.trim() || tableMissing}
+                            disabled={isPosting || (!newContent.trim() && newImages.length === 0) || tableMissing}
                             className="inline-flex items-center gap-1.5 rounded-full bg-[#005baa] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#00448a] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                             <Send className="h-3.5 w-3.5" />
@@ -970,8 +1267,8 @@ export default function ForumFeed({ user }: { user: User }) {
                         const likesCount = Number(post.likes_count || 0);
                         const repostsCount = Number(post.reposts_count || 0);
                         const isCommentsOpen = Boolean(openCommentBox[post.id]);
-                        const fullImageUrl = resolveMediaUrl(post.image_url, authUrl);
-                        const firstLink = extractFirstUrl(post.content);
+                        const postImages = getPostImageUrls(post, authUrl);
+                        const firstLink = extractFirstUrl(post.content || "");
                         const authorFungsi = getAuthorFungsi(post.user);
 
                         return (
@@ -1088,25 +1385,21 @@ export default function ForumFeed({ user }: { user: User }) {
                                         </div>
 
                                         {/* Isi Teks Postingan (auto-link bisa diklik) */}
-                                        <p className="mt-1.5 text-[14px] text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
-                                            {renderLinkedText(post.content)}
-                                        </p>
+                                        {post.content?.trim() && (
+                                            <p className="mt-1.5 text-[14px] text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
+                                                {renderLinkedText(post.content)}
+                                            </p>
+                                        )}
 
-                                        {/* Media Gambar + Bar Link "Pelajari lebih lanjut >" ala Twitter */}
-                                        {fullImageUrl ? (
+                                        {/* Media Gambar Carousel ala Instagram / TikTok + Bar Link "Pelajari lebih lanjut >" */}
+                                        {postImages.length > 0 ? (
                                             <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setLightboxUrl(fullImageUrl)}
-                                                    className="block w-full cursor-zoom-in overflow-hidden bg-slate-100/60"
-                                                >
-                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                    <img
-                                                        src={fullImageUrl}
-                                                        alt="Lampiran postingan"
-                                                        className="w-full max-h-[420px] object-cover hover:opacity-95 transition"
-                                                    />
-                                                </button>
+                                                <PostImageCarousel
+                                                    images={postImages}
+                                                    onOpenLightbox={(idx) =>
+                                                        setLightbox({ images: postImages, index: idx })
+                                                    }
+                                                />
                                                 {firstLink && (
                                                     <a
                                                         href={firstLink.href}
@@ -1558,35 +1851,75 @@ export default function ForumFeed({ user }: { user: User }) {
                         <div className="space-y-3">
                             <textarea
                                 rows={4}
-                                required
                                 maxLength={2000}
                                 value={editContent}
                                 onChange={(e) => setEditContent(e.target.value)}
-                                placeholder="Tulis isi postingan..."
+                                placeholder="Tulis isi postingan (opsional jika ada foto)..."
                                 className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:border-[#005baa] focus:ring-2 focus:ring-[#005baa]/15 focus:outline-none transition"
                             />
 
-                            {editImagePreview && (
-                                <div className="relative inline-block rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                        src={editImagePreview}
-                                        alt="Preview foto"
-                                        className="max-h-52 w-auto object-contain"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setEditImageFile(null);
-                                            setEditImagePreview(null);
-                                            setRemoveEditImage(true);
-                                            if (editFileInputRef.current) editFileInputRef.current.value = "";
-                                        }}
-                                        title="Hapus foto"
-                                        className="absolute top-2 right-2 rounded-full bg-slate-900/75 p-1 text-white hover:bg-slate-900 transition cursor-pointer"
-                                    >
-                                        <X className="h-3.5 w-3.5" />
-                                    </button>
+                            {(editKeepImages.length > 0 || editNewImages.length > 0) && (
+                                <div className="space-y-1.5">
+                                    <div className="text-[11px] font-semibold text-slate-500">
+                                        {editKeepImages.length + editNewImages.length} / {MAX_FORUM_IMAGES} foto
+                                    </div>
+                                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                                        {editKeepImages.map((img, idx) => (
+                                            <div
+                                                key={img.path}
+                                                className="relative shrink-0 h-20 w-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-50"
+                                            >
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={img.url}
+                                                    alt={`Foto ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setEditKeepImages((prev) =>
+                                                            prev.filter((_, i) => i !== idx)
+                                                        )
+                                                    }
+                                                    title="Hapus foto"
+                                                    className="absolute top-1 right-1 rounded-full bg-slate-900/75 p-1 text-white hover:bg-slate-900 transition cursor-pointer"
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        {editNewImages.map((img, idx) => (
+                                            <div
+                                                key={img.preview}
+                                                className="relative shrink-0 h-20 w-20 rounded-xl overflow-hidden border border-blue-200 bg-blue-50/40"
+                                            >
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={img.preview}
+                                                    alt={`Foto baru ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <span className="absolute bottom-1 left-1 rounded-full bg-[#005baa] px-1.5 py-0.2 text-[9px] font-bold text-white">
+                                                    Baru
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setEditNewImages((prev) => {
+                                                            const target = prev[idx];
+                                                            if (target?.preview) URL.revokeObjectURL(target.preview);
+                                                            return prev.filter((_, i) => i !== idx);
+                                                        })
+                                                    }
+                                                    title="Hapus foto baru"
+                                                    className="absolute top-1 right-1 rounded-full bg-slate-900/75 p-1 text-white hover:bg-slate-900 transition cursor-pointer"
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
 
@@ -1595,17 +1928,21 @@ export default function ForumFeed({ user }: { user: User }) {
                                     <input
                                         ref={editFileInputRef}
                                         type="file"
+                                        multiple
                                         accept="image/jpeg,image/png,image/webp,image/gif"
                                         onChange={handlePickEditImage}
                                         className="hidden"
                                     />
                                     <button
                                         type="button"
+                                        disabled={editKeepImages.length + editNewImages.length >= MAX_FORUM_IMAGES}
                                         onClick={() => editFileInputRef.current?.click()}
-                                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-blue-50 hover:text-[#005baa] hover:border-blue-200 transition cursor-pointer"
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-blue-50 hover:text-[#005baa] hover:border-blue-200 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                                     >
                                         <ImagePlus className="h-3.5 w-3.5" />
-                                        <span>{editImagePreview ? "Ganti Foto" : "Tambah Foto"}</span>
+                                        <span>
+                                            Tambah Foto ({editKeepImages.length + editNewImages.length}/{MAX_FORUM_IMAGES})
+                                        </span>
                                     </button>
                                 </div>
                                 <span className="text-[11px] font-medium text-slate-400">
@@ -1625,7 +1962,11 @@ export default function ForumFeed({ user }: { user: User }) {
                             </button>
                             <button
                                 type="submit"
-                                disabled={isSavingEdit || !editContent.trim()}
+                                disabled={
+                                    isSavingEdit ||
+                                    (!editContent.trim() &&
+                                        editKeepImages.length + editNewImages.length === 0)
+                                }
                                 className="rounded-xl bg-[#005baa] px-4 py-2 text-xs font-bold text-white hover:bg-[#00448a] transition disabled:opacity-50 cursor-pointer"
                             >
                                 {isSavingEdit ? "Menyimpan..." : "Simpan Perubahan"}
@@ -1672,26 +2013,91 @@ export default function ForumFeed({ user }: { user: User }) {
                 </div>
             )}
 
-            {/* Lightbox Preview Foto */}
-            {lightboxUrl && (
+            {/* Lightbox Preview Foto (mendukung navigasi geser multi-foto) */}
+            {lightbox && (
                 <div
-                    onClick={() => setLightboxUrl(null)}
-                    className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4 cursor-zoom-out"
+                    onClick={() => setLightbox(null)}
+                    className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/85 backdrop-blur-xs p-4 cursor-zoom-out"
                 >
+                    {lightbox.images.length > 1 && (
+                        <div className="absolute top-5 left-5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
+                            {lightbox.index + 1} / {lightbox.images.length}
+                        </div>
+                    )}
                     <button
                         type="button"
-                        onClick={() => setLightboxUrl(null)}
+                        onClick={() => setLightbox(null)}
                         className="absolute top-5 right-5 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 transition cursor-pointer"
                     >
                         <X className="h-5 w-5" />
                     </button>
+
+                    {lightbox.images.length > 1 && lightbox.index > 0 && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setLightbox((prev) =>
+                                    prev && prev.index > 0
+                                        ? { ...prev, index: prev.index - 1 }
+                                        : prev
+                                );
+                            }}
+                            aria-label="Foto sebelumnya"
+                            className="absolute left-4 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25 transition cursor-pointer"
+                        >
+                            <ChevronLeft className="h-5 w-5" />
+                        </button>
+                    )}
+
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                        src={lightboxUrl}
-                        alt="Preview penuh"
+                        src={lightbox.images[lightbox.index]}
+                        alt={`Preview foto ${lightbox.index + 1}`}
                         onClick={(e) => e.stopPropagation()}
-                        className="max-h-[90vh] max-w-[92vw] rounded-2xl object-contain shadow-2xl cursor-default"
+                        className="max-h-[85vh] max-w-[90vw] rounded-2xl object-contain shadow-2xl cursor-default"
                     />
+
+                    {lightbox.images.length > 1 && lightbox.index < lightbox.images.length - 1 && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setLightbox((prev) =>
+                                    prev && prev.index < prev.images.length - 1
+                                        ? { ...prev, index: prev.index + 1 }
+                                        : prev
+                                );
+                            }}
+                            aria-label="Foto berikutnya"
+                            className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/15 p-2.5 text-white hover:bg-white/25 transition cursor-pointer"
+                        >
+                            <ChevronRight className="h-5 w-5" />
+                        </button>
+                    )}
+
+                    {lightbox.images.length > 1 && (
+                        <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5"
+                        >
+                            {lightbox.images.map((_, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() =>
+                                        setLightbox((prev) => (prev ? { ...prev, index: idx } : prev))
+                                    }
+                                    aria-label={`Lihat foto ${idx + 1}`}
+                                    className={`rounded-full transition-all cursor-pointer ${
+                                        idx === lightbox.index
+                                            ? "h-2 w-2 bg-white scale-110"
+                                            : "h-1.5 w-1.5 bg-slate-300/60 hover:bg-slate-200"
+                                    }`}
+                                />
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
         </div>

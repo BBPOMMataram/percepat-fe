@@ -11,6 +11,7 @@ const LOGO_ACCEPT = ".webp,.png,.jpg,.jpeg,.svg,image/webp,image/png,image/jpeg,
 const LOGO_EXT = ["webp", "png", "jpg", "jpeg", "svg"]
 
 type LinkFilter = "" | "domain" | "internal"
+type StatusFilter = "" | "active" | "inactive"
 
 interface EmployeeOption {
     id: string
@@ -26,9 +27,10 @@ interface SiteForm {
     link: string
     pic: string
     user_ids: string[]
+    is_active: boolean
 }
 
-const emptyForm: SiteForm = { name: "", expanation_name: "", desc: "", link: "", pic: "", user_ids: [] }
+const emptyForm: SiteForm = { name: "", expanation_name: "", desc: "", link: "", pic: "", user_ids: [], is_active: true }
 
 /** Validasi ringan di sisi klien (validasi utama tetap di backend). */
 const validateLink = (link: string): string | null => {
@@ -66,6 +68,8 @@ export default function AdminSitesSuper() {
     const [searchInput, setSearchInput] = useState("")
     const [search, setSearch] = useState("")
     const [linkFilter, setLinkFilter] = useState<LinkFilter>("")
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>("")
+    const [togglingId, setTogglingId] = useState<number | null>(null)
     const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null)
 
     // daftar pegawai aktif untuk multi-select PIC
@@ -142,12 +146,20 @@ export default function AdminSitesSuper() {
     }, [logoPreview])
 
     const visibleSites = useMemo(() => {
-        if (!linkFilter) return sites
         return sites.filter((s) => {
-            const kind = getSiteLinkKind(s.link)
-            return linkFilter === "internal" ? kind === "internal" : kind !== "internal"
+            if (linkFilter) {
+                const kind = getSiteLinkKind(s.link)
+                const matchLink = linkFilter === "internal" ? kind === "internal" : kind !== "internal"
+                if (!matchLink) return false
+            }
+            if (statusFilter) {
+                const active = s.is_active !== false
+                if (statusFilter === "active" && !active) return false
+                if (statusFilter === "inactive" && active) return false
+            }
+            return true
         })
-    }, [sites, linkFilter])
+    }, [sites, linkFilter, statusFilter])
 
     const filteredEmployees = useMemo(() => {
         const q = employeeQuery.trim().toLowerCase()
@@ -195,6 +207,7 @@ export default function AdminSitesSuper() {
             link: site.link ?? "",
             pic: site.pic_label ?? "",
             user_ids: (site.users ?? []).map((u) => String(u.id)),
+            is_active: site.is_active !== false,
         })
         setModalOpen(true)
         loadEmployees()
@@ -261,6 +274,7 @@ export default function AdminSitesSuper() {
         fd.append("expanation_name", form.expanation_name.trim())
         fd.append("desc", form.desc.trim())
         fd.append("pic", form.pic.trim())
+        fd.append("is_active", form.is_active ? "1" : "0")
         // sync_users=1 supaya pilihan kosong (hapus semua PIC) tetap tersinkron
         fd.append("sync_users", "1")
         form.user_ids.forEach((id) => fd.append("user_ids[]", id))
@@ -285,6 +299,28 @@ export default function AdminSitesSuper() {
             setFormError(extractError(e, editing ? "Gagal memperbarui aplikasi." : "Gagal menambahkan aplikasi."))
         } finally {
             setSaving(false)
+        }
+    }
+
+    const toggleSiteStatus = async (site: AppData) => {
+        const currentActive = site.is_active !== false
+        const nextActive = !currentActive
+        setTogglingId(site.id)
+        try {
+            await api.patch(`${AUTH_URL}/api/super/sites/${site.id}`, {
+                is_active: nextActive,
+            })
+            setSites((prev) =>
+                prev.map((s) => (s.id === site.id ? { ...s, is_active: nextActive } : s))
+            )
+            notify(
+                true,
+                `Aplikasi "${site.name}" sekarang berstatus ${nextActive ? "Aktif" : "Nonaktif"}.`
+            )
+        } catch (e: any) {
+            notify(false, extractError(e, "Gagal mengubah status aplikasi."))
+        } finally {
+            setTogglingId(null)
         }
     }
 
@@ -345,9 +381,18 @@ export default function AdminSitesSuper() {
                         />
                         <button className="btn btn-primary shrink-0" onClick={() => setSearch(searchInput)}>Cari</button>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <select
-                            className="select select-bordered w-full lg:w-60"
+                            className="select select-bordered w-full sm:w-44"
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                        >
+                            <option value="">Semua Status</option>
+                            <option value="active">Aktif</option>
+                            <option value="inactive">Nonaktif</option>
+                        </select>
+                        <select
+                            className="select select-bordered w-full sm:w-52"
                             value={linkFilter}
                             onChange={(e) => setLinkFilter(e.target.value as LinkFilter)}
                         >
@@ -372,14 +417,15 @@ export default function AdminSitesSuper() {
 
                 {/* Tabel: lebar kolom tetap + teks boleh turun baris agar tidak tumpang tindih */}
                 <div className="mt-6 w-full overflow-x-auto rounded-xl border border-gray-200">
-                    <table className="w-full min-w-[960px] table-fixed border-collapse text-sm">
+                    <table className="w-full min-w-[1040px] table-fixed border-collapse text-sm">
                         <colgroup>
                             <col className="w-12" />
-                            <col className="w-[24%]" />
                             <col className="w-[22%]" />
                             <col className="w-[20%]" />
                             <col className="w-[18%]" />
+                            <col className="w-[16%]" />
                             <col className="w-20" />
+                            <col className="w-28" />
                             <col className="w-36" />
                         </colgroup>
                         <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
@@ -390,21 +436,23 @@ export default function AdminSitesSuper() {
                                 <th className="px-3 py-3">Link / Domain</th>
                                 <th className="px-3 py-3">PIC</th>
                                 <th className="px-3 py-3 text-right">Klik</th>
+                                <th className="px-3 py-3 text-center">Status</th>
                                 <th className="px-3 py-3 text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {loading ? (
-                                <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-500">Memuat...</td></tr>
+                                <tr><td colSpan={8} className="px-3 py-8 text-center text-gray-500">Memuat...</td></tr>
                             ) : visibleSites.length === 0 ? (
-                                <tr><td colSpan={7} className="px-3 py-8 text-center text-gray-500">Tidak ada data aplikasi.</td></tr>
+                                <tr><td colSpan={8} className="px-3 py-8 text-center text-gray-500">Tidak ada data aplikasi.</td></tr>
                             ) : (
                                 visibleSites.map((site, index) => {
                                     const resolved = resolveSiteLink(site.link)
                                     const badge = kindBadge(getSiteLinkKind(site.link))
                                     const picNames = (site.users ?? []).map(displayName).filter(Boolean)
+                                    const isActive = site.is_active !== false
                                     return (
-                                        <tr key={site.id} className="align-top hover:bg-gray-50">
+                                        <tr key={site.id} className={`align-top transition-colors ${isActive ? "hover:bg-gray-50" : "bg-gray-50/70 opacity-75 hover:opacity-100"}`}>
                                             <td className="px-3 py-3 text-center text-gray-500">{index + 1}</td>
 
                                             <td className="px-3 py-3">
@@ -466,6 +514,23 @@ export default function AdminSitesSuper() {
                                             </td>
 
                                             <td className="px-3 py-3 text-right tabular-nums text-gray-700">{Number(site.clicks || 0).toLocaleString("id-ID")}</td>
+
+                                            <td className="px-3 py-3 text-center">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleSiteStatus(site)}
+                                                    disabled={togglingId === site.id}
+                                                    title={isActive ? "Klik untuk menonaktifkan aplikasi" : "Klik untuk mengaktifkan aplikasi"}
+                                                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                                        isActive
+                                                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                                            : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                                    }`}
+                                                >
+                                                    <span className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-rose-500"}`} />
+                                                    <span>{togglingId === site.id ? "..." : isActive ? "Aktif" : "Nonaktif"}</span>
+                                                </button>
+                                            </td>
 
                                             <td className="px-3 py-3">
                                                 <div className="flex flex-wrap justify-center gap-1.5">
@@ -587,6 +652,28 @@ export default function AdminSitesSuper() {
                                         placeholder="mis. INFOKOM"
                                         onChange={(e) => setForm((f) => ({ ...f, pic: e.target.value }))} />
                                     <p className={hintCls}>Maks. 10 karakter. Dipakai bila belum ada pegawai PIC yang dipilih.</p>
+
+                                    <div className="mt-4">
+                                        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-gray-400">Status Aplikasi</h4>
+                                        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5">
+                                            <div>
+                                                <span className="block text-sm font-semibold text-gray-800">
+                                                    {form.is_active ? "Aktif" : "Nonaktif"}
+                                                </span>
+                                                <span className="block text-xs text-gray-500">
+                                                    {form.is_active
+                                                        ? "Tampil di Landing Page & Dashboard pegawai."
+                                                        : "Disembunyikan dari Landing Page & Dashboard pegawai."}
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="checkbox"
+                                                className="toggle toggle-success toggle-sm"
+                                                checked={form.is_active}
+                                                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+                                            />
+                                        </label>
+                                    </div>
                                 </div>
                             </section>
 
