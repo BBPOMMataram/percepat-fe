@@ -5,6 +5,8 @@ import { useDispatch } from "react-redux";
 import {
     AlertCircle,
     CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
     Clock,
     Image as ImageIcon,
     MessageSquarePlus,
@@ -34,6 +36,8 @@ interface ErrorReportItem {
     description: string;
     screenshot_path: string | null;
     screenshot_url: string | null;
+    screenshots?: string[] | null;
+    screenshot_urls?: string[];
     status: "open" | "in_progress" | "resolved";
     admin_note: string | null;
     created_at: string;
@@ -48,6 +52,15 @@ interface ErrorReportItem {
         id: number;
         name: string;
     } | null;
+}
+
+const MAX_SCREENSHOTS = 5;
+
+function getReportScreenshots(item: ErrorReportItem): string[] {
+    if (Array.isArray(item.screenshot_urls) && item.screenshot_urls.length > 0) {
+        return item.screenshot_urls;
+    }
+    return item.screenshot_url ? [item.screenshot_url] : [];
 }
 
 const STATUS_META: Record<
@@ -98,29 +111,29 @@ export default function ReportErrorPage({ user }: { user: User }) {
     const [filterModule, setFilterModule] = useState("all");
     const [filterStatus, setFilterStatus] = useState("all");
 
-    // Modal Create/Edit state
+    // Modal Create/Edit state (mendukung banyak screenshot sekaligus)
     const [modalOpen, setModalOpen] = useState(false);
     const [editingItem, setEditingItem] = useState<ErrorReportItem | null>(null);
     const [selectedSiteKey, setSelectedSiteKey] = useState<string>("");
     const [customModuleName, setCustomModuleName] = useState("");
     const [description, setDescription] = useState("");
-    const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
-    const [screenshotPreview, setScreenshotPreview] = useState<string | null>(null);
-    const [removeExistingScreenshot, setRemoveExistingScreenshot] = useState(false);
+    const [existingScreenshots, setExistingScreenshots] = useState<string[]>([]);
+    const [newScreenshotFiles, setNewScreenshotFiles] = useState<File[]>([]);
+    const [newScreenshotPreviews, setNewScreenshotPreviews] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-    // Modal Preview & Delete state
-    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+    // Modal Preview (Galeri) & Delete state
+    const [previewGallery, setPreviewGallery] = useState<{ urls: string[]; index: number } | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<ErrorReportItem | null>(null);
     const [deleting, setDeleting] = useState(false);
 
     // Modal Tambah Keluhan Lanjutan (untuk laporan Selesai jika eror yang sama terulang)
     const [followUpTarget, setFollowUpTarget] = useState<ErrorReportItem | null>(null);
     const [followUpDesc, setFollowUpDesc] = useState("");
-    const [followUpFile, setFollowUpFile] = useState<File | null>(null);
-    const [followUpPreview, setFollowUpPreview] = useState<string | null>(null);
+    const [followUpFiles, setFollowUpFiles] = useState<File[]>([]);
+    const [followUpPreviews, setFollowUpPreviews] = useState<string[]>([]);
     const [followUpError, setFollowUpError] = useState<string | null>(null);
     const [submittingFollowUp, setSubmittingFollowUp] = useState(false);
     const followUpFileRef = useRef<HTMLInputElement | null>(null);
@@ -164,58 +177,75 @@ export default function ReportErrorPage({ user }: { user: User }) {
         fetchReports();
     }, [fetchSites, fetchReports]);
 
-    useEffect(() => {
-        return () => {
-            if (screenshotPreview && screenshotPreview.startsWith("blob:")) {
-                URL.revokeObjectURL(screenshotPreview);
-            }
-            if (followUpPreview && followUpPreview.startsWith("blob:")) {
-                URL.revokeObjectURL(followUpPreview);
-            }
-        };
-    }, [screenshotPreview, followUpPreview]);
+    const revokeUrls = (urls: string[]) => {
+        urls.forEach((u) => {
+            if (u.startsWith("blob:")) URL.revokeObjectURL(u);
+        });
+    };
 
     const openFollowUpModal = (item: ErrorReportItem) => {
-        if (followUpPreview && followUpPreview.startsWith("blob:")) {
-            URL.revokeObjectURL(followUpPreview);
-        }
+        revokeUrls(followUpPreviews);
         setFollowUpTarget(item);
         setFollowUpDesc("");
-        setFollowUpFile(null);
-        setFollowUpPreview(null);
+        setFollowUpFiles([]);
+        setFollowUpPreviews([]);
         setFollowUpError(null);
         if (followUpFileRef.current) followUpFileRef.current.value = "";
     };
 
     const closeFollowUpModal = () => {
         if (submittingFollowUp) return;
-        if (followUpPreview && followUpPreview.startsWith("blob:")) {
-            URL.revokeObjectURL(followUpPreview);
-        }
+        revokeUrls(followUpPreviews);
         setFollowUpTarget(null);
         setFollowUpDesc("");
-        setFollowUpFile(null);
-        setFollowUpPreview(null);
+        setFollowUpFiles([]);
+        setFollowUpPreviews([]);
         setFollowUpError(null);
     };
 
-    const handleSelectFollowUpFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-            setFollowUpError("Format screenshot harus JPG, PNG, atau WEBP.");
+    const handleSelectFollowUpFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const picked = Array.from(e.target.files || []);
+        if (picked.length === 0) return;
+
+        const remaining = MAX_SCREENSHOTS - followUpFiles.length;
+        if (remaining <= 0) {
+            setFollowUpError(`Maksimal ${MAX_SCREENSHOTS} gambar per pengiriman.`);
+            if (followUpFileRef.current) followUpFileRef.current.value = "";
             return;
         }
-        if (file.size > 5 * 1024 * 1024) {
-            setFollowUpError("Ukuran file screenshot maksimal 5 MB.");
-            return;
+
+        const validFiles: File[] = [];
+        const validPreviews: string[] = [];
+        for (const file of picked.slice(0, remaining)) {
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                setFollowUpError("Format screenshot harus JPG, PNG, atau WEBP.");
+                continue;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                setFollowUpError("Ukuran tiap file screenshot maksimal 5 MB.");
+                continue;
+            }
+            validFiles.push(file);
+            validPreviews.push(URL.createObjectURL(file));
         }
-        if (followUpPreview && followUpPreview.startsWith("blob:")) {
-            URL.revokeObjectURL(followUpPreview);
+
+        if (validFiles.length > 0) {
+            setFollowUpError(
+                picked.length > remaining
+                    ? `Maksimal ${MAX_SCREENSHOTS} gambar. Hanya ${validFiles.length} gambar pertama yang ditambahkan.`
+                    : null
+            );
+            setFollowUpFiles((prev) => [...prev, ...validFiles]);
+            setFollowUpPreviews((prev) => [...prev, ...validPreviews]);
         }
-        setFollowUpError(null);
-        setFollowUpFile(file);
-        setFollowUpPreview(URL.createObjectURL(file));
+        if (followUpFileRef.current) followUpFileRef.current.value = "";
+    };
+
+    const handleRemoveFollowUpFile = (idx: number) => {
+        const target = followUpPreviews[idx];
+        if (target && target.startsWith("blob:")) URL.revokeObjectURL(target);
+        setFollowUpFiles((prev) => prev.filter((_, i) => i !== idx));
+        setFollowUpPreviews((prev) => prev.filter((_, i) => i !== idx));
     };
 
     const handleSubmitFollowUp = async (e: React.FormEvent) => {
@@ -229,9 +259,7 @@ export default function ReportErrorPage({ user }: { user: User }) {
 
         const fd = new FormData();
         fd.append("description", cleanDesc);
-        if (followUpFile) {
-            fd.append("screenshot", followUpFile);
-        }
+        followUpFiles.forEach((f) => fd.append("screenshots[]", f));
 
         setSubmittingFollowUp(true);
         setFollowUpError(null);
@@ -257,10 +285,11 @@ export default function ReportErrorPage({ user }: { user: User }) {
                         "Keluhan tambahan berhasil dikirim dan laporan kembali menunggu respon Super Admin.",
                 })
             );
+            revokeUrls(followUpPreviews);
             setFollowUpTarget(null);
             setFollowUpDesc("");
-            setFollowUpFile(null);
-            setFollowUpPreview(null);
+            setFollowUpFiles([]);
+            setFollowUpPreviews([]);
         } catch (err: any) {
             const msg =
                 err?.response?.data?.message ||
@@ -302,16 +331,14 @@ export default function ReportErrorPage({ user }: { user: User }) {
     }, [reports, searchQuery, filterModule, filterStatus]);
 
     const resetForm = () => {
-        if (screenshotPreview && screenshotPreview.startsWith("blob:")) {
-            URL.revokeObjectURL(screenshotPreview);
-        }
+        revokeUrls(newScreenshotPreviews);
         setEditingItem(null);
         setSelectedSiteKey("");
         setCustomModuleName("");
         setDescription("");
-        setScreenshotFile(null);
-        setScreenshotPreview(null);
-        setRemoveExistingScreenshot(false);
+        setExistingScreenshots([]);
+        setNewScreenshotFiles([]);
+        setNewScreenshotPreviews([]);
         setFormError(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
     };
@@ -333,7 +360,7 @@ export default function ReportErrorPage({ user }: { user: User }) {
             setCustomModuleName(item.module_name || "");
         }
         setDescription(item.description || "");
-        setScreenshotPreview(item.screenshot_url || null);
+        setExistingScreenshots(getReportScreenshots(item));
         setModalOpen(true);
     };
 
@@ -343,36 +370,54 @@ export default function ReportErrorPage({ user }: { user: User }) {
         resetForm();
     };
 
-    const handleSelectFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-            setFormError("Format screenshot harus JPG, PNG, atau WEBP.");
-            return;
-        }
-        if (file.size > 5 * 1024 * 1024) {
-            setFormError("Ukuran file screenshot maksimal 5 MB.");
-            return;
-        }
-        if (screenshotPreview && screenshotPreview.startsWith("blob:")) {
-            URL.revokeObjectURL(screenshotPreview);
-        }
-        setFormError(null);
-        setScreenshotFile(file);
-        setScreenshotPreview(URL.createObjectURL(file));
-        setRemoveExistingScreenshot(false);
-    };
+    const handleSelectFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const picked = Array.from(e.target.files || []);
+        if (picked.length === 0) return;
 
-    const handleClearScreenshot = () => {
-        if (screenshotPreview && screenshotPreview.startsWith("blob:")) {
-            URL.revokeObjectURL(screenshotPreview);
+        const currentTotal = existingScreenshots.length + newScreenshotFiles.length;
+        const remaining = MAX_SCREENSHOTS - currentTotal;
+        if (remaining <= 0) {
+            setFormError(`Maksimal ${MAX_SCREENSHOTS} gambar screenshot per laporan.`);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
         }
-        setScreenshotFile(null);
-        setScreenshotPreview(null);
-        if (editingItem?.screenshot_url) {
-            setRemoveExistingScreenshot(true);
+
+        const validFiles: File[] = [];
+        const validPreviews: string[] = [];
+        for (const file of picked.slice(0, remaining)) {
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                setFormError("Format screenshot harus JPG, PNG, atau WEBP.");
+                continue;
+            }
+            if (file.size > 5 * 1024 * 1024) {
+                setFormError("Ukuran tiap file screenshot maksimal 5 MB.");
+                continue;
+            }
+            validFiles.push(file);
+            validPreviews.push(URL.createObjectURL(file));
+        }
+
+        if (validFiles.length > 0) {
+            setFormError(
+                picked.length > remaining
+                    ? `Maksimal ${MAX_SCREENSHOTS} gambar. Hanya ${validFiles.length} gambar pertama yang ditambahkan.`
+                    : null
+            );
+            setNewScreenshotFiles((prev) => [...prev, ...validFiles]);
+            setNewScreenshotPreviews((prev) => [...prev, ...validPreviews]);
         }
         if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
+    const handleRemoveExistingScreenshot = (idx: number) => {
+        setExistingScreenshots((prev) => prev.filter((_, i) => i !== idx));
+    };
+
+    const handleRemoveNewScreenshot = (idx: number) => {
+        const target = newScreenshotPreviews[idx];
+        if (target && target.startsWith("blob:")) URL.revokeObjectURL(target);
+        setNewScreenshotFiles((prev) => prev.filter((_, i) => i !== idx));
+        setNewScreenshotPreviews((prev) => prev.filter((_, i) => i !== idx));
     };
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -411,11 +456,15 @@ export default function ReportErrorPage({ user }: { user: User }) {
         if (siteId) fd.append("site_id", siteId);
         fd.append("module_name", moduleName);
         fd.append("description", cleanDesc);
-        if (screenshotFile) {
-            fd.append("screenshot", screenshotFile);
-        } else if (removeExistingScreenshot) {
-            fd.append("remove_screenshot", "1");
+
+        if (editingItem) {
+            if (existingScreenshots.length === 0 && newScreenshotFiles.length === 0) {
+                fd.append("remove_screenshot", "1");
+            } else {
+                existingScreenshots.forEach((url) => fd.append("keep_screenshots[]", url));
+            }
         }
+        newScreenshotFiles.forEach((f) => fd.append("screenshots[]", f));
 
         setSubmitting(true);
         try {
@@ -644,28 +693,44 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                                 )}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
-                                                {item.screenshot_url ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setPreviewImageUrl(item.screenshot_url)
-                                                        }
-                                                        className="group relative inline-block overflow-hidden rounded-lg border border-slate-200 bg-slate-50 cursor-pointer"
-                                                        title="Klik untuk memperbesar screenshot"
-                                                    >
-                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                        <img
-                                                            src={item.screenshot_url}
-                                                            alt="Screenshot kendala"
-                                                            className="h-12 w-16 object-cover transition group-hover:scale-105"
-                                                        />
-                                                    </button>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
-                                                        <ImageIcon className="h-3.5 w-3.5" />
-                                                        -
-                                                    </span>
-                                                )}
+                                                {(() => {
+                                                    const imgs = getReportScreenshots(item);
+                                                    if (imgs.length === 0) {
+                                                        return (
+                                                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
+                                                                <ImageIcon className="h-3.5 w-3.5" />
+                                                                -
+                                                            </span>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <div className="inline-flex items-center justify-center gap-1.5">
+                                                            {imgs.slice(0, 2).map((url, imgIdx) => (
+                                                                <button
+                                                                    key={`${item.id}-img-${imgIdx}`}
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setPreviewGallery({ urls: imgs, index: imgIdx })
+                                                                    }
+                                                                    className="group relative inline-block overflow-hidden rounded-lg border border-slate-200 bg-slate-50 cursor-pointer"
+                                                                    title={`Lihat screenshot ${imgIdx + 1} dari ${imgs.length}`}
+                                                                >
+                                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                    <img
+                                                                        src={url}
+                                                                        alt={`Screenshot ${imgIdx + 1}`}
+                                                                        className="h-12 w-14 object-cover transition group-hover:scale-105"
+                                                                    />
+                                                                    {imgIdx === 1 && imgs.length > 2 && (
+                                                                        <span className="absolute inset-0 flex items-center justify-center bg-slate-900/65 text-xs font-extrabold text-white">
+                                                                            +{imgs.length - 2}
+                                                                        </span>
+                                                                    )}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    );
+                                                })()}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
                                                 <span
@@ -816,52 +881,84 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                 />
                             </div>
 
-                            {/* Screenshot (Opsional) */}
+                            {/* Screenshot (Opsional, Bisa Banyak Gambar) */}
                             <div>
-                                <label className="block font-semibold text-slate-700 mb-1.5">
-                                    Screenshot Bukti{" "}
-                                    <span className="font-normal text-slate-400">(Opsional, JPG/PNG/WEBP maks. 5 MB)</span>
-                                </label>
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <label className="block font-semibold text-slate-700">
+                                        Screenshot Bukti{" "}
+                                        <span className="font-normal text-slate-400">
+                                            (Opsional, maks. {MAX_SCREENSHOTS} gambar • 5 MB/gambar)
+                                        </span>
+                                    </label>
+                                    <span className="text-[11px] font-bold text-slate-500">
+                                        {existingScreenshots.length + newScreenshotFiles.length}/{MAX_SCREENSHOTS}
+                                    </span>
+                                </div>
 
-                                {screenshotPreview ? (
-                                    <div className="relative rounded-xl border border-slate-200 bg-slate-50 p-2">
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={screenshotPreview}
-                                            alt="Preview screenshot"
-                                            className="max-h-48 w-full rounded-lg object-contain bg-white"
-                                        />
-                                        <div className="mt-2 flex items-center justify-between gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => fileInputRef.current?.click()}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                                {(existingScreenshots.length > 0 || newScreenshotPreviews.length > 0) && (
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-2.5">
+                                        {existingScreenshots.map((url, idx) => (
+                                            <div
+                                                key={`exist-${idx}`}
+                                                className="relative group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-[4/3]"
                                             >
-                                                <Upload className="h-3.5 w-3.5" />
-                                                Ganti Gambar
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={handleClearScreenshot}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={url}
+                                                    alt={`Screenshot tersimpan ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveExistingScreenshot(idx)}
+                                                    title="Hapus gambar ini"
+                                                    className="absolute top-1.5 right-1.5 rounded-full bg-rose-600/90 p-1 text-white shadow hover:bg-rose-700 transition cursor-pointer"
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        {newScreenshotPreviews.map((url, idx) => (
+                                            <div
+                                                key={`new-${idx}`}
+                                                className="relative group overflow-hidden rounded-xl border border-blue-200 bg-blue-50/40 aspect-[4/3]"
                                             >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                                Hapus Screenshot
-                                            </button>
-                                        </div>
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={url}
+                                                    alt={`Screenshot baru ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <span className="absolute bottom-1.5 left-1.5 rounded bg-[#005baa]/85 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                                                    Baru
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveNewScreenshot(idx)}
+                                                    title="Hapus gambar ini"
+                                                    className="absolute top-1.5 right-1.5 rounded-full bg-rose-600/90 p-1 text-white shadow hover:bg-rose-700 transition cursor-pointer"
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
                                     </div>
-                                ) : (
+                                )}
+
+                                {existingScreenshots.length + newScreenshotFiles.length < MAX_SCREENSHOTS && (
                                     <button
                                         type="button"
                                         onClick={() => fileInputRef.current?.click()}
-                                        className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 py-6 text-slate-500 hover:border-[#005baa]/50 hover:bg-blue-50/30 hover:text-[#005baa] transition cursor-pointer"
+                                        className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 py-5 text-slate-500 hover:border-[#005baa]/50 hover:bg-blue-50/30 hover:text-[#005baa] transition cursor-pointer"
                                     >
                                         <Upload className="h-5 w-5" />
                                         <span className="font-semibold">
-                                            Klik untuk unggah screenshot
+                                            {existingScreenshots.length + newScreenshotFiles.length > 0
+                                                ? "Tambah gambar screenshot lainnya"
+                                                : "Klik untuk unggah screenshot (bisa pilih beberapa gambar)"}
                                         </span>
                                         <span className="text-[11px] text-slate-400">
-                                            Boleh dikosongkan jika tidak ada screenshot
+                                            Format JPG, PNG, WEBP • Maksimal {MAX_SCREENSHOTS} gambar
                                         </span>
                                     </button>
                                 )}
@@ -869,8 +966,9 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                 <input
                                     ref={fileInputRef}
                                     type="file"
+                                    multiple
                                     accept="image/jpeg,image/png,image/webp"
-                                    onChange={handleSelectFile}
+                                    onChange={handleSelectFiles}
                                     className="hidden"
                                 />
                             </div>
@@ -965,55 +1063,65 @@ export default function ReportErrorPage({ user }: { user: User }) {
                             </div>
 
                             <div>
-                                <label className="block font-semibold text-slate-700 mb-1.5">
-                                    Screenshot Terbaru{" "}
-                                    <span className="font-normal text-slate-400">(Opsional, JPG/PNG/WEBP maks. 5 MB)</span>
-                                </label>
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <label className="block font-semibold text-slate-700">
+                                        Screenshot Terbaru{" "}
+                                        <span className="font-normal text-slate-400">
+                                            (Opsional, maks. {MAX_SCREENSHOTS} gambar)
+                                        </span>
+                                    </label>
+                                    <span className="text-[11px] font-bold text-slate-500">
+                                        {followUpFiles.length}/{MAX_SCREENSHOTS}
+                                    </span>
+                                </div>
 
-                                {followUpPreview ? (
-                                    <div className="relative rounded-xl border border-slate-200 bg-slate-50 p-2">
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={followUpPreview}
-                                            alt="Preview screenshot lanjutan"
-                                            className="max-h-44 w-full rounded-lg object-contain bg-white"
-                                        />
-                                        <div className="mt-2 flex items-center justify-end gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (followUpPreview.startsWith("blob:")) {
-                                                        URL.revokeObjectURL(followUpPreview);
-                                                    }
-                                                    setFollowUpFile(null);
-                                                    setFollowUpPreview(null);
-                                                    if (followUpFileRef.current) {
-                                                        followUpFileRef.current.value = "";
-                                                    }
-                                                }}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                                {followUpPreviews.length > 0 && (
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-2.5">
+                                        {followUpPreviews.map((url, idx) => (
+                                            <div
+                                                key={`fu-${idx}`}
+                                                className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-[4/3]"
                                             >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                                Hapus
-                                            </button>
-                                        </div>
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={url}
+                                                    alt={`Preview screenshot lanjutan ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveFollowUpFile(idx)}
+                                                    title="Hapus gambar"
+                                                    className="absolute top-1.5 right-1.5 rounded-full bg-rose-600/90 p-1 text-white shadow hover:bg-rose-700 transition cursor-pointer"
+                                                >
+                                                    <X className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
                                     </div>
-                                ) : (
+                                )}
+
+                                {followUpFiles.length < MAX_SCREENSHOTS && (
                                     <button
                                         type="button"
                                         onClick={() => followUpFileRef.current?.click()}
-                                        className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 py-5 text-slate-500 hover:border-[#005baa]/50 hover:bg-blue-50/30 hover:text-[#005baa] transition cursor-pointer"
+                                        className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 py-4 text-slate-500 hover:border-[#005baa]/50 hover:bg-blue-50/30 hover:text-[#005baa] transition cursor-pointer"
                                     >
                                         <Upload className="h-4 w-4" />
-                                        <span className="font-semibold">Unggah screenshot baru (opsional)</span>
+                                        <span className="font-semibold">
+                                            {followUpFiles.length > 0
+                                                ? "Tambah gambar lainnya"
+                                                : "Unggah screenshot baru (bisa pilih beberapa gambar)"}
+                                        </span>
                                     </button>
                                 )}
 
                                 <input
                                     ref={followUpFileRef}
                                     type="file"
+                                    multiple
                                     accept="image/jpeg,image/png,image/webp"
-                                    onChange={handleSelectFollowUpFile}
+                                    onChange={handleSelectFollowUpFiles}
                                     className="hidden"
                                 />
                             </div>
@@ -1040,11 +1148,11 @@ export default function ReportErrorPage({ user }: { user: User }) {
                 </div>
             )}
 
-            {/* Modal Preview Screenshot */}
-            {previewImageUrl && (
+            {/* Modal Preview Galeri Screenshot */}
+            {previewGallery && previewGallery.urls.length > 0 && (
                 <div
-                    className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/75 p-4 backdrop-blur-[2px]"
-                    onClick={() => setPreviewImageUrl(null)}
+                    className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-[2px]"
+                    onClick={() => setPreviewGallery(null)}
                 >
                     <div
                         className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-white p-2 shadow-2xl"
@@ -1052,15 +1160,60 @@ export default function ReportErrorPage({ user }: { user: User }) {
                     >
                         <button
                             type="button"
-                            onClick={() => setPreviewImageUrl(null)}
-                            className="absolute right-3 top-3 rounded-full bg-slate-900/70 p-1.5 text-white hover:bg-slate-900 cursor-pointer"
+                            onClick={() => setPreviewGallery(null)}
+                            className="absolute right-3 top-3 z-10 rounded-full bg-slate-900/75 p-1.5 text-white hover:bg-slate-900 cursor-pointer"
                         >
                             <X className="h-4 w-4" />
                         </button>
+
+                        {previewGallery.urls.length > 1 && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPreviewGallery((prev) =>
+                                            prev
+                                                ? {
+                                                      ...prev,
+                                                      index:
+                                                          (prev.index - 1 + prev.urls.length) %
+                                                          prev.urls.length,
+                                                  }
+                                                : null
+                                        )
+                                    }
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 z-10 rounded-full bg-slate-900/75 p-2 text-white hover:bg-slate-900 cursor-pointer"
+                                    title="Gambar sebelumnya"
+                                >
+                                    <ChevronLeft className="h-5 w-5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPreviewGallery((prev) =>
+                                            prev
+                                                ? {
+                                                      ...prev,
+                                                      index: (prev.index + 1) % prev.urls.length,
+                                                  }
+                                                : null
+                                        )
+                                    }
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 z-10 rounded-full bg-slate-900/75 p-2 text-white hover:bg-slate-900 cursor-pointer"
+                                    title="Gambar berikutnya"
+                                >
+                                    <ChevronRight className="h-5 w-5" />
+                                </button>
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 rounded-full bg-slate-900/75 px-3 py-1 text-xs font-bold text-white">
+                                    {previewGallery.index + 1} / {previewGallery.urls.length}
+                                </div>
+                            </>
+                        )}
+
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                            src={previewImageUrl}
-                            alt="Screenshot penuh"
+                            src={previewGallery.urls[previewGallery.index]}
+                            alt={`Screenshot ${previewGallery.index + 1}`}
                             className="max-h-[85vh] w-auto rounded-xl object-contain"
                         />
                     </div>

@@ -5,6 +5,8 @@ import { useDispatch } from "react-redux";
 import {
     AlertCircle,
     CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
     Clock,
     Image as ImageIcon,
     MessageSquareText,
@@ -24,6 +26,8 @@ interface ErrorReportItem {
     description: string;
     screenshot_path: string | null;
     screenshot_url: string | null;
+    screenshots?: string[] | null;
+    screenshot_urls?: string[];
     status: "open" | "in_progress" | "resolved";
     admin_note: string | null;
     created_at: string;
@@ -63,6 +67,13 @@ const STATUS_META: Record<
         icon: CheckCircle2,
     },
 };
+
+function getReportScreenshots(item: ErrorReportItem): string[] {
+    if (Array.isArray(item.screenshot_urls) && item.screenshot_urls.length > 0) {
+        return item.screenshot_urls;
+    }
+    return item.screenshot_url ? [item.screenshot_url] : [];
+}
 
 function formatDateTime(iso: string): string {
     try {
@@ -104,7 +115,7 @@ export default function AdminErrorReportsSuper() {
     const [savingRespond, setSavingRespond] = useState(false);
 
     // Modal Preview & Delete
-    const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+    const [previewGallery, setPreviewGallery] = useState<{ urls: string[]; index: number } | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<ErrorReportItem | null>(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -432,28 +443,44 @@ export default function AdminErrorReportsSuper() {
                                                 )}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
-                                                {item.screenshot_url ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setPreviewImageUrl(item.screenshot_url)
-                                                        }
-                                                        className="group inline-block overflow-hidden rounded-lg border border-slate-200 bg-slate-50 cursor-pointer"
-                                                        title="Klik untuk memperbesar screenshot"
-                                                    >
-                                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                        <img
-                                                            src={item.screenshot_url}
-                                                            alt="Screenshot kendala"
-                                                            className="h-12 w-16 object-cover transition group-hover:scale-105"
-                                                        />
-                                                    </button>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
-                                                        <ImageIcon className="h-3.5 w-3.5" />
-                                                        -
-                                                    </span>
-                                                )}
+                                                {(() => {
+                                                    const imgs = getReportScreenshots(item);
+                                                    if (imgs.length === 0) {
+                                                        return (
+                                                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-300">
+                                                                <ImageIcon className="h-3.5 w-3.5" />
+                                                                -
+                                                            </span>
+                                                        );
+                                                    }
+                                                    return (
+                                                        <div className="inline-flex items-center justify-center gap-1.5">
+                                                            {imgs.slice(0, 2).map((url, imgIdx) => (
+                                                                <button
+                                                                    key={`${item.id}-adm-img-${imgIdx}`}
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setPreviewGallery({ urls: imgs, index: imgIdx })
+                                                                    }
+                                                                    className="group relative inline-block overflow-hidden rounded-lg border border-slate-200 bg-slate-50 cursor-pointer"
+                                                                    title={`Lihat screenshot ${imgIdx + 1} dari ${imgs.length}`}
+                                                                >
+                                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                                    <img
+                                                                        src={url}
+                                                                        alt={`Screenshot ${imgIdx + 1}`}
+                                                                        className="h-12 w-14 object-cover transition group-hover:scale-105"
+                                                                    />
+                                                                    {imgIdx === 1 && imgs.length > 2 && (
+                                                                        <span className="absolute inset-0 flex items-center justify-center bg-slate-900/65 text-xs font-extrabold text-white">
+                                                                            +{imgs.length - 2}
+                                                                        </span>
+                                                                    )}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    );
+                                                })()}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
                                                 <span
@@ -545,23 +572,30 @@ export default function AdminErrorReportsSuper() {
                                 <p className="whitespace-pre-line text-xs leading-relaxed text-slate-800">
                                     {respondTarget.description}
                                 </p>
-                                {respondTarget.screenshot_url && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setPreviewImageUrl(respondTarget.screenshot_url)
-                                        }
-                                        className="mt-2 block overflow-hidden rounded-lg border border-slate-200 bg-white cursor-pointer"
-                                        title="Klik untuk memperbesar"
-                                    >
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={respondTarget.screenshot_url}
-                                            alt="Screenshot kendala"
-                                            className="max-h-44 w-full object-contain"
-                                        />
-                                    </button>
-                                )}
+                                {(() => {
+                                    const imgs = getReportScreenshots(respondTarget);
+                                    if (imgs.length === 0) return null;
+                                    return (
+                                        <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                            {imgs.map((url, idx) => (
+                                                <button
+                                                    key={`resp-img-${idx}`}
+                                                    type="button"
+                                                    onClick={() => setPreviewGallery({ urls: imgs, index: idx })}
+                                                    className="overflow-hidden rounded-lg border border-slate-200 bg-white aspect-[4/3] cursor-pointer"
+                                                    title={`Klik untuk memperbesar (${idx + 1}/${imgs.length})`}
+                                                >
+                                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                    <img
+                                                        src={url}
+                                                        alt={`Screenshot kendala ${idx + 1}`}
+                                                        className="h-full w-full object-cover hover:scale-105 transition"
+                                                    />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    );
+                                })()}
                             </div>
 
                             {/* Status Penanganan */}
@@ -620,11 +654,11 @@ export default function AdminErrorReportsSuper() {
                 </div>
             )}
 
-            {/* Modal Preview Screenshot */}
-            {previewImageUrl && (
+            {/* Modal Preview Galeri Screenshot */}
+            {previewGallery && previewGallery.urls.length > 0 && (
                 <div
-                    className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/75 p-4 backdrop-blur-[2px]"
-                    onClick={() => setPreviewImageUrl(null)}
+                    className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-[2px]"
+                    onClick={() => setPreviewGallery(null)}
                 >
                     <div
                         className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-white p-2 shadow-2xl"
@@ -632,15 +666,60 @@ export default function AdminErrorReportsSuper() {
                     >
                         <button
                             type="button"
-                            onClick={() => setPreviewImageUrl(null)}
-                            className="absolute right-3 top-3 rounded-full bg-slate-900/70 p-1.5 text-white hover:bg-slate-900 cursor-pointer"
+                            onClick={() => setPreviewGallery(null)}
+                            className="absolute right-3 top-3 z-10 rounded-full bg-slate-900/75 p-1.5 text-white hover:bg-slate-900 cursor-pointer"
                         >
                             <X className="h-4 w-4" />
                         </button>
+
+                        {previewGallery.urls.length > 1 && (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPreviewGallery((prev) =>
+                                            prev
+                                                ? {
+                                                      ...prev,
+                                                      index:
+                                                          (prev.index - 1 + prev.urls.length) %
+                                                          prev.urls.length,
+                                                  }
+                                                : null
+                                        )
+                                    }
+                                    className="absolute left-3 top-1/2 -translate-y-1/2 z-10 rounded-full bg-slate-900/75 p-2 text-white hover:bg-slate-900 cursor-pointer"
+                                    title="Gambar sebelumnya"
+                                >
+                                    <ChevronLeft className="h-5 w-5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPreviewGallery((prev) =>
+                                            prev
+                                                ? {
+                                                      ...prev,
+                                                      index: (prev.index + 1) % prev.urls.length,
+                                                  }
+                                                : null
+                                        )
+                                    }
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 z-10 rounded-full bg-slate-900/75 p-2 text-white hover:bg-slate-900 cursor-pointer"
+                                    title="Gambar berikutnya"
+                                >
+                                    <ChevronRight className="h-5 w-5" />
+                                </button>
+                                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 rounded-full bg-slate-900/75 px-3 py-1 text-xs font-bold text-white">
+                                    {previewGallery.index + 1} / {previewGallery.urls.length}
+                                </div>
+                            </>
+                        )}
+
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                            src={previewImageUrl}
-                            alt="Screenshot penuh"
+                            src={previewGallery.urls[previewGallery.index]}
+                            alt={`Screenshot ${previewGallery.index + 1}`}
                             className="max-h-[85vh] w-auto rounded-xl object-contain"
                         />
                     </div>
