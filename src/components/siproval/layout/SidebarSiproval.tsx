@@ -168,6 +168,15 @@ export const menus: Record<Actor, SiprovalMenuItem[]> = {
   ],
   superadmin: [
     {
+      name: "Dashboard",
+      headerTitle: "Dashboard PIC",
+      description: "Monitoring capaian IKSK, NKO, dan anggaran; buka IKSK ampuan untuk diubah",
+      icon: "solar:widget-5-bold",
+      url: "/siproval/admin",
+      active: "/siproval/admin",
+      exact: true,
+    },
+    {
       name: "Entry Data RHPK",
       headerTitle: "Entry Data RHPK (PIC / Admin)",
       description: "Pengisian angka target dan data capaian kegiatan bulanan seluruh IKSK",

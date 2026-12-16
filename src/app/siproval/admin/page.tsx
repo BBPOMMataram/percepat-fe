@@ -1,6 +1,6 @@
-import { redirect } from "next/navigation";
+import DashboardPic from "@/components/siproval/admin/DashboardPic";
 
-// Halaman awal PIC/Admin: Entry Data RHPK (database mandiri SIPROVAL, tanpa Google Sheets)
+// Halaman awal PIC/Admin: Dashboard (capaian IKSK, NKO, anggaran, Kerangka Kerja Logis)
 export default function AdminPage() {
-  redirect("/siproval/admin/entry-data-rhpk");
+  return <DashboardPic />;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import Link from "next/link";
 import api from "@/utils/api";
@@ -39,7 +39,7 @@ interface MetricCardData {
   sub: string;
 }
 
-interface KerangkaKerjaLogisRow {
+export interface KerangkaKerjaLogisRow {
   no: number;
   sasaran: string;
   sasaran_no: number;
@@ -81,6 +81,12 @@ interface SimetrisNkoDashboardProps {
    * sehingga tidak memakan satu baris sendiri.
    */
   hideTopBar?: boolean;
+  /**
+   * Kolom aksi tambahan di akhir tabel Kerangka Kerja Logis (mis. tombol buka IKSK di Dashboard PIC).
+   * Tidak diisi = kolom tidak ditampilkan.
+   */
+  renderRowAction?: (row: KerangkaKerjaLogisRow) => ReactNode;
+  rowActionLabel?: string;
 }
 
 export default function SimetrisNkoDashboard({
@@ -92,7 +98,10 @@ export default function SimetrisNkoDashboard({
   compact = false,
   showFullTableLink = true,
   hideTopBar = false,
+  renderRowAction,
+  rowActionLabel = "AKSI",
 }: SimetrisNkoDashboardProps) {
+  const tableColCount = renderRowAction ? 9 : 8;
   const [selectedYear, setSelectedYear] = useState<number>(initialYear);
   const [internalMonth, setInternalMonth] = useState<string>(initialMonth);
 
@@ -466,12 +475,17 @@ export default function SimetrisNkoDashboard({
                     Indikator Kinerja
                   </span>
                 </th>
+                {renderRowAction && (
+                  <th className="w-20 py-3.5 px-3 text-center border-l border-white/10">
+                    {rowActionLabel}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={tableColCount} className="py-12 text-center text-slate-400">
                     <Icon
                       icon="solar:refresh-circle-bold"
                       className="mx-auto mb-2 text-2xl animate-spin text-cyan-600"
@@ -481,7 +495,7 @@ export default function SimetrisNkoDashboard({
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                  <td colSpan={tableColCount} className="py-8 text-center text-slate-400">
                     Tidak ada indikator yang sesuai pencarian.
                   </td>
                 </tr>
@@ -522,6 +536,11 @@ export default function SimetrisNkoDashboard({
                     <td className="py-3 px-3 text-center whitespace-nowrap">
                       {renderKategori(r.capaian)}
                     </td>
+                    {renderRowAction && (
+                      <td className="py-3 px-3 text-center whitespace-nowrap border-l border-slate-100">
+                        {renderRowAction(r)}
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

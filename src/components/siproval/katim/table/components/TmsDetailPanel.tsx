@@ -11,10 +11,10 @@ import {
 import TmsDetailTable from "./TmsDetailTable";
 
 /**
- * Rincian produk TMS untuk tab "Data detil Pengujian" (baris DIPA BBPOM Mataram).
- * Setiap angka TMS bulanan dirinci per produk sesuai cek label pangan. Panel muncul hanya di tab yang
- * memakai fitur ini (ditentukan backend), dan formulir terbuka sendiri saat angka TMS bertambah.
- * Angka & rumus tabel tidak diubah; hak isi sama dengan hak isi sel TMS-nya (dicek backend).
+ * Rincian produk TMS/TMK: Data detil Pengujian (TMS baris DIPA BBPOM Mataram), tab sarana sarprod/sardis
+ * (TMK per jenis sarana) dan Data Detil Iklan dan Label (TMK per komoditi). Tab & istilah ditentukan backend.
+ * Setiap angka bulanan dirinci per produk dengan isian cek label yang sama; formulir terbuka sendiri saat
+ * angkanya bertambah. Angka & rumus tabel tidak diubah; hak isi sama dengan hak isi selnya (dicek backend).
  */
 
 type Props = {
@@ -42,6 +42,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
   const [fields, setFields] = useState<TmsDetailField[]>([]);
   const [targets, setTargets] = useState<TmsDetailTarget[]>([]);
   const [applies, setApplies] = useState(false);
+  const [term, setTerm] = useState("TMS");
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState<TmsDetailTarget | null>(null);
   const [draft, setDraft] = useState<TmsDetailItem[]>([]);
@@ -67,6 +68,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
     try {
       const data = await fetchTmsDetails(tabId, userId);
       setApplies(Boolean(data.applies));
+      setTerm(data.term || "TMS");
       setFields(data.fields || []);
       setTargets(data.targets || []);
 
@@ -89,7 +91,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
       const status = (err as { response?: { status?: number } }).response?.status;
       setApplies(false);
       setLoadError(
-        status === 403 || status === 404 ? "" : errorText(err, "Rincian produk TMS gagal dimuat."),
+        status === 403 || status === 404 ? "" : errorText(err, "Rincian produk gagal dimuat."),
       );
     }
   };
@@ -109,15 +111,24 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
   if (!applies) {
     return loadError ? (
       <p role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        Rincian produk TMS belum bisa dimuat: {loadError}
+        Rincian produk belum bisa dimuat: {loadError}
       </p>
     ) : null;
   }
 
+  // Urut bulan, lalu urutan baris di tabel
+  const rowOrder = new Map<string, number>();
+  targets.forEach((t) => {
+    if (!rowOrder.has(t.row_key)) rowOrder.set(t.row_key, rowOrder.size);
+  });
   const visible = targets
     .filter((t) => (t.expected ?? 0) > 0 || t.filled > 0)
-    .sort((a, b) => (a.month ?? 99) - (b.month ?? 99));
-  const rowLabel = targets[0]?.row_label || "DIPA BBPOM Mataram";
+    .sort(
+      (a, b) =>
+        (a.month ?? 99) - (b.month ?? 99) || (rowOrder.get(a.row_key) ?? 0) - (rowOrder.get(b.row_key) ?? 0),
+    );
+  // Satu baris (mis. DIPA BBPOM Mataram) ditulis di judul; banyak baris (jenis sarana/komoditi) di tiap item
+  const singleRow = rowOrder.size === 1 ? targets[0]?.row_label : null;
 
   const updateField = (index: number, key: string, value: string) =>
     setDraft((prev) => prev.map((it, i) => (i === index ? { ...it, [key]: value } : it)));
@@ -132,11 +143,11 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
         { column_key: open.column_key, row_key: open.row_key, items: draft },
         userId,
       );
-      setMessage(res.data?.message || "Rincian TMS tersimpan.");
+      setMessage(res.data?.message || `Rincian ${term} tersimpan.`);
       setOpen(null);
       load();
     } catch (err) {
-      setFormError(errorText(err, "Rincian TMS gagal disimpan."));
+      setFormError(errorText(err, `Rincian ${term} gagal disimpan.`));
     } finally {
       setSaving(false);
     }
@@ -145,8 +156,11 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
   return (
     <section className="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h3 className="text-base font-bold text-slate-900">Rincian Produk TMS · {rowLabel}</h3>
-        <p className="text-sm text-slate-600">Isi rincian label untuk setiap produk yang TMS.</p>
+        <h3 className="text-base font-bold text-slate-900">
+          Rincian Produk {term}
+          {singleRow ? ` · ${singleRow}` : ""}
+        </h3>
+        <p className="text-sm text-slate-600">Isi rincian label untuk setiap produk yang {term}.</p>
       </div>
 
       {message && (
@@ -157,7 +171,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
 
       {visible.length === 0 ? (
         <p className="mt-3 text-sm text-slate-600">
-          Belum ada angka TMS. Formulir rincian akan terbuka sendiri setelah angka TMS diisi dan disimpan.
+          Belum ada angka {term}. Formulir rincian akan terbuka sendiri setelah angka {term} diisi dan disimpan.
         </p>
       ) : (
         <ul className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
@@ -171,7 +185,8 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm">
                   <span className="font-semibold text-slate-900">{monthLabel(t)}</span>
-                  <span className="text-slate-600"> · TMS {expected}</span>
+                  {!singleRow && <span className="font-medium text-slate-800"> · {t.row_label}</span>}
+                  <span className="text-slate-600"> · {term} {expected}</span>
                   <span
                     className={`ml-3 inline-block rounded-md px-2 py-0.5 text-xs font-semibold ${
                       complete
@@ -181,7 +196,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
                           : "bg-amber-100 text-amber-900"
                     }`}
                   >
-                    {complete ? "Lengkap" : over ? "Melebihi angka TMS" : "Belum lengkap"} ({t.filled}/{expected})
+                    {complete ? "Lengkap" : over ? `Melebihi angka ${term}` : "Belum lengkap"} ({t.filled}/{expected})
                   </span>
                 </div>
                 <button
@@ -208,7 +223,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
               )}
               {showList && (
                 <div className="mt-2">
-                  <TmsDetailTable fields={fields} items={t.items} expected={t.expected} compact />
+                  <TmsDetailTable fields={fields} items={t.items} expected={t.expected} term={term} compact />
                 </div>
               )}
               </li>
@@ -222,10 +237,10 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
           <div role="dialog" aria-modal="true" className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <div className="bg-[#014083] px-6 py-4 text-white">
               <h2 className="text-lg font-bold">
-                Rincian TMS {monthLabel(open)} · {open.row_label}
+                Rincian {term} {monthLabel(open)} · {open.row_label}
               </h2>
               <p className="text-sm text-white/85">
-                Angka TMS: {open.expected ?? 0} produk. Isi data sesuai label pada kemasan.
+                Angka {term}: {open.expected ?? 0} produk. Isi data sesuai label pada kemasan.
               </p>
             </div>
 

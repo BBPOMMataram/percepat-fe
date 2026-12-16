@@ -14,9 +14,11 @@ type Props = {
   /** Angka TMS bulan itu, untuk menandai rincian yang belum lengkap */
   expected?: number | null;
   compact?: boolean;
+  /** Istilah angka: TMS atau TMK */
+  term?: string;
 };
 
-export default function TmsDetailTable({ fields, items, expected = null, compact = false }: Props) {
+export default function TmsDetailTable({ fields, items, expected = null, compact = false, term = "TMS" }: Props) {
   const missing = expected !== null ? Math.max(0, expected - items.length) : 0;
   const cell = compact ? "px-3 py-2" : "px-3 py-2.5";
 
@@ -52,7 +54,7 @@ export default function TmsDetailTable({ fields, items, expected = null, compact
       )}
       {missing > 0 && (
         <p className="text-xs font-medium text-amber-800">
-          {items.length === 0 ? "Rincian produk belum diisi" : `${missing} produk belum dirinci`} (angka TMS: {expected}).
+          {items.length === 0 ? "Rincian produk belum diisi" : `${missing} produk belum dirinci`} (angka {term}: {expected}).
         </p>
       )}
     </div>

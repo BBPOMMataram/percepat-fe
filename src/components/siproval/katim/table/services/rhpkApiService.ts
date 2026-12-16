@@ -194,7 +194,7 @@ export const fetchImportUndoStatus = async (params: TabImportUndoParams) =>
 export const undoTabImport = async (params: TabImportUndoParams) =>
   api.post<UndoTabImportResponse>(tabImportUndoUrl(params));
 
-/* Rincian produk TMS (tab "Data detil Pengujian", baris DIPA BBPOM Mataram) */
+/* Rincian produk TMS/TMK (Data detil Pengujian, tab sarana sarprod/sardis, Data Detil Iklan dan Label) */
 export type TmsDetailField = {
   key: string;
   label: string;
@@ -212,7 +212,7 @@ export type TmsDetailTarget = {
   month_name: string | null;
   row_key: string;
   row_label: string;
-  /** Angka TMS bulan itu; null bila belum diisi */
+  /** Angka TMS/TMK bulan itu; null bila belum diisi atau tidak bisa dipastikan */
   expected: number | null;
   items: TmsDetailItem[];
   filled: number;
@@ -223,6 +223,8 @@ export type TmsDetailTarget = {
 
 export type TmsDetailResponse = {
   applies: boolean;
+  /** Istilah di layar: "TMS" (hasil uji) atau "TMK" (pemeriksaan sarana / iklan & label) */
+  term?: string;
   fields: TmsDetailField[];
   targets: TmsDetailTarget[];
 };
