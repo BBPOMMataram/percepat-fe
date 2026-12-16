@@ -6,6 +6,7 @@ import { User } from "@/types/auth";
 import api from "@/utils/axios";
 import { AlertTriangle, LayoutGrid, UserCog, Users } from "lucide-react";
 import OurApps, { ModuleStats } from "../our-apps/OurApps";
+import PaulaLiveWidget from "./PaulaLiveWidget";
 
 export default function Dashboard({ user }: { user: User | null }) {
     const authUrl = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH || "http://localhost:8000";
@@ -136,6 +137,9 @@ export default function Dashboard({ user }: { user: User | null }) {
                     </div>
                 </div>
             </div>
+
+            {/* Kegiatan Aula & Status Mobil Dinas (PAULA Live) */}
+            <PaulaLiveWidget />
 
             {/* Daftar Modul / Aplikasi */}
             <OurApps user={user} onLoadedStats={setModulStats} />

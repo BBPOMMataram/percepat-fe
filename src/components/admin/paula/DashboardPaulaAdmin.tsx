@@ -82,6 +82,14 @@ export default function DashboardPaulaAdmin() {
     };
     const [formMobil, setFormMobil] = useState(initialFormMobil);
 
+    // STATE AMBIL ASET MOBIL DARI DATA BMN (SIMPEL BMN)
+    const [bmnVehicles, setBmnVehicles] = useState<any[]>([]);
+    const [bmnSearch, setBmnSearch] = useState("");
+    const [bmnOnlyVehicles, setBmnOnlyVehicles] = useState(true);
+    const [isLoadingBmnVehicles, setIsLoadingBmnVehicles] = useState(false);
+    const [selectedBmnItem, setSelectedBmnItem] = useState<any | null>(null);
+    const simpelBmnURL = process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN || "http://localhost:8010";
+
     // STATE UMUM (REJECT & DETAIL)
     const [rejectModal, setRejectModal] = useState<{ id: number, type: 'pengajuan' | 'edit' | 'pengajuan_mobil' } | null>(null);
     const [rejectReason, setRejectReason] = useState("");
@@ -540,6 +548,60 @@ export default function DashboardPaulaAdmin() {
     useEffect(() => {
         setMobilPage(1);
     }, [searchMobil]);
+
+    // Muat daftar kendaraan dari Master Barang BMN (SIMPEL BMN) saat modal tambah/edit kendaraan dibuka
+    useEffect(() => {
+        if (!showMobilModal) return;
+        let active = true;
+        const timer = setTimeout(async () => {
+            setIsLoadingBmnVehicles(true);
+            try {
+                const res = await api.get(`${simpelBmnURL}/api/maintenance/master-barangs`, {
+                    params: {
+                        include_registered: 1,
+                        ...(bmnOnlyVehicles ? { category: 'mobil' } : {}),
+                        ...(bmnSearch.trim() ? { search: bmnSearch.trim() } : {}),
+                    },
+                });
+                if (!active) return;
+                setBmnVehicles(Array.isArray(res.data?.barangs) ? res.data.barangs : []);
+            } catch (err) {
+                if (active) setBmnVehicles([]);
+            } finally {
+                if (active) setIsLoadingBmnVehicles(false);
+            }
+        }, 250);
+
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [showMobilModal, bmnSearch, bmnOnlyVehicles, simpelBmnURL]);
+
+    const handleSelectBmnVehicle = (bmn: any) => {
+        const merk = String(bmn?.merk || "").trim();
+        const tipe = String(bmn?.tipe || "").trim();
+        const namaRaw = String(bmn?.nama || "").trim();
+        const cleanMerk = merk && merk !== "-" ? merk : "";
+        const cleanTipe = tipe && tipe !== "-" ? tipe : "";
+        const combinedName =
+            cleanMerk && cleanTipe
+                ? (cleanTipe.toLowerCase().includes(cleanMerk.toLowerCase()) ? cleanTipe : `${cleanMerk} ${cleanTipe}`)
+                : (cleanTipe || cleanMerk || namaRaw);
+
+        // Deteksi otomatis plat nomor jika tercantum pada tipe/nama/lokasi BMN (misal: DR 1024 BP)
+        const plateSource = `${cleanTipe} ${namaRaw} ${bmn?.lokasi || ""}`;
+        const plateMatch = plateSource.match(/\b([A-Z]{1,2}\s?\d{1,4}\s?[A-Z]{1,3})\b/);
+        const kondisiLower = String(bmn?.kondisi || "").toLowerCase();
+
+        setSelectedBmnItem(bmn);
+        setFormMobil((prev) => ({
+            ...prev,
+            nama: combinedName || prev.nama,
+            plat_nomor: plateMatch ? plateMatch[1].toUpperCase() : prev.plat_nomor,
+            status: kondisiLower.includes("rusak") ? "perbaikan" : "tersedia",
+        }));
+    };
 
     // Data terfilter untuk pencarian & filtering instan
     const filteredPengajuans = pengajuans.filter((p) => {
@@ -1433,6 +1495,11 @@ export default function DashboardPaulaAdmin() {
                                     type="button"
                                     onClick={() => {
                                         setFormMobil(initialFormMobil);
+                                        setFotoMobilFile(null);
+                                        setFotoMobilPreview(null);
+                                        setSelectedBmnItem(null);
+                                        setBmnSearch("");
+                                        setBmnOnlyVehicles(true);
                                         setShowMobilModal(true);
                                     }}
                                     className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-indigo-500/25 transition-all cursor-pointer shrink-0"
@@ -1775,6 +1842,138 @@ export default function DashboardPaulaAdmin() {
                         </div>
 
                         <form onSubmit={saveMasterMobil} className="space-y-4">
+                            {/* AMBIL OTOMATIS DARI DATA ASET BMN (SIMPEL BMN) */}
+                            {!formMobil.id && (
+                                <div className="p-4 bg-indigo-50/60 border border-indigo-200/80 rounded-2xl space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 text-xs font-black text-indigo-900 uppercase tracking-wider">
+                                            <span className="material-symbols-outlined text-[18px] text-indigo-600">inventory_2</span>
+                                            <span>Ambil dari Data Aset BMN</span>
+                                        </div>
+                                        <div className="flex items-center gap-1 bg-white rounded-lg p-0.5 border border-indigo-200/80 text-[10px] font-bold">
+                                            <button
+                                                type="button"
+                                                onClick={() => setBmnOnlyVehicles(true)}
+                                                className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                                                    bmnOnlyVehicles ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                Kendaraan BMN
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setBmnOnlyVehicles(false)}
+                                                className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                                                    !bmnOnlyVehicles ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-slate-100"
+                                                }`}
+                                            >
+                                                Semua BMN
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <p className="text-[11px] text-indigo-800/80 leading-relaxed">
+                                        Pilih aset mobil dari Master Barang SIMPEL BMN agar identitas kendaraan terisi otomatis (atau tetap bisa isi manual di bawah).
+                                    </p>
+
+                                    <div className="relative">
+                                        <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[16px]">search</span>
+                                        <input
+                                            type="text"
+                                            value={bmnSearch}
+                                            onChange={(e) => setBmnSearch(e.target.value)}
+                                            placeholder="Cari merk, tipe, kode 30201..., atau NUP..."
+                                            className="w-full bg-white border border-indigo-200 rounded-xl pl-9 pr-8 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
+                                        />
+                                        {bmnSearch && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setBmnSearch("")}
+                                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+                                            >
+                                                ✕
+                                            </button>
+                                        )}
+                                    </div>
+
+                                    <div className="max-h-40 overflow-y-auto rounded-xl border border-indigo-100 bg-white divide-y divide-slate-100">
+                                        {isLoadingBmnVehicles ? (
+                                            <div className="p-3 text-center text-xs text-slate-400">
+                                                Memuat daftar aset BMN...
+                                            </div>
+                                        ) : bmnVehicles.length === 0 ? (
+                                            <div className="p-3 text-center text-xs text-slate-400 italic">
+                                                Tidak ada aset BMN ditemukan. Coba ubah kata kunci atau pilih &quot;Semua BMN&quot;.
+                                            </div>
+                                        ) : (
+                                            bmnVehicles.map((bmn) => {
+                                                const isChosen = selectedBmnItem?.id === bmn.id;
+                                                const labelName = [bmn.merk, bmn.tipe]
+                                                    .map((v: any) => String(v || "").trim())
+                                                    .filter((v: string) => v && v !== "-")
+                                                    .join(" ") || bmn.nama;
+                                                const alreadyInFleet = masterMobils.some((m) =>
+                                                    String(m.nama || "").toLowerCase().includes(labelName.toLowerCase()) ||
+                                                    labelName.toLowerCase().includes(String(m.nama || "").toLowerCase())
+                                                );
+
+                                                return (
+                                                    <button
+                                                        key={bmn.id}
+                                                        type="button"
+                                                        onClick={() => handleSelectBmnVehicle(bmn)}
+                                                        className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                                                            isChosen
+                                                                ? "bg-indigo-50 text-indigo-900"
+                                                                : "hover:bg-slate-50 text-slate-800"
+                                                        }`}
+                                                    >
+                                                        <div className="min-w-0 flex-1">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span className="font-mono text-[10px] font-bold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">
+                                                                    {bmn.asset_code || `${bmn.kode}${bmn.nup ? ` / NUP ${bmn.nup}` : ""}`}
+                                                                </span>
+                                                                <span className="font-bold truncate">{labelName}</span>
+                                                                {alreadyInFleet && (
+                                                                    <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full">
+                                                                        Mirip data armada
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                                                                {bmn.nama} • Kondisi: {bmn.kondisi || "-"} • Lokasi: {bmn.lokasi || "-"}
+                                                            </div>
+                                                        </div>
+                                                        <span className={`text-[10px] font-extrabold px-2 py-1 rounded-lg shrink-0 ${
+                                                            isChosen
+                                                                ? "bg-indigo-600 text-white"
+                                                                : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                                        }`}>
+                                                            {isChosen ? "Dipilih ✓" : "Pilih"}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })
+                                        )}
+                                    </div>
+
+                                    {selectedBmnItem && (
+                                        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] text-emerald-800 flex items-center justify-between gap-2">
+                                            <span>
+                                                Diisi dari BMN <strong>{selectedBmnItem.asset_code}</strong>. Silakan lengkapi Plat Nomor &amp; Kapasitas lalu klik Simpan.
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => setSelectedBmnItem(null)}
+                                                className="text-emerald-700 hover:text-emerald-950 font-bold cursor-pointer shrink-0"
+                                            >
+                                                ✕
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">Foto Kendaraan (Opsional)</label>
                                 <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-3">

@@ -62,6 +62,12 @@ export default function Sidebar() {
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Forum</span>
             </Link>
+                        <Link href={'/report-error'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/report-error')}`} data-tip="Lapor Eror">
+                <span className="material-symbols-outlined">
+                    report_gmailerrorred
+                </span>
+                <span className="hidden lg:block whitespace-nowrap">Lapor Eror</span>
+            </Link>
             <Link href={'/notification'} className={`relative flex items-center gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/notification')}`} data-tip="Notifikasi">
                 <span className="material-symbols-outlined">
                     notifications
@@ -78,12 +84,6 @@ export default function Sidebar() {
                     account_circle
                 </span>
                 <span className="hidden lg:block whitespace-nowrap">Profil</span>
-            </Link>
-            <Link href={'/report-error'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/report-error')}`} data-tip="Lapor Eror">
-                <span className="material-symbols-outlined">
-                    report_gmailerrorred
-                </span>
-                <span className="hidden lg:block whitespace-nowrap">Lapor Eror</span>
             </Link>
             <Link href={'/settings'} className={`mt-auto flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/settings')}`} data-tip="Pengaturan">
                 <span className="material-symbols-outlined">
