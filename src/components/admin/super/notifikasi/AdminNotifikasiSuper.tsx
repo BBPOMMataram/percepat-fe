@@ -28,6 +28,7 @@ export default function AdminNotifikasiSuper() {
     const [loadingUsers, setLoadingUsers] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+    const [sendToAll, setSendToAll] = useState(false);
 
     const [title, setTitle] = useState("");
     const [message, setMessage] = useState("");
@@ -80,9 +81,9 @@ export default function AdminNotifikasiSuper() {
         });
     }, [users, searchQuery]);
 
-    const isUserSelectable = (u: AuthUserItem) => Boolean(u.telegram_chat_id) && Boolean(u.telegram_notif_enabled);
+    const isTelegramActive = (u: AuthUserItem) => Boolean(u.telegram_chat_id) && Boolean(u.telegram_notif_enabled);
 
-    const connectedUsers = useMemo(() => users.filter(isUserSelectable), [users]);
+    const connectedUsers = useMemo(() => users.filter(isTelegramActive), [users]);
 
     const selectedUsers = useMemo(
         () => users.filter((u) => selectedUserIds.includes(String(u.id))),
@@ -90,6 +91,11 @@ export default function AdminNotifikasiSuper() {
     );
 
     const toggleUserSelection = (userId: string) => {
+        if (sendToAll) {
+            setSendToAll(false);
+            setSelectedUserIds(users.map((u) => String(u.id)).filter((id) => id !== userId));
+            return;
+        }
         setSelectedUserIds((prev) =>
             prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
         );
@@ -98,26 +104,40 @@ export default function AdminNotifikasiSuper() {
     const handleDropdownAdd = (e: React.ChangeEvent<HTMLSelectElement>) => {
         const val = e.target.value;
         if (!val) return;
+        if (sendToAll) return;
         if (!selectedUserIds.includes(val)) {
             setSelectedUserIds((prev) => [...prev, val]);
         }
     };
 
+    const handleSelectAllUsers = () => {
+        setSendToAll(true);
+        setSelectedUserIds([]);
+    };
+
     const handleSelectAllConnected = () => {
+        setSendToAll(false);
         setSelectedUserIds(connectedUsers.map((u) => String(u.id)));
     };
 
-    const getUserStatusLabel = (u: AuthUserItem): string => {
-        if (!u.telegram_chat_id) return "Belum terhubung ke Telegram";
-        if (!u.telegram_notif_enabled) return "Notifikasi Telegram nonaktif";
-        return u.telegram_username ? `@${u.telegram_username}` : "Terhubung";
+    const handleClearSelection = () => {
+        setSendToAll(false);
+        setSelectedUserIds([]);
     };
+
+    const getUserStatusLabel = (u: AuthUserItem): string => {
+        if (!u.telegram_chat_id) return "Notif Portal";
+        if (!u.telegram_notif_enabled) return "Notif Portal (Telegram nonaktif)";
+        return u.telegram_username ? `Telegram @${u.telegram_username}` : "Terhubung Telegram";
+    };
+
+    const recipientCount = sendToAll ? users.length : selectedUserIds.length;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setStatusAlert(null);
 
-        if (selectedUserIds.length === 0) {
+        if (!sendToAll && selectedUserIds.length === 0) {
             setStatusAlert({ type: "error", text: "Silakan pilih minimal 1 user tujuan." });
             return;
         }
@@ -128,20 +148,29 @@ export default function AdminNotifikasiSuper() {
 
         setIsSending(true);
         try {
-            const res = await api.post(`${authUrl}/api/telegram/send-manual`, {
-                user_ids: selectedUserIds,
-                title: title.trim() || undefined,
-                message: message.trim(),
-            });
+            const payload = sendToAll
+                ? {
+                      send_to_all: true,
+                      title: title.trim() || undefined,
+                      message: message.trim(),
+                  }
+                : {
+                      user_ids: selectedUserIds,
+                      title: title.trim() || undefined,
+                      message: message.trim(),
+                  };
+
+            const res = await api.post(`${authUrl}/api/telegram/send-manual`, payload);
             setStatusAlert({
                 type: "success",
-                text: res.data?.message || `Notifikasi Telegram berhasil dikirim ke ${selectedUserIds.length} user.`,
+                text: res.data?.message || `Notifikasi berhasil dikirim ke ${recipientCount} user.`,
             });
             setTitle("");
             setMessage("");
+            setSendToAll(false);
             setSelectedUserIds([]);
         } catch (err: any) {
-            const msg = err?.response?.data?.message || "Gagal mengirim notifikasi Telegram.";
+            const msg = err?.response?.data?.message || "Gagal mengirim notifikasi.";
             setStatusAlert({ type: "error", text: msg });
         } finally {
             setIsSending(false);
@@ -152,9 +181,9 @@ export default function AdminNotifikasiSuper() {
         <div className="space-y-6">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h1 className="text-xl font-bold text-slate-900">Kirim Notifikasi Telegram</h1>
+                    <h1 className="text-xl font-bold text-slate-900">Kirim Notifikasi</h1>
                     <p className="text-xs text-slate-500 mt-0.5">
-                        Kirim pesan manual melalui bot Telegram ke satu atau beberapa user yang telah terhubung.
+                        Kirim pesan manual ke satu, beberapa, atau seluruh user (masuk ke notifikasi portal &amp; otomatis diteruskan ke Telegram bagi user yang terhubung).
                     </p>
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs border border-slate-200">
@@ -197,22 +226,32 @@ export default function AdminNotifikasiSuper() {
                         <label className="block text-xs font-bold text-slate-800">
                             Pilih Penerima (Bisa Lebih dari 1 User) <span className="text-rose-500">*</span>
                         </label>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
+                            {users.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={handleSelectAllUsers}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline cursor-pointer"
+                                >
+                                    <Users className="h-3 w-3" />
+                                    Pilih Semua User ({users.length})
+                                </button>
+                            )}
                             {connectedUsers.length > 0 && (
                                 <button
                                     type="button"
                                     onClick={handleSelectAllConnected}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline cursor-pointer"
                                 >
-                                    <Users className="h-3 w-3" />
-                                    Pilih Semua Terhubung ({connectedUsers.length})
+                                    <UserCheck className="h-3 w-3" />
+                                    Pilih Terhubung Telegram ({connectedUsers.length})
                                 </button>
                             )}
                             <button
                                 type="button"
                                 onClick={loadUsers}
                                 disabled={loadingUsers}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0088cc] hover:underline"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0088cc] hover:underline cursor-pointer"
                             >
                                 <RefreshCw className={`h-3 w-3 ${loadingUsers ? "animate-spin" : ""}`} />
                                 {loadingUsers ? "Memuat..." : "Refresh Daftar"}
@@ -247,25 +286,26 @@ export default function AdminNotifikasiSuper() {
                         <select
                             value=""
                             onChange={handleDropdownAdd}
-                            disabled={loadingUsers}
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-900 focus:border-[#0088cc] focus:ring-2 focus:ring-[#0088cc]/20 focus:outline-hidden transition font-medium"
+                            disabled={loadingUsers || sendToAll}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-900 focus:border-[#0088cc] focus:ring-2 focus:ring-[#0088cc]/20 focus:outline-hidden transition font-medium disabled:bg-slate-100 disabled:text-slate-400"
                         >
                             <option value="">
                                 {loadingUsers
                                     ? "-- Memuat daftar user... --"
+                                    : sendToAll
+                                    ? `-- Seluruh user (${users.length}) telah dipilih --`
                                     : filteredUsers.length === 0
                                     ? `-- Tidak ada user cocok dengan "${searchQuery}" --`
                                     : searchQuery
                                     ? `-- Menampilkan ${filteredUsers.length} user (Pilih untuk menambahkan) --`
-                                    : "-- Pilih User yang Terhubung ke Telegram untuk Ditambahkan --"}
+                                    : "-- Pilih User Penerima untuk Ditambahkan --"}
                             </option>
                             {filteredUsers.map((u) => {
                                 const fullName = formatEmployeeFullName(u);
-                                const selectable = isUserSelectable(u);
-                                const alreadyAdded = selectedUserIds.includes(String(u.id));
+                                const alreadyAdded = sendToAll || selectedUserIds.includes(String(u.id));
                                 const statusLabel = getUserStatusLabel(u);
                                 return (
-                                    <option key={u.id} value={u.id} disabled={!selectable || alreadyAdded}>
+                                    <option key={u.id} value={u.id} disabled={alreadyAdded}>
                                         {fullName} — [{alreadyAdded ? "Sudah dipilih" : statusLabel}]
                                     </option>
                                 );
@@ -288,22 +328,18 @@ export default function AdminNotifikasiSuper() {
                                 ) : (
                                     filteredUsers.map((u) => {
                                         const fullName = formatEmployeeFullName(u);
-                                        const selectable = isUserSelectable(u);
-                                        const isSelected = selectedUserIds.includes(String(u.id));
+                                        const isSelected = sendToAll || selectedUserIds.includes(String(u.id));
                                         const nipStr = u.employee?.nip ? `NIP: ${u.employee.nip}` : u.email || "";
 
                                         return (
                                             <button
                                                 key={u.id}
                                                 type="button"
-                                                disabled={!selectable}
-                                                onClick={() => selectable && toggleUserSelection(String(u.id))}
-                                                className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between gap-2 ${
-                                                    !selectable
-                                                        ? "bg-slate-50/70 text-slate-400 cursor-not-allowed"
-                                                        : isSelected
-                                                        ? "bg-sky-50 text-[#0088cc] font-bold cursor-pointer"
-                                                        : "text-slate-800 hover:bg-sky-50/70 cursor-pointer"
+                                                onClick={() => toggleUserSelection(String(u.id))}
+                                                className={`w-full text-left px-3 py-2 text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                                                    isSelected
+                                                        ? "bg-sky-50 text-[#0088cc] font-bold"
+                                                        : "text-slate-800 hover:bg-sky-50/70"
                                                 }`}
                                             >
                                                 <div className="min-w-0 flex-1">
@@ -312,16 +348,16 @@ export default function AdminNotifikasiSuper() {
                                                         {u.telegram_chat_id ? (
                                                             u.telegram_notif_enabled ? (
                                                                 <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                                                                    {u.telegram_username ? `@${u.telegram_username}` : "Terhubung"}
+                                                                    {u.telegram_username ? `@${u.telegram_username}` : "Terhubung Telegram"}
                                                                 </span>
                                                             ) : (
                                                                 <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                                                    Notif Nonaktif
+                                                                    Notif Portal (Telegram Nonaktif)
                                                                 </span>
                                                             )
                                                         ) : (
-                                                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-600">
-                                                                Belum terhubung ke Telegram
+                                                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                                                Notif Portal
                                                             </span>
                                                         )}
                                                     </div>
@@ -340,8 +376,25 @@ export default function AdminNotifikasiSuper() {
                         </div>
                     )}
 
-                    {/* Daftar Penerima Terpilih (Chips) */}
-                    {selectedUsers.length > 0 && (
+                    {/* Daftar Penerima Terpilih (Semua User atau Chips) */}
+                    {sendToAll ? (
+                        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-900">
+                            <div className="flex items-center gap-2">
+                                <Users className="h-4 w-4 text-blue-600 shrink-0" />
+                                <span>
+                                    <strong>Semua User Dipilih ({users.length} user)</strong> — terkirim ke notifikasi portal semua pegawai
+                                    {connectedUsers.length > 0 ? ` & Telegram (${connectedUsers.length} user terhubung).` : "."}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleClearSelection}
+                                className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                            >
+                                Batal Pilih Semua
+                            </button>
+                        </div>
+                    ) : selectedUsers.length > 0 && (
                         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
                             <div className="flex items-center justify-between text-xs text-emerald-900">
                                 <span className="font-bold">
@@ -349,8 +402,8 @@ export default function AdminNotifikasiSuper() {
                                 </span>
                                 <button
                                     type="button"
-                                    onClick={() => setSelectedUserIds([])}
-                                    className="text-[11px] font-semibold text-rose-600 hover:underline"
+                                    onClick={handleClearSelection}
+                                    className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
                                 >
                                     Hapus Semua
                                 </button>
@@ -363,12 +416,14 @@ export default function AdminNotifikasiSuper() {
                                     >
                                         <span>
                                             {formatEmployeeFullName(u)}
-                                            {u.telegram_username ? ` (@${u.telegram_username})` : ""}
+                                            {isTelegramActive(u)
+                                                ? (u.telegram_username ? ` (@${u.telegram_username})` : " (Telegram)")
+                                                : " (Portal)"}
                                         </span>
                                         <button
                                             type="button"
                                             onClick={() => toggleUserSelection(String(u.id))}
-                                            className="rounded-full p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                            className="rounded-full p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                                             title="Hapus penerima"
                                         >
                                             <X className="h-3 w-3" />
@@ -408,7 +463,7 @@ export default function AdminNotifikasiSuper() {
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
                             maxLength={4000}
-                            placeholder="Tulis isi pesan yang akan dikirim ke Telegram penerima..."
+                            placeholder="Tulis isi pesan notifikasi untuk penerima..."
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 focus:bg-white focus:border-[#0088cc] focus:ring-2 focus:ring-[#0088cc]/20 focus:outline-hidden transition"
                         />
                     </div>
@@ -417,13 +472,15 @@ export default function AdminNotifikasiSuper() {
                 <div className="flex justify-end pt-2 border-t border-slate-100">
                     <button
                         type="submit"
-                        disabled={isSending || selectedUserIds.length === 0 || !message.trim()}
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#0088cc] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0077b5] disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={isSending || recipientCount === 0 || !message.trim()}
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#0088cc] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#0077b5] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                     >
                         <Send className="h-4 w-4" />
                         {isSending
                             ? "Mengirim..."
-                            : `Kirim Notifikasi Telegram${selectedUserIds.length > 0 ? ` (${selectedUserIds.length})` : ""}`}
+                            : sendToAll
+                            ? `Kirim Notifikasi ke Semua User (${users.length})`
+                            : `Kirim Notifikasi${selectedUserIds.length > 0 ? ` (${selectedUserIds.length})` : ""}`}
                     </button>
                 </div>
             </form>
