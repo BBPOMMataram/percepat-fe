@@ -871,7 +871,10 @@ export default function DashboardPaulaAdmin() {
                                             </div>
                                             <h4 className="text-sm font-extrabold text-slate-900 leading-snug">{req.nama_kegiatan}</h4>
                                             <p className="text-xs text-slate-600 font-medium">
-                                                Pengusul: <strong className="text-slate-800">{req.user?.name || req.fungsi_pengusul}</strong> • Pelaksanaan: <span className="font-bold text-blue-700">{new Date(req.tanggal_pinjam).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} ({req.waktu_mulai?.slice(0, 5)} - {req.waktu_selesai?.slice(0, 5)} WITA)</span>
+                                                Pengusul: <strong className="text-slate-800">{req.user?.name || req.fungsi_pengusul}</strong>
+                                                {req.penanggung_jawab && (
+                                                    <> • PJ: <strong className="text-slate-800">{req.penanggung_jawab}</strong></>
+                                                )} • Pelaksanaan: <span className="font-bold text-blue-700">{new Date(req.tanggal_pinjam).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })} ({req.waktu_mulai?.slice(0, 5)} - {req.waktu_selesai?.slice(0, 5)} WITA)</span>
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
@@ -1275,6 +1278,12 @@ export default function DashboardPaulaAdmin() {
                                                     <h4 className="text-sm font-extrabold text-slate-900 leading-snug">{req.tujuan_dinas}</h4>
                                                     <p className="text-xs text-slate-600 font-medium flex flex-wrap items-center gap-x-2">
                                                         <span>Pemohon: <strong className="text-slate-800">{req.user?.name || req.fungsi_pengusul}</strong></span>
+                                                        {req.penanggung_jawab && (
+                                                            <>
+                                                                <span>•</span>
+                                                                <span>PJ: <strong className="text-slate-800">{req.penanggung_jawab}</strong></span>
+                                                            </>
+                                                        )}
                                                         <span>•</span>
                                                         <span className="flex items-center gap-0.5 text-indigo-700 font-semibold">
                                                             <span className="material-symbols-outlined text-[13px]">location_on</span>
