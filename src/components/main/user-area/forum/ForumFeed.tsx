@@ -812,7 +812,7 @@ export default function ForumFeed({ user }: { user: User }) {
                                     handleCreatePost();
                                 }
                             }}
-                            placeholder="Apa yang ingin Anda bagikan hari ini? (Sertakan link https://... jika ingin tampil tombol buka tautan)"
+                            placeholder="Apa yang ingin Anda bagikan hari ini?"
                             className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:border-[#005baa] focus:ring-2 focus:ring-[#005baa]/15 focus:outline-none transition"
                         />
 
