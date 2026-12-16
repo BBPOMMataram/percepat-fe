@@ -15,6 +15,8 @@ import {
   uploadExcel as apiUploadExcel,
 } from "./table/services/rhpkApiService";
 import TmsDetailPanel from "./table/components/TmsDetailPanel";
+import TmsCellButton from "./table/components/TmsCellButton";
+import type { TmsDetailTarget } from "./table/services/rhpkApiService";
 
 export {
   rhpkApiService,
@@ -326,6 +328,38 @@ export default function TestLocalTableKatim({
   const [monthLocksMap, setMonthLocksMap] = useState<Record<number, boolean>>(
     {},
   );
+  // Rincian produk TMS/TMK per sel (dari TmsDetailPanel), untuk tombol Rincian di sel tabel
+  const [tmsCellTargets, setTmsCellTargets] = useState<Record<string, TmsDetailTarget>>({});
+  const [tmsTerm, setTmsTerm] = useState("TMS");
+  const [tmsOpenRequest, setTmsOpenRequest] = useState<{
+    columnKey: string;
+    rowKey: string;
+    nonce: number;
+  } | null>(null);
+  const handleTmsTargetsChange = (targets: TmsDetailTarget[], term: string) => {
+    const map: Record<string, TmsDetailTarget> = {};
+    targets.forEach((t) => {
+      if (t.row_index !== undefined && t.row_index !== null) {
+        map[`${t.row_index}|${t.column_key}`] = t;
+      }
+    });
+    setTmsCellTargets(map);
+    setTmsTerm(term);
+  };
+  const renderTmsCellButton = (rowIndex: number | undefined, colKey: string) => {
+    const target = rowIndex !== undefined ? tmsCellTargets[`${rowIndex}|${colKey}`] : undefined;
+    if (!target || ((target.expected ?? 0) <= 0 && target.filled <= 0)) return null;
+    return (
+      <TmsCellButton
+        target={target}
+        term={tmsTerm}
+        onOpen={(t) =>
+          setTmsOpenRequest({ columnKey: t.column_key, rowKey: t.row_key, nonce: Date.now() })
+        }
+      />
+    );
+  };
+
   // Aturan isian Kendala/RTL dari server (config siproval.catatan_wajib)
   const [noteRules, setNoteRules] = useState<NoteRules | null>(null);
   const [isTogglingLock, setIsTogglingLock] = useState(false);
@@ -3805,7 +3839,13 @@ export default function TestLocalTableKatim({
 
       {/* Rincian produk TMS (hanya tab Data detil Pengujian; backend yang menentukan) */}
       {activeTab?.id ? (
-        <TmsDetailPanel tabId={activeTab.id} userId={user?.id} refreshToken={activeTab.rows_data} />
+        <TmsDetailPanel
+          tabId={activeTab.id}
+          userId={user?.id}
+          refreshToken={activeTab.rows_data}
+          onTargetsChange={handleTmsTargetsChange}
+          openRequest={tmsOpenRequest}
+        />
       ) : null}
 
       {/* Main Table Entry */}
@@ -5129,6 +5169,7 @@ export default function TestLocalTableKatim({
                                                 </span>
                                               </div>
                                             )}
+                                          {renderTmsCellButton(rowIdxNum, col.key)}
                                         </div>
                                       );
                                     })()
@@ -5242,6 +5283,7 @@ export default function TestLocalTableKatim({
                                     </span>
                                   )}
                                 </div>
+                                {renderTmsCellButton(rowIdxNum, col.key)}
                               </td>
                             );
                           })}

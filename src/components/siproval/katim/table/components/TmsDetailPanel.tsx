@@ -22,6 +22,10 @@ type Props = {
   userId?: number | string | null;
   /** Berubah setiap data tab dimuat ulang / disimpan, supaya panel ikut memperbarui angka TMS */
   refreshToken?: unknown;
+  /** Daftar sel rincian terbaru (untuk tombol Rincian di sel tabel) */
+  onTargetsChange?: (targets: TmsDetailTarget[], term: string) => void;
+  /** Permintaan membuka formulir sebuah sel dari tombol di tabel (nonce berubah tiap klik) */
+  openRequest?: { columnKey: string; rowKey: string; nonce: number } | null;
 };
 
 const keyOf = (t: Pick<TmsDetailTarget, "column_key" | "row_key">) => `${t.column_key}|${t.row_key}`;
@@ -38,7 +42,7 @@ const errorText = (err: unknown, fallback: string) => {
   return firstValidation || e.response?.data?.message || fallback;
 };
 
-export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
+export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsChange, openRequest }: Props) {
   const [fields, setFields] = useState<TmsDetailField[]>([]);
   const [targets, setTargets] = useState<TmsDetailTarget[]>([]);
   const [applies, setApplies] = useState(false);
@@ -71,6 +75,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
       setTerm(data.term || "TMS");
       setFields(data.fields || []);
       setTargets(data.targets || []);
+      onTargetsChange?.(data.applies ? data.targets || [] : [], data.term || "TMS");
 
       const prev = lastExpected.current;
       const next: Record<string, number | null> = {};
@@ -90,6 +95,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
       // Tabel tetap bisa dipakai. 403/404 = tab ini tidak memakai rincian; selain itu tampilkan penyebabnya.
       const status = (err as { response?: { status?: number } }).response?.status;
       setApplies(false);
+      onTargetsChange?.([], "TMS");
       setLoadError(
         status === 403 || status === 404 ? "" : errorText(err, "Rincian produk gagal dimuat."),
       );
@@ -107,6 +113,16 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken }: Props) {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId, refreshToken]);
+
+  // Tombol Rincian di sel tabel: buka formulir sel yang diminta
+  useEffect(() => {
+    if (!openRequest) return;
+    const target = targets.find(
+      (t) => t.column_key === openRequest.columnKey && t.row_key === openRequest.rowKey,
+    );
+    if (target) openForm(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest?.nonce]);
 
   if (!applies) {
     return loadError ? (

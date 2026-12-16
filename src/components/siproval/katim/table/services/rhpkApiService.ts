@@ -206,6 +206,8 @@ export type TmsDetailField = {
 export type TmsDetailItem = Record<string, string>;
 
 export type TmsDetailTarget = {
+  /** Posisi baris di tabel (row_index), untuk tombol Rincian di sel */
+  row_index?: number | null;
   column_key: string;
   column_label: string;
   month: number | null;
