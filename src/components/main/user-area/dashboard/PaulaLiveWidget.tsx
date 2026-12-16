@@ -404,7 +404,7 @@ export default function PaulaLiveWidget() {
                             <div>
                                 <h2 className="text-sm font-extrabold text-slate-900">Kegiatan Aula</h2>
                                 <p className="text-[11px] text-slate-500">
-                                    Highlight kegiatan saat ini, 1 sebelumnya, &amp; 1 setelahnya
+                                    Highlight kegiatan saat ini, sebelumnya, &amp; setelahnya
                                 </p>
                             </div>
                         </div>
