@@ -1342,7 +1342,7 @@ export default function ForumFeed({ user }: { user: User }) {
                                                                     className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
                                                                 >
                                                                     <Pencil className="h-3.5 w-3.5 text-[#005baa]" />
-                                                                    <span>Edit Postingan</span>
+                                                                    <span>Edit Post</span>
                                                                 </button>
                                                                 <button
                                                                     type="button"
@@ -1375,7 +1375,7 @@ export default function ForumFeed({ user }: { user: User }) {
                                                                     className="w-full flex items-center gap-2 rounded-lg px-3 py-2 text-left font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                                                                 >
                                                                     <Trash2 className="h-3.5 w-3.5" />
-                                                                    <span>Hapus Postingan</span>
+                                                                    <span>Hapus Post</span>
                                                                 </button>
                                                             </div>
                                                         )}
@@ -1838,7 +1838,7 @@ export default function ForumFeed({ user }: { user: User }) {
                         className="w-full max-w-lg rounded-2xl bg-white p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4"
                     >
                         <div className="flex items-center justify-between gap-3">
-                            <h3 className="text-sm font-extrabold text-slate-900">Edit Postingan</h3>
+                            <h3 className="text-sm font-extrabold text-slate-900">Edit Post</h3>
                             <button
                                 type="button"
                                 onClick={() => setEditingPost(null)}
