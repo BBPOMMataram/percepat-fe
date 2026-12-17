@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSelector } from "react-redux";
-import { User as UserIcon } from "lucide-react";
+import { ShieldCheck, User as UserIcon } from "lucide-react";
 import type { RootState } from "@/redux/store";
 import type { User } from "@/types/auth";
 import { getUserPhotoUrl } from "@/utils/userPhoto";
@@ -63,6 +63,7 @@ export default function UserProfileDropdown({
     const nama = formatFullName(activeUser);
     const jabatan = formatJabatan(activeUser);
     const unitKerja = formatUnitKerja(activeUser);
+    const isSuperadmin = String(activeUser.role?.level || "").toLowerCase() === "superadmin";
 
     return (
         <div ref={wrapRef} className="relative inline-flex items-center">
@@ -102,7 +103,7 @@ export default function UserProfileDropdown({
                         </p>
                     </div>
 
-                    {/* Menu Aksi: hanya Profile dan Logout */}
+                    {/* Menu Aksi */}
                     <div className="pt-1.5 space-y-1">
                         <Link
                             href="/dashboard"
@@ -112,6 +113,16 @@ export default function UserProfileDropdown({
                             <UserIcon className="h-4 w-4 text-slate-500" />
                             <span>Profile</span>
                         </Link>
+                        {isSuperadmin && (
+                            <Link
+                                href="/admin/super"
+                                onClick={() => setOpen(false)}
+                                className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#005baa] hover:bg-blue-50 transition"
+                            >
+                                <ShieldCheck className="h-4 w-4 text-[#005baa]" />
+                                <span>Panel Super Admin</span>
+                            </Link>
+                        )}
                         <div className="px-1 pt-1 border-t border-slate-100">
                             <LogoutBtn />
                         </div>

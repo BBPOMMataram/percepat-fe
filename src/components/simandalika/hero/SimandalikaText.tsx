@@ -14,13 +14,21 @@ const StyledWrapper = styled.div`
   .btn-shine {
     display: inline-block;
     padding: 6px 0;
-    color: #fff;
-    background: linear-gradient(to right, #9f9f9f 0, #fff 10%, #868686 20%);
-    background-position: 0;
+    color: #868686;
+    background-color: #868686;
+    background-image: linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.95) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    background-size: 90px 100%;
+    background-repeat: no-repeat;
+    background-position: -120px 0;
     -webkit-background-clip: text;
+    background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: shine 5s infinite linear;
-    animation-fill-mode: forwards;
+    animation: shine 3.5s infinite linear;
     -webkit-text-size-adjust: none;
     font-weight: 700;
     font-size: 40px;
@@ -29,49 +37,18 @@ const StyledWrapper = styled.div`
     white-space: nowrap;
     font-family: sans-serif;
   }
-  @-moz-keyframes shine {
-    0% {
-      background-position: 0;
-    }
-    60% {
-      background-position: 395px;
-    }
-    100% {
-      background-position: 395px;
-    }
-  }
-  @-webkit-keyframes shine {
-    0% {
-      background-position: 0;
-    }
-    60% {
-      background-position: 395px;
-    }
-    100% {
-      background-position: 395px;
-    }
-  }
-  @-o-keyframes shine {
-    0% {
-      background-position: 0;
-    }
-    60% {
-      background-position: 395px;
-    }
-    100% {
-      background-position: 395px;
-    }
-  }
+
   @keyframes shine {
     0% {
-      background-position: 0;
+      background-position: -120px 0;
     }
-    60% {
-      background-position: 395px;
+    42% {
+      background-position: calc(100% + 120px) 0;
     }
     100% {
-      background-position: 395px;
+      background-position: calc(100% + 120px) 0;
     }
-  }`;
+  }
+`;
 
 export default SimandalikaText;
