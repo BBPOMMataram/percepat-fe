@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "@/utils/api";
 import PaginationBar from "@/components/common/PaginationBar";
-import { Eye, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeftRight, Eye, FileSpreadsheet, Pencil, Plus, Search, Trash2, Upload, X } from "lucide-react";
 import * as XLSX from "xlsx";
 
 const SIMPEL_URL = process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN;
@@ -62,7 +62,7 @@ const emptyForm: BarangForm = {
 interface ImportPreviewRow {
     rowNo: number;
     kode: string;
-    nup: string;
+    nup: number;
     nama: string;
     merk: string;
     tipe: string;
@@ -71,7 +71,9 @@ interface ImportPreviewRow {
     nilai_perolehan: number;
     lokasi: string;
     kode_register: string;
-    valid: boolean;
+    bucket: "new" | "duplicate";
+    originDuplicate: boolean;
+    reason?: string;
 }
 
 function normalizeHeaderKey(key: string): string {
@@ -115,17 +117,20 @@ export default function AdminBarangSimpelBmn() {
     const [form, setForm] = useState<BarangForm>({ ...emptyForm });
     const [saving, setSaving] = useState(false);
 
-    // Modal Import Excel (dengan tahap Preview sebelum Save)
+    // Modal Import Excel (dengan 2 tab Preview: Data Baru & Data Duplikat + tombol pindah)
     const [importOpen, setImportOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
-    const [importPreviewRows, setImportPreviewRows] = useState<ImportPreviewRow[]>([]);
-    const [importStats, setImportStats] = useState<{ total: number; valid: number; skipped: number }>({
-        total: 0,
-        valid: 0,
-        skipped: 0,
+    const [importRows, setImportRows] = useState<ImportPreviewRow[]>([]);
+    const [importMeta, setImportMeta] = useState<{ totalRaw: number; invalidCount: number }>({
+        totalRaw: 0,
+        invalidCount: 0,
     });
+    const [previewTab, setPreviewTab] = useState<"new" | "duplicate">("new");
+    const [previewSearch, setPreviewSearch] = useState("");
+    const [previewPage, setPreviewPage] = useState(1);
     const [parsingPreview, setParsingPreview] = useState(false);
     const [importing, setImporting] = useState(false);
+    const [importProgress, setImportProgress] = useState("");
 
     const notify = (ok: boolean, text: string) => {
         setFlash({ ok, text });
@@ -245,9 +250,64 @@ export default function AdminBarangSimpelBmn() {
 
     const resetImportModal = () => {
         setImportFile(null);
-        setImportPreviewRows([]);
-        setImportStats({ total: 0, valid: 0, skipped: 0 });
+        setImportRows([]);
+        setImportMeta({ totalRaw: 0, invalidCount: 0 });
+        setPreviewTab("new");
+        setPreviewSearch("");
+        setPreviewPage(1);
         setParsingPreview(false);
+        setImportProgress("");
+    };
+
+    const newRows = useMemo(
+        () => importRows.filter((r) => r.bucket === "new"),
+        [importRows]
+    );
+    const duplicateRows = useMemo(
+        () => importRows.filter((r) => r.bucket === "duplicate"),
+        [importRows]
+    );
+
+    const activePreviewRows = useMemo(() => {
+        const base = previewTab === "new" ? newRows : duplicateRows;
+        const q = previewSearch.trim().toLowerCase();
+        if (!q) return base;
+        return base.filter(
+            (r) =>
+                r.kode.toLowerCase().includes(q) ||
+                String(r.nup).includes(q) ||
+                r.nama.toLowerCase().includes(q) ||
+                r.merk.toLowerCase().includes(q) ||
+                r.lokasi.toLowerCase().includes(q)
+        );
+    }, [previewTab, newRows, duplicateRows, previewSearch]);
+
+    const PREVIEW_PER_PAGE = 50;
+    const previewTotalPages = Math.max(1, Math.ceil(activePreviewRows.length / PREVIEW_PER_PAGE));
+    const paginatedPreviewRows = useMemo(() => {
+        const safePage = Math.min(previewPage, previewTotalPages);
+        const start = (safePage - 1) * PREVIEW_PER_PAGE;
+        return activePreviewRows.slice(start, start + PREVIEW_PER_PAGE);
+    }, [activePreviewRows, previewPage, previewTotalPages]);
+
+    const moveImportRow = (rowNo: number, targetBucket: "new" | "duplicate") => {
+        setImportRows((prev) =>
+            prev.map((r) => {
+                if (r.rowNo !== rowNo) return r;
+                return {
+                    ...r,
+                    bucket: targetBucket,
+                    reason:
+                        targetBucket === "duplicate"
+                            ? r.originDuplicate
+                                ? r.reason || "Sudah ada di DB"
+                                : "Dipindah manual"
+                            : r.originDuplicate
+                            ? "Dipindah dari duplikat (akan update DB)"
+                            : undefined,
+                };
+            })
+        );
     };
 
     const handlePickImportFile = async (file: File | null) => {
@@ -257,15 +317,26 @@ export default function AdminBarangSimpelBmn() {
         }
         setImportFile(file);
         setParsingPreview(true);
+        setPreviewTab("new");
+        setPreviewSearch("");
+        setPreviewPage(1);
         try {
-            const buffer = await file.arrayBuffer();
+            const [buffer, existingRes] = await Promise.all([
+                file.arrayBuffer(),
+                api.get(`${SIMPEL_URL}/api/admin/barangs/existing-keys`),
+            ]);
+
+            const dbKeys = new Set<string>(
+                Array.isArray(existingRes.data?.keys) ? existingRes.data.keys : []
+            );
+
             const wb = XLSX.read(buffer, { type: "array" });
             const ws = wb.Sheets[wb.SheetNames[0]];
             const rawObjects = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
 
-            let validCount = 0;
-            let skippedCount = 0;
-            const previewList: ImportPreviewRow[] = [];
+            let invalidCount = 0;
+            const seenInFile = new Set<string>();
+            const parsedList: ImportPreviewRow[] = [];
 
             rawObjects.forEach((obj, index) => {
                 const norm: Record<string, any> = {};
@@ -273,47 +344,62 @@ export default function AdminBarangSimpelBmn() {
                     norm[normalizeHeaderKey(k)] = obj[k];
                 });
 
-                const kode = String(norm.kode_barang ?? norm.kode ?? "").trim();
-                const nama = String(norm.nama_barang ?? norm.nama ?? "").trim();
+                const kode = String(norm.kode_barang ?? norm.kode ?? "").trim().slice(0, 15);
+                const nama = String(norm.nama_barang ?? norm.nama ?? "").trim().slice(0, 255);
                 const nupStr = String(norm.nup ?? "").trim();
-                const valid = Boolean(kode && nama && nupStr !== "");
 
-                if (valid) validCount++;
-                else skippedCount++;
-
-                if (previewList.length < 50) {
-                    const nilaiRaw = norm.nilai_perolehan ?? 0;
-                    const nilaiNum =
-                        typeof nilaiRaw === "number"
-                            ? Math.round(nilaiRaw)
-                            : Number(String(nilaiRaw).replace(/[^0-9]/g, "") || 0);
-
-                    previewList.push({
-                        rowNo: index + 2,
-                        kode: kode || "-",
-                        nup: nupStr || "-",
-                        nama: nama || "-",
-                        merk: String(norm.merk ?? "").trim() || "-",
-                        tipe: String(norm.tipe ?? "").trim() || "-",
-                        kondisi: String(norm.kondisi ?? "").trim() || "Baik",
-                        tanggal_perolehan: formatExcelDate(norm.tanggal_perolehan),
-                        nilai_perolehan: nilaiNum,
-                        lokasi: String(norm.lokasi_ruang ?? norm.lokasi ?? "").trim() || "-",
-                        kode_register: String(norm.kode_register ?? "").trim() || "-",
-                        valid,
-                    });
+                if (!kode || !nama || nupStr === "") {
+                    invalidCount++;
+                    return;
                 }
+
+                const nup = Math.max(0, Math.min(65535, Number(nupStr) || 0));
+                const key = `${kode}|${nup}`;
+                const existsInDb = dbKeys.has(key);
+                const existsInFile = seenInFile.has(key);
+                seenInFile.add(key);
+
+                const isDup = existsInDb || existsInFile;
+                const nilaiRaw = norm.nilai_perolehan ?? 0;
+                const nilaiNum =
+                    typeof nilaiRaw === "number"
+                        ? Math.round(nilaiRaw)
+                        : Number(String(nilaiRaw).replace(/[^0-9]/g, "") || 0);
+
+                parsedList.push({
+                    rowNo: index + 2,
+                    kode,
+                    nup,
+                    nama,
+                    merk: String(norm.merk ?? "").trim() || "-",
+                    tipe: String(norm.tipe ?? "").trim() || "-",
+                    kondisi: String(norm.kondisi ?? "").trim() || "Baik",
+                    tanggal_perolehan: formatExcelDate(norm.tanggal_perolehan),
+                    nilai_perolehan: nilaiNum,
+                    lokasi: String(norm.lokasi_ruang ?? norm.lokasi ?? "").trim() || "-",
+                    kode_register: String(norm.kode_register ?? "").trim(),
+                    bucket: isDup ? "duplicate" : "new",
+                    originDuplicate: isDup,
+                    reason: existsInDb
+                        ? "Sudah ada di DB"
+                        : existsInFile
+                        ? "Duplikat di Excel"
+                        : undefined,
+                });
             });
 
-            setImportPreviewRows(previewList);
-            setImportStats({
-                total: rawObjects.length,
-                valid: validCount,
-                skipped: skippedCount,
+            setImportRows(parsedList);
+            setImportMeta({
+                totalRaw: rawObjects.length,
+                invalidCount,
             });
-        } catch (err) {
+        } catch (err: any) {
             console.error("Gagal membaca preview Excel:", err);
-            notify(false, "Gagal membaca isi file Excel. Pastikan format file valid (.xlsx/.xls/.csv).");
+            notify(
+                false,
+                err?.response?.data?.message ||
+                    "Gagal membaca isi file Excel atau mengecek duplikat."
+            );
             resetImportModal();
         } finally {
             setParsingPreview(false);
@@ -322,15 +408,44 @@ export default function AdminBarangSimpelBmn() {
 
     const handleImportExcel = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!importFile || importing || importStats.valid === 0) return;
+        if (!importFile || importing || newRows.length === 0) return;
         setImporting(true);
         try {
-            const fd = new FormData();
-            fd.append("file", importFile);
-            const res = await api.post(`${SIMPEL_URL}/api/admin/barangs/import`, fd, {
-                headers: { "Content-Type": "multipart/form-data" },
-            });
-            notify(true, res.data?.message || "Import Excel berhasil!");
+            const CHUNK_SIZE = 500;
+            let totalInserted = 0;
+            let totalUpdated = 0;
+
+            for (let i = 0; i < newRows.length; i += CHUNK_SIZE) {
+                const chunk = newRows.slice(i, i + CHUNK_SIZE).map((r) => ({
+                    kode: r.kode,
+                    nup: r.nup,
+                    nama: r.nama,
+                    merk: r.merk,
+                    tipe: r.tipe,
+                    kondisi: r.kondisi,
+                    tanggal_perolehan: r.tanggal_perolehan,
+                    nilai_perolehan: r.nilai_perolehan,
+                    lokasi: r.lokasi,
+                    kode_register: r.kode_register,
+                }));
+
+                setImportProgress(
+                    `Menyimpan ${Math.min(i + chunk.length, newRows.length).toLocaleString("id-ID")} / ${newRows.length.toLocaleString("id-ID")}...`
+                );
+
+                const res = await api.post(`${SIMPEL_URL}/api/admin/barangs/import-rows`, {
+                    rows: chunk,
+                });
+                totalInserted += Number(res.data?.inserted || 0);
+                totalUpdated += Number(res.data?.updated || 0);
+            }
+
+            const summaryMsg =
+                `Import selesai: ${totalInserted} barang baru ditambahkan` +
+                (totalUpdated > 0 ? `, ${totalUpdated} data diperbarui` : "") +
+                (duplicateRows.length > 0 ? `, ${duplicateRows.length} duplikat dilewati.` : ".");
+
+            notify(true, summaryMsg);
             setImportOpen(false);
             resetImportModal();
             setPage(1);
@@ -342,10 +457,11 @@ export default function AdminBarangSimpelBmn() {
                 false,
                 (Array.isArray(firstErr) ? String(firstErr[0]) : null) ||
                     err?.response?.data?.message ||
-                    "Gagal mengimpor file Excel."
+                    "Gagal mengimpor data ke database."
             );
         } finally {
             setImporting(false);
+            setImportProgress("");
         }
     };
 
@@ -816,7 +932,7 @@ export default function AdminBarangSimpelBmn() {
 
                             {parsingPreview && (
                                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-slate-500">
-                                    Membaca isi file Excel untuk preview...
+                                    Membaca isi file Excel &amp; mencocokkan duplikat dengan database...
                                 </div>
                             )}
 
@@ -827,90 +943,205 @@ export default function AdminBarangSimpelBmn() {
                                         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                                             <div className="text-[11px] text-slate-500">Total Baris Terbaca</div>
                                             <div className="text-lg font-extrabold text-slate-900 tabular-nums">
-                                                {importStats.total.toLocaleString("id-ID")}
+                                                {importMeta.totalRaw.toLocaleString("id-ID")}
                                             </div>
+                                            {importMeta.invalidCount > 0 && (
+                                                <div className="text-[10px] text-rose-600 mt-0.5">
+                                                    {importMeta.invalidCount} baris tidak lengkap
+                                                </div>
+                                            )}
                                         </div>
                                         <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-                                            <div className="text-[11px] text-emerald-700">Siap Diimpor (Valid)</div>
+                                            <div className="text-[11px] text-emerald-700">Data Baru (Siap Diimpor)</div>
                                             <div className="text-lg font-extrabold text-emerald-700 tabular-nums">
-                                                {importStats.valid.toLocaleString("id-ID")}
+                                                {newRows.length.toLocaleString("id-ID")}
                                             </div>
                                         </div>
                                         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                                            <div className="text-[11px] text-amber-700">Dilewati (Tidak Lengkap)</div>
+                                            <div className="text-[11px] text-amber-700">Data Duplikat (Dilewati)</div>
                                             <div className="text-lg font-extrabold text-amber-700 tabular-nums">
-                                                {importStats.skipped.toLocaleString("id-ID")}
+                                                {duplicateRows.length.toLocaleString("id-ID")}
                                             </div>
                                         </div>
                                     </div>
 
-                                    {/* Tabel Preview 50 Baris Pertama */}
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between text-[11px] font-bold text-slate-600">
-                                            <span>
-                                                2. Preview Data ({Math.min(50, importPreviewRows.length)} dari{" "}
-                                                {importStats.total.toLocaleString("id-ID")} baris pertama)
-                                            </span>
-                                            <span className="font-normal text-slate-400">
-                                                Periksa kolom sebelum klik Simpan
-                                            </span>
+                                    {/* 2 Tombol Tampilan (Data Baru vs Data Duplikat) + Cari */}
+                                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 gap-1">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setPreviewTab("new");
+                                                    setPreviewPage(1);
+                                                }}
+                                                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                                                    previewTab === "new"
+                                                        ? "bg-emerald-600 text-white shadow-2xs"
+                                                        : "text-slate-600 hover:bg-white"
+                                                }`}
+                                            >
+                                                Data Baru ({newRows.length.toLocaleString("id-ID")})
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setPreviewTab("duplicate");
+                                                    setPreviewPage(1);
+                                                }}
+                                                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                                                    previewTab === "duplicate"
+                                                        ? "bg-amber-600 text-white shadow-2xs"
+                                                        : "text-slate-600 hover:bg-white"
+                                                }`}
+                                            >
+                                                Data Duplikat ({duplicateRows.length.toLocaleString("id-ID")})
+                                            </button>
                                         </div>
-                                        <div className="max-h-64 overflow-auto rounded-xl border border-slate-200">
-                                            <table className="w-full text-left border-collapse text-[11px] min-w-[820px]">
-                                                <thead className="sticky top-0 bg-slate-100 text-slate-600 uppercase font-bold border-b border-slate-200">
+
+                                        <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+                                            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                                            <input
+                                                type="text"
+                                                value={previewSearch}
+                                                onChange={(e) => {
+                                                    setPreviewSearch(e.target.value);
+                                                    setPreviewPage(1);
+                                                }}
+                                                placeholder="Cari kode, NUP, atau nama barang..."
+                                                className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs focus:border-teal-500 focus:outline-none"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Tabel Preview */}
+                                    <div className="max-h-64 overflow-auto rounded-xl border border-slate-200">
+                                        <table className="w-full text-left border-collapse text-[11px] min-w-[920px]">
+                                            <thead className="sticky top-0 bg-slate-100 text-slate-600 uppercase font-bold border-b border-slate-200 z-10">
+                                                <tr>
+                                                    <th className="px-2.5 py-2 text-center">Baris</th>
+                                                    <th className="px-2.5 py-2">Kode Barang</th>
+                                                    <th className="px-2.5 py-2 text-center">NUP</th>
+                                                    <th className="px-2.5 py-2">Nama Barang</th>
+                                                    <th className="px-2.5 py-2">Merk / Tipe</th>
+                                                    <th className="px-2.5 py-2">Kondisi</th>
+                                                    <th className="px-2.5 py-2 text-right">Nilai Perolehan</th>
+                                                    <th className="px-2.5 py-2">Keterangan</th>
+                                                    <th className="px-2.5 py-2 text-center">Pindah</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100">
+                                                {paginatedPreviewRows.length === 0 ? (
                                                     <tr>
-                                                        <th className="px-2.5 py-2 text-center">Baris</th>
-                                                        <th className="px-2.5 py-2">Kode Barang</th>
-                                                        <th className="px-2.5 py-2 text-center">NUP</th>
-                                                        <th className="px-2.5 py-2">Nama Barang</th>
-                                                        <th className="px-2.5 py-2">Merk / Tipe</th>
-                                                        <th className="px-2.5 py-2">Kondisi</th>
-                                                        <th className="px-2.5 py-2">Tgl Perolehan</th>
-                                                        <th className="px-2.5 py-2 text-right">Nilai Perolehan</th>
-                                                        <th className="px-2.5 py-2">Lokasi</th>
+                                                        <td colSpan={9} className="px-4 py-8 text-center text-slate-400 italic">
+                                                            {previewTab === "new"
+                                                                ? "Tidak ada data baru pada filter ini."
+                                                                : "Tidak ada data duplikat pada filter ini."}
+                                                        </td>
                                                     </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-slate-100">
-                                                    {importPreviewRows.map((row) => (
-                                                        <tr
-                                                            key={row.rowNo}
-                                                            className={
-                                                                row.valid
-                                                                    ? "odd:bg-slate-50/60"
-                                                                    : "bg-rose-50/70 text-rose-700"
-                                                            }
-                                                        >
+                                                ) : (
+                                                    paginatedPreviewRows.map((row) => (
+                                                        <tr key={row.rowNo} className="odd:bg-slate-50/60 hover:bg-slate-100/70">
                                                             <td className="px-2.5 py-1.5 text-center font-mono text-slate-400">
                                                                 {row.rowNo}
                                                             </td>
                                                             <td className="px-2.5 py-1.5 font-mono">{row.kode}</td>
                                                             <td className="px-2.5 py-1.5 text-center">{row.nup}</td>
-                                                            <td className="px-2.5 py-1.5 font-semibold">{row.nama}</td>
+                                                            <td className="px-2.5 py-1.5 font-semibold text-slate-900">
+                                                                {row.nama}
+                                                            </td>
                                                             <td className="px-2.5 py-1.5">
                                                                 {row.merk} / {row.tipe}
                                                             </td>
                                                             <td className="px-2.5 py-1.5">{row.kondisi}</td>
-                                                            <td className="px-2.5 py-1.5 whitespace-nowrap">
-                                                                {row.tanggal_perolehan}
-                                                            </td>
                                                             <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                                                                 Rp. {row.nilai_perolehan.toLocaleString("id-ID")}
                                                             </td>
-                                                            <td className="px-2.5 py-1.5">{row.lokasi}</td>
+                                                            <td className="px-2.5 py-1.5">
+                                                                {row.reason ? (
+                                                                    <span
+                                                                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                                            row.bucket === "new"
+                                                                                ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                                                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                                                                        }`}
+                                                                    >
+                                                                        {row.reason}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="inline-block rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold">
+                                                                        Baru
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td className="px-2.5 py-1.5 text-center whitespace-nowrap">
+                                                                {previewTab === "new" ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => moveImportRow(row.rowNo, "duplicate")}
+                                                                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                                                                        title="Pindahkan ke daftar duplikat (tidak diimpor)"
+                                                                    >
+                                                                        <ArrowLeftRight className="h-3 w-3" />
+                                                                        Ke Duplikat
+                                                                    </button>
+                                                                ) : (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => moveImportRow(row.rowNo, "new")}
+                                                                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                                                                        title="Pindahkan ke Data Baru agar ikut disimpan"
+                                                                    >
+                                                                        <ArrowLeftRight className="h-3 w-3" />
+                                                                        Ke Data Baru
+                                                                    </button>
+                                                                )}
+                                                            </td>
                                                         </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                                    ))
+                                                )}
+                                            </tbody>
+                                        </table>
                                     </div>
+
+                                    {/* Mini pagination dalam preview */}
+                                    {activePreviewRows.length > PREVIEW_PER_PAGE && (
+                                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                            <span>
+                                                Halaman {Math.min(previewPage, previewTotalPages)} dari {previewTotalPages} (
+                                                {activePreviewRows.length.toLocaleString("id-ID")} baris)
+                                            </span>
+                                            <div className="flex items-center gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    disabled={previewPage <= 1}
+                                                    onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
+                                                    className="rounded-lg border border-slate-200 px-2.5 py-1 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    ← Prev
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={previewPage >= previewTotalPages}
+                                                    onClick={() =>
+                                                        setPreviewPage((p) => Math.min(previewTotalPages, p + 1))
+                                                    }
+                                                    className="rounded-lg border border-slate-200 px-2.5 py-1 font-bold hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                                                >
+                                                    Next →
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 shrink-0">
-                            <span className="text-[11px] text-slate-400">
-                                {importFile && !parsingPreview
-                                    ? `Klik "Simpan & Import" untuk menyimpan ${importStats.valid.toLocaleString("id-ID")} data ke database.`
+                            <span className="text-[11px] text-slate-500">
+                                {importing && importProgress
+                                    ? importProgress
+                                    : importFile && !parsingPreview
+                                    ? `Hanya ${newRows.length.toLocaleString("id-ID")} data di tab "Data Baru" yang akan disimpan (${duplicateRows.length.toLocaleString("id-ID")} duplikat dilewati).`
                                     : "Pilih file Excel terlebih dahulu untuk melihat preview."}
                             </span>
                             <div className="flex items-center gap-2">
@@ -924,14 +1155,14 @@ export default function AdminBarangSimpelBmn() {
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={importing || parsingPreview || !importFile || importStats.valid === 0}
+                                    disabled={importing || parsingPreview || !importFile || newRows.length === 0}
                                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                                 >
                                     <Upload className="h-3.5 w-3.5" />
                                     {importing
-                                        ? "Menyimpan ke Database..."
-                                        : importStats.valid > 0
-                                        ? `Simpan & Import (${importStats.valid.toLocaleString("id-ID")})`
+                                        ? importProgress || "Menyimpan..."
+                                        : newRows.length > 0
+                                        ? `Simpan & Import (${newRows.length.toLocaleString("id-ID")})`
                                         : "Simpan & Import"}
                                 </button>
                             </div>
