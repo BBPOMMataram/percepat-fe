@@ -557,6 +557,7 @@ export default function ContentPemeliharaanAll({
                                 <th className="px-3.5 py-3 text-center">STATUS</th>
                                 <th className="px-3.5 py-3">TIPE BARANG</th>
                                 <th className="px-3.5 py-3">KODE BARANG / NUP</th>
+                                <th className="px-3.5 py-3">NAMA BARANG</th>
                                 <th className="px-3.5 py-3 whitespace-nowrap">TANGGAL LAPOR</th>
                                 <th className="px-3.5 py-3">PELAPOR</th>
                                 <th className="px-3.5 py-3">PETUGAS</th>
@@ -567,7 +568,7 @@ export default function ContentPemeliharaanAll({
                         <tbody className="divide-y divide-slate-100 text-slate-700">
                             {localMerged?.length === 0 ? (
                                 <tr>
-                                    <td colSpan={10} className="py-12 text-center text-slate-400">
+                                    <td colSpan={11} className="py-12 text-center text-slate-400">
                                         <div className="flex flex-col items-center gap-1.5">
                                             <Icon icon="solar:inbox-line-linear" width={28} className="text-slate-300" />
                                             <span className="font-semibold text-xs">Belum ada data pemeliharaan</span>
@@ -614,6 +615,35 @@ export default function ContentPemeliharaanAll({
                                                             </span>
                                                         ) : null
                                                     )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-slate-300">-</span>
+                                            )}
+                                        </td>
+                                        <td className="px-3.5 py-3">
+                                            {item.barang_new_pemeliharaan?.length > 0 ? (
+                                                <div className="flex flex-col gap-1">
+                                                    {item.barang_new_pemeliharaan.map((b: any) =>
+                                                        b.barang?.nama ? (
+                                                            <span
+                                                                key={b.id}
+                                                                className="text-xs font-medium text-slate-800 leading-snug"
+                                                            >
+                                                                {b.barang.nama}
+                                                            </span>
+                                                        ) : null
+                                                    )}
+                                                </div>
+                                            ) : item.barang_new_pemeliharaan_non_bmn?.length > 0 ? (
+                                                <div className="flex flex-col gap-1">
+                                                    {item.barang_new_pemeliharaan_non_bmn.map((nb: any) => (
+                                                        <span
+                                                            key={nb.id}
+                                                            className="text-xs font-medium text-slate-800 leading-snug"
+                                                        >
+                                                            {nb.nama_barang || nb.nama || "-"}
+                                                        </span>
+                                                    ))}
                                                 </div>
                                             ) : (
                                                 <span className="text-slate-300">-</span>

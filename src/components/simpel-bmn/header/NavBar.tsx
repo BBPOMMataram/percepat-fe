@@ -13,6 +13,19 @@ export default function NavBarSiapMelayani() {
 
     const [pemeliharaanOpen, setPermintaanOpen] = useState(false);
 
+    const canAccessAdmin = Boolean(
+        user &&
+            (user.role?.level === "superadmin" ||
+                (user.role?.level === "admin" &&
+                    Array.isArray(user.sites) &&
+                    user.sites.some(
+                        (s: any) =>
+                            Number(s?.id) === 4 ||
+                            String(s?.name || "").toLowerCase().includes("simpel") ||
+                            String(s?.link || "").toLowerCase().includes("simpel-bmn")
+                    )))
+    );
+
     const togglePemeliharaan = () => setPermintaanOpen(v => !v);
 
     useEffect(() => {
@@ -31,6 +44,9 @@ export default function NavBarSiapMelayani() {
                         tabIndex={0}
                         className="menu menu-sm dropdown-content bg-base-100 rounded-box z-1 mt-3 w-fit p-2 shadow">
                         <li><Link href={'/simpel-bmn/list-barang'}>Daftar Barang</Link></li>
+                        {canAccessAdmin && (
+                            <li><Link href={'/admin/simpel-bmn'} className="font-bold text-[#005baa]">Panel Admin</Link></li>
+                        )}
                         <li>
                             <button onClick={togglePemeliharaan} className="flex w-full justify-between items-center">Pemeliharaan
                                 <svg className={`transition-transform ml-2 ${pemeliharaanOpen ? 'rotate-180' : ''}`} xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -69,6 +85,13 @@ export default function NavBarSiapMelayani() {
                         )}
                     </li>
                     <li><Link href={'/simpel-bmn/list-barang'}>Daftar Barang</Link></li>
+                    {canAccessAdmin && (
+                        <li>
+                            <Link href={'/admin/simpel-bmn'} className="font-bold text-[#005baa]">
+                                Panel Admin
+                            </Link>
+                        </li>
+                    )}
                 </ul>
             </div>
 
