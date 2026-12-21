@@ -790,7 +790,7 @@ export default function AdminBarangSimpelBmn() {
                                     <strong>Lokasi Ruang</strong>.
                                 </p>
                                 <p className="text-[11px] text-emerald-700">
-                                    Data dengan Kode Barang + NUP yang sama akan diperbarui otomatis tanpa menimpa data sub-ruangan gedung.
+                                    Data dengan Kode Barang + NUP yang sudah ada di database akan dilewati otomatis (hanya menambahkan data baru, tidak duplikat, dan tidak menimpa data eksisting maupun sub-ruangan gedung).
                                 </p>
                             </div>
 
