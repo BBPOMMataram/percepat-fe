@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import api from "@/utils/api";
 import PaginationBar from "@/components/common/PaginationBar";
-import { Eye, Search, Trash2, X } from "lucide-react";
+import { Eye, Search, X } from "lucide-react";
 
 const SIMPEL_URL = process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN;
 
@@ -71,17 +71,6 @@ export default function AdminPemeliharaanSimpelBmn() {
     useEffect(() => {
         fetchList();
     }, [fetchList]);
-
-    const handleDelete = async (item: any) => {
-        if (!window.confirm(`Hapus pengajuan pemeliharaan #${item.code}?`)) return;
-        try {
-            const res = await api.delete(`${SIMPEL_URL}/api/admin/pemeliharaan/${item.id}`);
-            notify(true, res.data?.message || "Pengajuan berhasil dihapus.");
-            fetchList();
-        } catch (err: any) {
-            notify(false, err?.response?.data?.message || "Gagal menghapus pengajuan.");
-        }
-    };
 
     return (
         <div className="space-y-4">
@@ -273,7 +262,7 @@ export default function AdminPemeliharaanSimpelBmn() {
                                                 </span>
                                             </td>
                                             <td className="px-3 py-2.5">
-                                                <div className="flex items-center justify-center gap-1.5">
+                                                <div className="flex items-center justify-center">
                                                     <button
                                                         type="button"
                                                         onClick={() => setDetail(item)}
@@ -281,14 +270,6 @@ export default function AdminPemeliharaanSimpelBmn() {
                                                         className="rounded-lg p-1.5 text-teal-600 hover:bg-teal-50 cursor-pointer"
                                                     >
                                                         <Eye className="h-4 w-4" />
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDelete(item)}
-                                                        title="Hapus"
-                                                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
                                                     </button>
                                                 </div>
                                             </td>
