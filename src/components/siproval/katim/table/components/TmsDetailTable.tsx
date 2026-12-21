@@ -1,12 +1,39 @@
 "use client";
 
 /**
- * Tabel baca rincian produk TMS (cek label). Dipakai di Entry Data RHPK (panel di atas tabel)
+ * Tabel baca rincian produk TMS/TMK. Dipakai di Entry Data RHPK (panel di atas tabel)
  * dan di dashboard Rekap Pengujian. Kolom mengikuti daftar isian dari server (config siproval.tms_detail.fields).
  */
 
-export type TmsField = { key: string; label: string };
-export type TmsItem = Record<string, string>;
+export type TmsField = {
+  key: string;
+  label: string;
+  /** "list" = daftar baris (mis. temuan pada label), ditampilkan bertingkat */
+  type?: string;
+  item_fields?: { key: string; label: string }[];
+};
+export type TmsItem = Record<string, string | Record<string, string>[]>;
+
+/** Isi sel: teks biasa, atau daftar baris "Label: isi" untuk isian bertipe daftar */
+function CellValue({ field, value }: { field: TmsField; value: TmsItem[string] | undefined }) {
+  if (!Array.isArray(value)) return <>{value || "-"}</>;
+  if (value.length === 0) return <>-</>;
+  return (
+    <ol className="list-decimal space-y-1 pl-4">
+      {value.map((row, i) => (
+        <li key={i}>
+          {(field.item_fields || [])
+            .filter((sf) => row[sf.key])
+            .map((sf) => (
+              <span key={sf.key} className="block">
+                <span className="font-semibold">{sf.label}:</span> {row[sf.key]}
+              </span>
+            ))}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 type Props = {
   fields: TmsField[];
@@ -43,7 +70,7 @@ export default function TmsDetailTable({ fields, items, expected = null, compact
                   <td className={`${cell} text-center text-slate-500`}>{i + 1}</td>
                   {fields.map((f) => (
                     <td key={f.key} className={`${cell} whitespace-pre-wrap break-words`}>
-                      {item[f.key] || "-"}
+                      <CellValue field={f} value={item[f.key]} />
                     </td>
                   ))}
                 </tr>

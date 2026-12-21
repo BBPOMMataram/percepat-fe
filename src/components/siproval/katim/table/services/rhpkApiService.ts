@@ -201,9 +201,23 @@ export type TmsDetailField = {
   required?: boolean;
   max?: number;
   multiline?: boolean;
+  /** Bawaan teks; "select" = pilihan options; "list" = daftar baris item_fields (mis. temuan label) */
+  type?: "text" | "select" | "list";
+  options?: string[];
+  item_fields?: TmsDetailField[];
+  /** Sebutan satu baris daftar, mis. "Temuan" */
+  item_label?: string;
+  max_items?: number;
+  placeholder?: string;
+  help?: string;
 };
 
-export type TmsDetailItem = Record<string, string>;
+export type TmsDetailListRow = Record<string, string>;
+export type TmsDetailValue = string | TmsDetailListRow[];
+export type TmsDetailItem = Record<string, TmsDetailValue>;
+
+/** Set isian untuk jenis baris tertentu (mis. Label / Iklan di IKSK 11) */
+export type TmsDetailFieldSet = { hint?: string | null; fields: TmsDetailField[] };
 
 export type TmsDetailTarget = {
   /** Posisi baris di tabel (row_index), untuk tombol Rincian di sel */
@@ -216,6 +230,8 @@ export type TmsDetailTarget = {
   row_label: string;
   /** Angka TMS/TMK bulan itu; null bila belum diisi atau tidak bisa dipastikan */
   expected: number | null;
+  /** Kunci set isian di field_sets; "default" = fields */
+  field_set?: string;
   items: TmsDetailItem[];
   filled: number;
   can_edit: boolean;
@@ -228,6 +244,7 @@ export type TmsDetailResponse = {
   /** Istilah di layar: "TMS" (hasil uji) atau "TMK" (pemeriksaan sarana / iklan & label) */
   term?: string;
   fields: TmsDetailField[];
+  field_sets?: Record<string, TmsDetailFieldSet>;
   targets: TmsDetailTarget[];
 };
 

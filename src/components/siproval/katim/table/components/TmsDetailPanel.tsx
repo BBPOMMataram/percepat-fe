@@ -5,15 +5,19 @@ import {
   fetchTmsDetails,
   saveTmsDetails,
   type TmsDetailField,
+  type TmsDetailFieldSet,
   type TmsDetailItem,
   type TmsDetailTarget,
+  type TmsDetailValue,
 } from "../services/rhpkApiService";
+import TmsDetailFieldInput, { emptyFieldValue } from "./TmsDetailFieldInput";
 import TmsDetailTable from "./TmsDetailTable";
 
 /**
  * Rincian produk TMS/TMK: Data detil Pengujian (TMS baris DIPA BBPOM Mataram), tab sarana sarprod/sardis
  * (TMK per jenis sarana) dan Data Detil Iklan dan Label (TMK per komoditi). Tab & istilah ditentukan backend.
- * Setiap angka bulanan dirinci per produk dengan isian cek label yang sama; formulir terbuka sendiri saat
+ * Setiap angka bulanan dirinci per produk; isiannya dari server (field_sets per jenis baris, mis. Label/Iklan
+ * IKSK 11 dengan daftar temuan, selain itu isian cek label bersama). Formulir terbuka sendiri saat
  * angkanya bertambah. Angka & rumus tabel tidak diubah; hak isi sama dengan hak isi selnya (dicek backend).
  */
 
@@ -34,7 +38,7 @@ const monthLabel = (t: TmsDetailTarget) =>
   t.month_name ? t.month_name.charAt(0) + t.month_name.slice(1).toLowerCase() : t.column_label;
 
 const emptyItem = (fields: TmsDetailField[]): TmsDetailItem =>
-  Object.fromEntries(fields.map((f) => [f.key, ""]));
+  Object.fromEntries(fields.map((f) => [f.key, emptyFieldValue(f)]));
 
 const errorText = (err: unknown, fallback: string) => {
   const e = err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } };
@@ -44,6 +48,7 @@ const errorText = (err: unknown, fallback: string) => {
 
 export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsChange, openRequest }: Props) {
   const [fields, setFields] = useState<TmsDetailField[]>([]);
+  const [fieldSets, setFieldSets] = useState<Record<string, TmsDetailFieldSet>>({});
   const [targets, setTargets] = useState<TmsDetailTarget[]>([]);
   const [applies, setApplies] = useState(false);
   const [term, setTerm] = useState("TMS");
@@ -59,7 +64,14 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
   // Angka TMS terakhir per sel, untuk membuka formulir otomatis saat angkanya bertambah
   const lastExpected = useRef<Record<string, number | null> | null>(null);
 
-  const openForm = (t: TmsDetailTarget, fieldList: TmsDetailField[] = fields) => {
+  // Isian untuk satu sel: set sesuai jenis barisnya (field_set), bila tidak ada pakai isian bersama
+  const setOf = (
+    t: TmsDetailTarget,
+    sets: Record<string, TmsDetailFieldSet> = fieldSets,
+    base: TmsDetailField[] = fields,
+  ): TmsDetailFieldSet => sets[t.field_set || "default"] || { fields: base };
+
+  const openForm = (t: TmsDetailTarget, fieldList: TmsDetailField[] = setOf(t).fields) => {
     const rows = t.items.map((it) => ({ ...emptyItem(fieldList), ...it }));
     const want = t.can_edit ? Math.max(t.expected ?? 0, rows.length) : rows.length;
     while (rows.length < want) rows.push(emptyItem(fieldList));
@@ -74,6 +86,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
       setApplies(Boolean(data.applies));
       setTerm(data.term || "TMS");
       setFields(data.fields || []);
+      setFieldSets(data.field_sets || {});
       setTargets(data.targets || []);
       onTargetsChange?.(data.applies ? data.targets || [] : [], data.term || "TMS");
 
@@ -89,7 +102,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
             (t.expected ?? 0) > (prev[keyOf(t)] ?? 0) &&
             t.filled < (t.expected ?? 0),
         );
-        if (grown) openForm(grown, data.fields || []);
+        if (grown) openForm(grown, setOf(grown, data.field_sets || {}, data.fields || []).fields);
       }
     } catch (err) {
       // Tabel tetap bisa dipakai. 403/404 = tab ini tidak memakai rincian; selain itu tampilkan penyebabnya.
@@ -146,7 +159,10 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
   // Satu baris (mis. DIPA BBPOM Mataram) ditulis di judul; banyak baris (jenis sarana/komoditi) di tiap item
   const singleRow = rowOrder.size === 1 ? targets[0]?.row_label : null;
 
-  const updateField = (index: number, key: string, value: string) =>
+  const openSet = open ? setOf(open) : null;
+  const openFields = openSet?.fields || [];
+
+  const updateField = (index: number, key: string, value: TmsDetailValue) =>
     setDraft((prev) => prev.map((it, i) => (i === index ? { ...it, [key]: value } : it)));
 
   const save = async () => {
@@ -176,7 +192,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
           Rincian Produk {term}
           {singleRow ? ` · ${singleRow}` : ""}
         </h3>
-        <p className="text-sm text-slate-600">Isi rincian label untuk setiap produk yang {term}.</p>
+        <p className="text-sm text-slate-600">Isi rincian untuk setiap produk yang {term}.</p>
       </div>
 
       {message && (
@@ -239,7 +255,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
               )}
               {showList && (
                 <div className="mt-2">
-                  <TmsDetailTable fields={fields} items={t.items} expected={t.expected} term={term} compact />
+                  <TmsDetailTable fields={setOf(t).fields} items={t.items} expected={t.expected} term={term} compact />
                 </div>
               )}
               </li>
@@ -256,7 +272,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
                 Rincian {term} {monthLabel(open)} · {open.row_label}
               </h2>
               <p className="text-sm text-white/85">
-                Angka {term}: {open.expected ?? 0} produk. Isi data sesuai label pada kemasan.
+                Angka {term}: {open.expected ?? 0} produk. {openSet?.hint || "Isi data sesuai label pada kemasan."}
               </p>
             </div>
 
@@ -266,35 +282,14 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
                 <fieldset key={i} className="rounded-xl border border-slate-200 p-4">
                   <legend className="px-1 text-sm font-bold text-slate-900">Produk {i + 1}</legend>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {fields.map((f) => (
-                      <label key={f.key} className={`block ${f.multiline ? "sm:col-span-2" : ""}`}>
-                        <span className="mb-1 block text-sm font-semibold text-slate-800">
-                          {f.label}
-                          {f.required && <span className="text-red-600"> *</span>}
-                        </span>
-                        {open.can_edit ? (
-                          f.multiline ? (
-                            <textarea
-                              value={item[f.key] ?? ""}
-                              onChange={(e) => updateField(i, f.key, e.target.value)}
-                              rows={2}
-                              maxLength={f.max}
-                              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#005baa] focus:outline-none"
-                            />
-                          ) : (
-                            <input
-                              value={item[f.key] ?? ""}
-                              onChange={(e) => updateField(i, f.key, e.target.value)}
-                              maxLength={f.max}
-                              className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm focus:border-[#005baa] focus:outline-none"
-                            />
-                          )
-                        ) : (
-                          <span className="block min-h-[1.5rem] whitespace-pre-wrap text-sm text-slate-800">
-                            {item[f.key] || "-"}
-                          </span>
-                        )}
-                      </label>
+                    {openFields.map((f) => (
+                      <TmsDetailFieldInput
+                        key={f.key}
+                        field={f}
+                        value={item[f.key]}
+                        editable={open.can_edit}
+                        onChange={(v) => updateField(i, f.key, v)}
+                      />
                     ))}
                   </div>
                   {open.can_edit && (
@@ -311,7 +306,7 @@ export default function TmsDetailPanel({ tabId, userId, refreshToken, onTargetsC
               {open.can_edit && draft.length < (open.expected ?? 0) && (
                 <button
                   type="button"
-                  onClick={() => setDraft((prev) => [...prev, emptyItem(fields)])}
+                  onClick={() => setDraft((prev) => [...prev, emptyItem(openFields)])}
                   className="h-11 w-full rounded-lg border border-dashed border-[#005baa] text-sm font-semibold text-[#005baa] hover:bg-[#005baa]/5"
                 >
                   + Tambah produk
