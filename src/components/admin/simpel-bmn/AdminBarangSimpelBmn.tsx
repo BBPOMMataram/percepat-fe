@@ -52,6 +52,51 @@ function normalizeHeaderKey(key: string): string {
         .replace(/^_|_$/g, "");
 }
 
+const COLUMN_ALIASES: Record<string, string[]> = {
+    kode: ["kode_barang", "kode_bmn", "kode_aset", "kd_brg", "kode"],
+    nup: ["nup", "no_urut_pendaftaran", "nomor_urut"],
+    nama: ["nama_barang", "uraian_barang", "nama_aset", "uraian", "nama"],
+    merk: ["merk", "merek", "merk_tipe"],
+    tipe: ["tipe", "type", "model"],
+    kondisi: ["kondisi", "kondisi_barang", "keadaan"],
+    tanggal_perolehan: [
+        "tanggal_perolehan",
+        "tgl_perolehan",
+        "tanggal_buku_pertama",
+        "tgl_buku_pertama",
+    ],
+    nilai_perolehan: [
+        "nilai_perolehan",
+        "nilai_perolehan_pertama",
+        "harga_perolehan",
+        "nilai_buku",
+        "nilai",
+    ],
+    kode_register: ["kode_register", "no_register", "register"],
+    lokasi: ["lokasi_ruang", "nama_ruangan", "ruangan", "lokasi"],
+};
+
+function resolveColumnMap(headers: string[]): Record<string, number> {
+    const normalized = headers.map((h) => normalizeHeaderKey(h));
+    const map: Record<string, number> = {};
+    for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
+        for (const alias of aliases) {
+            const idx = normalized.indexOf(alias);
+            if (idx !== -1) {
+                map[field] = idx;
+                break;
+            }
+        }
+    }
+    return map;
+}
+
+function getCellValue(ws: XLSX.WorkSheet, r: number, c: number | undefined): any {
+    if (c === undefined || c < 0) return "";
+    const cell = ws[XLSX.utils.encode_cell({ r, c })];
+    return cell ? cell.v : "";
+}
+
 function formatExcelDate(raw: any): string {
     if (raw === null || raw === undefined || raw === "" || raw === "-") return "-";
     if (typeof raw === "number" && raw > 10000) {
@@ -207,27 +252,80 @@ export default function AdminBarangSimpelBmn() {
                 Array.isArray(existingRes.data?.keys) ? existingRes.data.keys : []
             );
 
-            const wb = XLSX.read(buffer, { type: "array" });
+            const wb = XLSX.read(buffer, {
+                type: "array",
+                cellStyles: false,
+                cellHTML: false,
+                cellFormula: false,
+            });
             const ws = wb.Sheets[wb.SheetNames[0]];
-            const rawObjects = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: "" });
+            if (!ws || !ws["!ref"]) {
+                throw new Error("Sheet Excel kosong.");
+            }
 
+            // Cari batas baris & kolom sebenarnya dari sel yang terisi (cegah lag jika !ref sampai 300.000 baris kosong)
+            const refRange = XLSX.utils.decode_range(ws["!ref"]);
+            let maxRow = 0;
+            let maxCol = Math.min(refRange.e.c, 150);
+            for (const key of Object.keys(ws)) {
+                if (key.startsWith("!")) continue;
+                const cell = ws[key];
+                if (!cell || cell.v === "" || cell.v === null || cell.v === undefined) continue;
+                const addr = XLSX.utils.decode_cell(key);
+                if (addr.r > maxRow) maxRow = addr.r;
+                if (addr.c > maxCol && addr.c <= 150) maxCol = addr.c;
+            }
+
+            // Auto-deteksi baris header (scan 15 baris pertama) agar tahan jika ada judul di atas tabel
+            let headerRowIdx = 0;
+            let colMap: Record<string, number> = {};
+            const scanLimit = Math.min(15, maxRow);
+            for (let r = 0; r <= scanLimit; r++) {
+                const rowHeaders: string[] = [];
+                for (let c = 0; c <= maxCol; c++) {
+                    rowHeaders.push(String(getCellValue(ws, r, c) ?? "").trim());
+                }
+                const candidate = resolveColumnMap(rowHeaders);
+                if (
+                    candidate.kode !== undefined &&
+                    (candidate.nama !== undefined || candidate.nup !== undefined)
+                ) {
+                    headerRowIdx = r;
+                    colMap = candidate;
+                    break;
+                }
+            }
+
+            if (colMap.kode === undefined || colMap.nama === undefined) {
+                throw new Error(
+                    "Kolom wajib (Kode Barang & Nama Barang) tidak ditemukan pada file Excel ini."
+                );
+            }
+
+            let totalNonEmptyRows = 0;
             let invalidCount = 0;
             const seenInFile = new Set<string>();
             const parsedList: ImportPreviewRow[] = [];
 
-            rawObjects.forEach((obj, index) => {
-                const norm: Record<string, any> = {};
-                Object.keys(obj).forEach((k) => {
-                    norm[normalizeHeaderKey(k)] = obj[k];
-                });
+            for (let r = headerRowIdx + 1; r <= maxRow; r++) {
+                const rawKode = getCellValue(ws, r, colMap.kode);
+                const rawNama = getCellValue(ws, r, colMap.nama);
+                const rawNup = getCellValue(ws, r, colMap.nup);
 
-                const kode = String(norm.kode_barang ?? norm.kode ?? "").trim().slice(0, 15);
-                const nama = String(norm.nama_barang ?? norm.nama ?? "").trim().slice(0, 255);
-                const nupStr = String(norm.nup ?? "").trim();
+                const kode = String(rawKode ?? "").trim().slice(0, 15);
+                const nama = String(rawNama ?? "").trim().slice(0, 255);
+                const nupStr = String(rawNup ?? "").trim();
+
+                // Lewati baris yang benar-benar kosong (seperti baris pemisah atau baris kosong di bawah)
+                if (!kode && !nama && !nupStr) {
+                    continue;
+                }
+
+                totalNonEmptyRows++;
 
                 if (!kode || !nama || nupStr === "") {
                     invalidCount++;
-                    return;
+                    continue;
                 }
 
                 const nup = Math.max(0, Math.min(65535, Number(nupStr) || 0));
@@ -237,24 +335,26 @@ export default function AdminBarangSimpelBmn() {
                 seenInFile.add(key);
 
                 const isDup = existsInDb || existsInFile;
-                const nilaiRaw = norm.nilai_perolehan ?? 0;
+                const nilaiRaw = getCellValue(ws, r, colMap.nilai_perolehan);
                 const nilaiNum =
                     typeof nilaiRaw === "number"
                         ? Math.round(nilaiRaw)
-                        : Number(String(nilaiRaw).replace(/[^0-9]/g, "") || 0);
+                        : Number(String(nilaiRaw ?? "").replace(/[^0-9]/g, "") || 0);
 
                 parsedList.push({
-                    rowNo: index + 2,
+                    rowNo: r + 1,
                     kode,
                     nup,
                     nama,
-                    merk: String(norm.merk ?? "").trim() || "-",
-                    tipe: String(norm.tipe ?? "").trim() || "-",
-                    kondisi: String(norm.kondisi ?? "").trim() || "Baik",
-                    tanggal_perolehan: formatExcelDate(norm.tanggal_perolehan),
+                    merk: String(getCellValue(ws, r, colMap.merk) ?? "").trim() || "-",
+                    tipe: String(getCellValue(ws, r, colMap.tipe) ?? "").trim() || "-",
+                    kondisi: String(getCellValue(ws, r, colMap.kondisi) ?? "").trim() || "Baik",
+                    tanggal_perolehan: formatExcelDate(
+                        getCellValue(ws, r, colMap.tanggal_perolehan)
+                    ),
                     nilai_perolehan: nilaiNum,
-                    lokasi: String(norm.lokasi_ruang ?? norm.lokasi ?? "").trim() || "-",
-                    kode_register: String(norm.kode_register ?? "").trim(),
+                    lokasi: String(getCellValue(ws, r, colMap.lokasi) ?? "").trim() || "-",
+                    kode_register: String(getCellValue(ws, r, colMap.kode_register) ?? "").trim(),
                     bucket: isDup ? "duplicate" : "new",
                     originDuplicate: isDup,
                     reason: existsInDb
@@ -263,11 +363,11 @@ export default function AdminBarangSimpelBmn() {
                         ? "Duplikat di Excel"
                         : undefined,
                 });
-            });
+            }
 
             setImportRows(parsedList);
             setImportMeta({
-                totalRaw: rawObjects.length,
+                totalRaw: totalNonEmptyRows,
                 invalidCount,
             });
         } catch (err: any) {
