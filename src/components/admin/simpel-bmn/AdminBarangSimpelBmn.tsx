@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "@/utils/api";
 import PaginationBar from "@/components/common/PaginationBar";
-import { ArrowLeftRight, FileSpreadsheet, Search, Upload, X } from "lucide-react";
+import { ArrowLeftRight, Building2, FileSpreadsheet, Search, Upload, X } from "lucide-react";
 import * as XLSX from "xlsx";
 
 const SIMPEL_URL = process.env.NEXT_PUBLIC_BACKEND_URL_SIMPEL_BMN;
@@ -124,6 +124,20 @@ export default function AdminBarangSimpelBmn() {
 
     const [flash, setFlash] = useState<{ ok: boolean; text: string } | null>(null);
 
+    // Modal Tambah Ruangan Gedung
+    const [roomOpen, setRoomOpen] = useState(false);
+    const [parents, setParents] = useState<
+        { id: number; kode: string; nama: string; nup: number; merk?: string | null; ruangans_count?: number }[]
+    >([]);
+    const [loadingParents, setLoadingParents] = useState(false);
+    const [roomForm, setRoomForm] = useState({
+        parent_id: "",
+        nama_ruangan: "",
+        nomor_ruangan: "",
+        lokasi: "Lantai 1",
+    });
+    const [savingRoom, setSavingRoom] = useState(false);
+
     // Modal Import Excel (dengan 2 tab Preview: Data Baru & Data Duplikat + tombol pindah)
     const [importOpen, setImportOpen] = useState(false);
     const [importFile, setImportFile] = useState<File | null>(null);
@@ -169,6 +183,51 @@ export default function AdminBarangSimpelBmn() {
     useEffect(() => {
         fetchBarangs();
     }, [fetchBarangs]);
+
+    const openAddRoom = async () => {
+        setRoomForm({ parent_id: "", nama_ruangan: "", nomor_ruangan: "", lokasi: "Lantai 1" });
+        setRoomOpen(true);
+        if (parents.length === 0) {
+            setLoadingParents(true);
+            try {
+                const res = await api.get(`${SIMPEL_URL}/api/admin/barangs/parents`);
+                setParents(Array.isArray(res.data?.data) ? res.data.data : []);
+            } catch {
+                notify(false, "Gagal memuat daftar gedung induk.");
+            } finally {
+                setLoadingParents(false);
+            }
+        }
+    };
+
+    const handleSaveRoom = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!roomForm.parent_id || !roomForm.nama_ruangan.trim() || savingRoom) return;
+        setSavingRoom(true);
+        try {
+            const res = await api.post(`${SIMPEL_URL}/api/admin/barangs/rooms`, {
+                parent_id: Number(roomForm.parent_id),
+                nama_ruangan: roomForm.nama_ruangan.trim(),
+                nomor_ruangan: roomForm.nomor_ruangan.trim() || null,
+                lokasi: roomForm.lokasi.trim() || null,
+            });
+            notify(true, res.data?.message || "Ruangan berhasil ditambahkan!");
+            setRoomOpen(false);
+            setParents([]); // refresh ruangans_count next time
+            fetchBarangs();
+        } catch (err: any) {
+            const errs = err?.response?.data?.errors;
+            const firstErr = errs ? Object.values(errs)?.[0] : null;
+            notify(
+                false,
+                (Array.isArray(firstErr) ? String(firstErr[0]) : null) ||
+                    err?.response?.data?.message ||
+                    "Gagal menambahkan ruangan."
+            );
+        } finally {
+            setSavingRoom(false);
+        }
+    };
 
     const resetImportModal = () => {
         setImportFile(null);
@@ -451,7 +510,15 @@ export default function AdminBarangSimpelBmn() {
                         Master inventaris BMN termasuk gedung induk dan sub-ruangan TA 2026.
                     </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={openAddRoom}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 transition cursor-pointer"
+                    >
+                        <Building2 className="h-4 w-4" />
+                        + Tambah Ruangan
+                    </button>
                     <button
                         type="button"
                         onClick={() => {
@@ -628,6 +695,144 @@ export default function AdminBarangSimpelBmn() {
                     itemLabel="barang"
                 />
             </div>
+
+            {/* Modal Tambah Ruangan Gedung */}
+            {roomOpen && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4">
+                    <form
+                        onSubmit={handleSaveRoom}
+                        className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4 text-xs"
+                    >
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <div className="flex items-center gap-2">
+                                <Building2 className="h-4 w-4 text-teal-600" />
+                                <h3 className="text-sm font-extrabold uppercase text-slate-900">
+                                    Tambah Ruangan Gedung
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                disabled={savingRoom}
+                                onClick={() => setRoomOpen(false)}
+                                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-teal-900 text-[11px] leading-relaxed">
+                            Kode Barang, NUP, Tanggal Perolehan, dan Kode Register akan mengikuti gedung induk secara otomatis (Nilai Perolehan diisi Rp 0 agar tidak terhitung ganda).
+                        </div>
+
+                        <div className="space-y-3">
+                            <div>
+                                <label className="block font-bold text-slate-700 mb-1">
+                                    Pilih Gedung Induk *
+                                </label>
+                                <select
+                                    required
+                                    disabled={loadingParents || savingRoom}
+                                    value={roomForm.parent_id}
+                                    onChange={(e) =>
+                                        setRoomForm((f) => ({ ...f, parent_id: e.target.value }))
+                                    }
+                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 bg-white"
+                                >
+                                    <option value="">
+                                        {loadingParents ? "Memuat daftar gedung..." : "-- Pilih Gedung Induk --"}
+                                    </option>
+                                    {parents.map((p) => {
+                                        const merkLabel =
+                                            p.merk && p.merk !== "-" ? ` (${p.merk})` : "";
+                                        const countLabel =
+                                            typeof p.ruangans_count === "number"
+                                                ? ` • ${p.ruangans_count} ruangan`
+                                                : "";
+                                        return (
+                                            <option key={p.id} value={p.id}>
+                                                {p.nama}
+                                                {merkLabel} — NUP {p.nup}
+                                                {countLabel}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block font-bold text-slate-700 mb-1">
+                                    Nama Ruangan *
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    maxLength={180}
+                                    disabled={savingRoom}
+                                    value={roomForm.nama_ruangan}
+                                    onChange={(e) =>
+                                        setRoomForm((f) => ({ ...f, nama_ruangan: e.target.value }))
+                                    }
+                                    placeholder="mis. Ruang Server Baru"
+                                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block font-bold text-slate-700 mb-1">
+                                        Nomor Ruangan (Opsional)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        maxLength={30}
+                                        disabled={savingRoom}
+                                        value={roomForm.nomor_ruangan}
+                                        onChange={(e) =>
+                                            setRoomForm((f) => ({ ...f, nomor_ruangan: e.target.value }))
+                                        }
+                                        placeholder="mis. 95"
+                                        className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block font-bold text-slate-700 mb-1">
+                                        Lokasi / Lantai
+                                    </label>
+                                    <input
+                                        type="text"
+                                        maxLength={100}
+                                        disabled={savingRoom}
+                                        value={roomForm.lokasi}
+                                        onChange={(e) =>
+                                            setRoomForm((f) => ({ ...f, lokasi: e.target.value }))
+                                        }
+                                        placeholder="mis. Lantai 1"
+                                        className="w-full rounded-xl border border-slate-200 px-3 py-2"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+                            <button
+                                type="button"
+                                disabled={savingRoom}
+                                onClick={() => setRoomOpen(false)}
+                                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={savingRoom || !roomForm.parent_id || !roomForm.nama_ruangan.trim()}
+                                className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50 cursor-pointer"
+                            >
+                                {savingRoom ? "Menyimpan..." : "Simpan Ruangan"}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {/* Modal Import Excel Master Aset BMN (2 Tahap: Pilih & Preview → Simpan) */}
             {importOpen && (
