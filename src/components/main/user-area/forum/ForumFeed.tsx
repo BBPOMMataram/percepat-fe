@@ -88,6 +88,13 @@ interface ForumSummary {
     mine: number;
 }
 
+interface ForumLikerItem {
+    id: number;
+    user_id: string;
+    liked_at: string;
+    user: ForumAuthor;
+}
+
 const URL_REGEX = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
 
 function normalizeHref(raw: string): string {
@@ -401,6 +408,16 @@ export default function ForumFeed({ user }: { user: User }) {
     const [editNewImages, setEditNewImages] = useState<{ file: File; preview: string }[]>([]);
     const [isSavingEdit, setIsSavingEdit] = useState(false);
     const editFileInputRef = useRef<HTMLInputElement>(null);
+
+    // Modal daftar yang menyukai (postingan / komentar)
+    const [likesModal, setLikesModal] = useState<{
+        type: "post" | "comment";
+        id: number;
+        count: number;
+    } | null>(null);
+    const [likers, setLikers] = useState<ForumLikerItem[]>([]);
+    const [loadingLikers, setLoadingLikers] = useState(false);
+    const [likersError, setLikersError] = useState<string | null>(null);
 
     useEffect(() => {
         if (!lightbox) return;
@@ -724,6 +741,43 @@ export default function ForumFeed({ user }: { user: User }) {
             });
         } finally {
             setTogglingStatusId(null);
+        }
+    };
+
+    useEffect(() => {
+        if (!likesModal) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setLikesModal(null);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [likesModal]);
+
+    const handleOpenLikesModal = async (type: "post" | "comment", id: number, count: number) => {
+        if (count <= 0) return;
+        setLikesModal({ type, id, count });
+        setLikers([]);
+        setLikersError(null);
+        setLoadingLikers(true);
+        try {
+            const endpoint =
+                type === "post"
+                    ? `${authUrl}/api/forum/posts/${id}/likes`
+                    : `${authUrl}/api/forum/comments/${id}/likes`;
+            const res = await api.get(endpoint);
+            const list: ForumLikerItem[] = Array.isArray(res.data?.data) ? res.data.data : [];
+            setLikers(list);
+            setLikesModal((prev) =>
+                prev && prev.type === type && prev.id === id
+                    ? { ...prev, count: list.length }
+                    : prev
+            );
+        } catch (err: any) {
+            setLikersError(
+                err?.response?.data?.message || "Gagal memuat daftar pengguna yang menyukai."
+            );
+        } finally {
+            setLoadingLikers(false);
         }
     };
 
@@ -1484,24 +1538,42 @@ export default function ForumFeed({ user }: { user: User }) {
                                                 <span>{repostsCount}</span>
                                             </button>
 
-                                            {/* 3. Like */}
-                                            <button
-                                                type="button"
-                                                onClick={() => handleToggleLike(post)}
-                                                className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold transition cursor-pointer ${
+                                            {/* 3. Like (ikon hati untuk like/unlike, angka untuk lihat daftar yang like) */}
+                                            <div
+                                                className={`inline-flex items-center rounded-full text-xs font-semibold transition ${
                                                     post.liked_by_me
                                                         ? "text-rose-600 bg-rose-50"
                                                         : "hover:text-rose-600 hover:bg-rose-50/70"
                                                 }`}
-                                                title={post.liked_by_me ? "Batal suka" : "Suka"}
                                             >
-                                                <Heart
-                                                    className={`h-4 w-4 ${
-                                                        post.liked_by_me ? "fill-rose-600 text-rose-600" : ""
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleLike(post)}
+                                                    className={`inline-flex items-center gap-1.5 py-1 cursor-pointer ${
+                                                        likesCount > 0 ? "pl-2 pr-1" : "px-2"
                                                     }`}
-                                                />
-                                                <span>{likesCount}</span>
-                                            </button>
+                                                    title={post.liked_by_me ? "Batal suka" : "Suka"}
+                                                >
+                                                    <Heart
+                                                        className={`h-4 w-4 ${
+                                                            post.liked_by_me ? "fill-rose-600 text-rose-600" : ""
+                                                        }`}
+                                                    />
+                                                    {likesCount === 0 && <span>0</span>}
+                                                </button>
+                                                {likesCount > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleOpenLikesModal("post", post.id, likesCount)
+                                                        }
+                                                        className="pr-2 pl-0.5 py-1 hover:underline cursor-pointer"
+                                                        title="Lihat daftar yang menyukai"
+                                                    >
+                                                        {likesCount}
+                                                    </button>
+                                                )}
+                                            </div>
 
                                             {/* 4. Salin / Bagikan */}
                                             <button
@@ -1625,24 +1697,49 @@ export default function ForumFeed({ user }: { user: User }) {
 
                                                             {/* Aksi Komentar: Like & Balas */}
                                                             <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold text-slate-500">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => handleToggleCommentLike(post.id, comment)}
-                                                                    className={`inline-flex items-center gap-1 transition cursor-pointer ${
+                                                                <div
+                                                                    className={`inline-flex items-center gap-1 transition ${
                                                                         comment.liked_by_me
                                                                             ? "text-rose-600"
                                                                             : "hover:text-rose-600"
                                                                     }`}
                                                                 >
-                                                                    <Heart
-                                                                        className={`h-3.5 w-3.5 ${
-                                                                            comment.liked_by_me
-                                                                                ? "fill-rose-600 text-rose-600"
-                                                                                : ""
-                                                                        }`}
-                                                                    />
-                                                                    <span>{cLikes > 0 ? cLikes : "Suka"}</span>
-                                                                </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            handleToggleCommentLike(post.id, comment)
+                                                                        }
+                                                                        className="inline-flex items-center gap-1 cursor-pointer"
+                                                                        title={
+                                                                            comment.liked_by_me ? "Batal suka" : "Suka"
+                                                                        }
+                                                                    >
+                                                                        <Heart
+                                                                            className={`h-3.5 w-3.5 ${
+                                                                                comment.liked_by_me
+                                                                                    ? "fill-rose-600 text-rose-600"
+                                                                                    : ""
+                                                                            }`}
+                                                                        />
+                                                                        {cLikes === 0 && <span>Suka</span>}
+                                                                    </button>
+                                                                    {cLikes > 0 && (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                handleOpenLikesModal(
+                                                                                    "comment",
+                                                                                    comment.id,
+                                                                                    cLikes
+                                                                                )
+                                                                            }
+                                                                            className="hover:underline cursor-pointer"
+                                                                            title="Lihat daftar yang menyukai komentar"
+                                                                        >
+                                                                            {cLikes}
+                                                                        </button>
+                                                                    )}
+                                                                </div>
 
                                                                 {post.status === "open" && (
                                                                     <button
@@ -1827,6 +1924,108 @@ export default function ForumFeed({ user }: { user: User }) {
                         perPageOptions={[10, 15, 25, 50]}
                         itemLabel="postingan"
                     />
+                </div>
+            )}
+
+            {/* Modal Daftar Pengguna yang Menyukai */}
+            {likesModal && (
+                <div
+                    onClick={() => setLikesModal(null)}
+                    className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-md rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[80vh]"
+                    >
+                        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
+                            <div className="flex items-center gap-2">
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                                    <Heart className="h-4 w-4 fill-rose-600" />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-extrabold text-slate-900">
+                                        Disukai oleh
+                                    </h3>
+                                    <p className="text-[11px] text-slate-500">
+                                        {likesModal.count} orang menyukai{" "}
+                                        {likesModal.type === "post" ? "postingan ini" : "komentar ini"}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setLikesModal(null)}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+                                aria-label="Tutup"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="overflow-y-auto divide-y divide-slate-100 px-2 py-2">
+                            {loadingLikers ? (
+                                <div className="space-y-2 p-3">
+                                    {[1, 2, 3].map((n) => (
+                                        <div key={n} className="flex items-center gap-3 animate-pulse">
+                                            <div className="h-9 w-9 rounded-full bg-slate-200 shrink-0" />
+                                            <div className="flex-1 space-y-1.5">
+                                                <div className="h-3 w-36 rounded bg-slate-200" />
+                                                <div className="h-2.5 w-24 rounded bg-slate-100" />
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : likersError ? (
+                                <div className="m-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                                    {likersError}
+                                </div>
+                            ) : likers.length === 0 ? (
+                                <div className="py-10 text-center text-xs text-slate-400">
+                                    Belum ada yang menyukai{" "}
+                                    {likesModal.type === "post" ? "postingan ini." : "komentar ini."}
+                                </div>
+                            ) : (
+                                likers.map((item) => (
+                                    <div
+                                        key={item.id}
+                                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-slate-50 transition"
+                                    >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                            src={getUserPhotoUrl(item.user?.photo_path)}
+                                            alt={formatAuthorName(item.user)}
+                                            className="h-9 w-9 rounded-full object-cover ring-1 ring-slate-200 shrink-0 bg-slate-100"
+                                            onError={(e) => {
+                                                e.currentTarget.src = "/assets/images/noimage.webp";
+                                            }}
+                                        />
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-1.5">
+                                                <p className="text-xs font-bold text-slate-900 truncate">
+                                                    {formatAuthorName(item.user)}
+                                                </p>
+                                                {String(item.user_id) === String(user.id) && (
+                                                    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.2 text-[10px] font-semibold text-slate-500">
+                                                        Anda
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500">
+                                                <span className="inline-flex items-center rounded-full bg-blue-50 border border-blue-100 px-2 py-0.2 text-[10px] font-semibold text-[#005baa] truncate max-w-[180px]">
+                                                    {getAuthorFungsi(item.user)}
+                                                </span>
+                                                {item.liked_at && (
+                                                    <span className="text-[10px] text-slate-400 shrink-0">
+                                                        · {formatRelativeTime(item.liked_at)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
+                    </div>
                 </div>
             )}
 
