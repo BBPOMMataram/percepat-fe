@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { Ubuntu } from "next/font/google";
 import arConfig from "./arConfig";
 import { startInsideLabAR } from "./arEngine";
-import { pasangSkalaLayar } from "./arLayar";
 import "./insidelab-ar.css";
 
 /*
@@ -57,9 +56,6 @@ const IkonKembali = ({ size }: { size: number }) => (
 export default function InsideLabAR() {
     const rootRef = useRef<HTMLDivElement>(null);
     const hentikanRef = useRef<(() => void) | null>(null);
-
-    // Teks & tombol tetap terbaca walau HP memakai mode "Situs desktop"
-    useLayoutEffect(() => pasangSkalaLayar(), []);
 
     // Hentikan AR SEBELUM React melepas elemen dari halaman (layout effect jalan lebih dulu),
     // supaya A-Frame/MindAR tidak error saat scene-nya dilepas.

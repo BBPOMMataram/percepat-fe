@@ -16,8 +16,6 @@
  * Tombol back / swipe HP mundur satu lapis (lihat bagian 12):
  *   panel atau Detail -> scan -> Petunjuk -> onboarding -> baru keluar dari /ar
  */
-import { skalaLayar } from "./arLayar";
-
 // Scene A-Frame dibuat di sini (bukan oleh React) supaya baru dibuat setelah A-Frame & MindAR siap.
 const SCENE_HTML = `
   <a-scene
@@ -800,14 +798,14 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   }, sig);
   window.addEventListener("pointerup", (e) => {
     // Ketukan singkat (bukan geser) -> cek bagian alat yang diketuk
-    if (tekan && !pinch && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 12 * skalaLayar() && performance.now() - tekan.t < 500) {
+    if (tekan && !pinch && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 12 && performance.now() - tekan.t < 500) {
       ketuk(e.clientX, e.clientY);
     }
     tekan = null;
   }, sig);
   window.addEventListener("pointermove", (e) => {
     if (drag === null || pinch) return;
-    putarSemua((e.clientX - drag) * 0.01 / skalaLayar());
+    putarSemua((e.clientX - drag) * 0.01);
     drag = e.clientX;
   }, sig);
   window.addEventListener("pointerup", () => (drag = null), sig);
