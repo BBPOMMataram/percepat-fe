@@ -197,6 +197,8 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 .insidelab-ar .dt-head h2 { margin: 0; font-size: 40px; font-weight: 700; color: var(--ink); }
 .insidelab-ar .dt-gambar { margin: 22px 0 0; background: #fff; border: 12px solid var(--blue); border-radius: 30px; padding: 8px; overflow: hidden; }
 .insidelab-ar .dt-gambar img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; border-radius: 16px; }
+.insidelab-ar .dt-gambar figcaption { padding: 8px 6px 2px; font-size: 11px; line-height: 1.4; text-align: center; color: var(--muted); }
+.insidelab-ar .dt-gambar figcaption a { color: inherit; text-decoration: underline; }
 .insidelab-ar .dt-nama { margin: 18px 0 0; text-align: center; font-size: 44px; font-weight: 700; color: var(--ink); }
 .insidelab-ar .dt-panjang { margin: 2px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
 .insidelab-ar .dt-lokasi { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 0; font-size: 22px; color: #7f97a5; }

@@ -13,7 +13,7 @@
  * - model.src boleh kosong / file belum ada: arEngine.js otomatis memakai model placeholder.
  * - Teks bertanda [CEK AHLI] masih draft dan perlu diperiksa oleh analis/ahli lab.
  */
-const ASET_VERSI = "2026-12-21";
+const ASET_VERSI = "2026-12-22";
 const GAMBAR = "/assets/images/ar";
 const MODEL = "/models/ar";
 
@@ -21,9 +21,10 @@ const arConfig = {
   app: {
     judul: "InsideLab",
     subjudul: "BBPOM di MATARAM",
-    // targets.mind berisi 2 gambar (urutan = targetIndex):
+    // targets.mind berisi 3 gambar (urutan = targetIndex):
     //   0 = mkr_002_uhplc-postcard.png (postcard UHPLC desain Nurul, versi contoh)
     //   1 = mkr_003_gcms-postcard.png  (postcard GC-MS FINAL desain Nurul, 21 Des 2026)
+    //   2 = mkr_004_icpms-postcard.png (postcard ICP-MS desain Nurul, 22 Des 2026)
     // Kalau desain postcard yang dicetak berubah, compile ulang targets.mind dari file finalnya.
     targetSrc: `${MODEL}/targets.mind?v=${ASET_VERSI}`,
     maxTrack: 1,
@@ -153,7 +154,13 @@ const arConfig = {
       namaPanjang: "Gas Chromatography – Mass Spectrometry",
       kategori: "Instrumen analisis kimia",
       lokasi: "Laboratorium [CEK AHLI: nama ruang]",
-      gambar: `${GAMBAR}/img_014_gcms-alat.webp`,
+      gambar: `${GAMBAR}/img_022_gcms-diagram.webp`,
+      // Diagram berlisensi CC BY 4.0: `sumberGambar` WAJIB tetap tampil di bawah gambar (syarat lisensi).
+      sumberGambar: {
+        teks: "Sumber: Kim dkk. (2016), Exp Mol Med 48:e203, Gambar 4 (CC BY 4.0), dipotong dan diubah ke WebP",
+        url: "https://doi.org/10.1038/emm.2015.97",
+        lisensi: "https://creativecommons.org/licenses/by/4.0/",
+      },
       ringkas:
         "GC-MS (Kromatografi Gas – Spektrometri Massa) menggabungkan dua alat: GC memisahkan campuran senyawa satu per satu, lalu MS mengenali tiap senyawa dari pola pecahan massanya, seperti sidik jari.",
       fungsi:
@@ -237,6 +244,119 @@ const arConfig = {
           isi: "Badan MS berisi ruang hampa udara dengan sumber ion, quadrupole, dan detektor. [CEK AHLI]" },
         { part: "DATA_Chromatogram", nama: "Kromatogram & spektrum massa", langkah: "data",
           isi: "Kiri: kromatogram (tiap puncak = satu senyawa). Kanan: spektrum massa senyawa itu, pola batangnya seperti sidik jari. Contoh grafik ilustratif. [CEK AHLI]" },
+      ],
+
+      fitur: { bongkar: false },
+    },
+
+    {
+      id: "003",
+      targetIndex: 2,
+      nama: "ICP-MS",
+      namaPanjang: "Inductively Coupled Plasma – Mass Spectrometry",
+      kategori: "Instrumen analisis kimia",
+      lokasi: "Laboratorium [CEK AHLI: nama ruang]",
+      gambar: `${GAMBAR}/img_026_icpms-diagram.webp`,
+      // Diagram berlisensi CC BY 4.0: `sumberGambar` WAJIB tetap tampil di bawah gambar (syarat lisensi).
+      sumberGambar: {
+        teks: "Sumber: Clases & Gonzalez de Vega (2022), Anal Bioanal Chem, Gambar 1 (CC BY 4.0), diberi tepi putih dan diubah ke WebP",
+        url: "https://doi.org/10.1007/s00216-022-04259-1",
+        lisensi: "https://creativecommons.org/licenses/by/4.0/",
+      },
+      // Sumber isi (yang tidak bertanda [CEK AHLI] sudah dicocokkan ke sumber ini):
+      // - Wilschefski & Baxter 2019, Clin Biochem Rev (PMC6719745): bagian alat & cara kerja
+      // - Clases & Gonzalez de Vega 2022, doi 10.1007/s00216-022-04259-1: plasma, sel tumbukan, quadrupole
+      // - FDA Elemental Analysis Manual 4.7: pelarutan sampel pangan dengan asam, mode helium, kurva kalibrasi
+      // - Peraturan BPOM No. 9 Tahun 2022: logam berat yang dibatasi pada pangan olahan
+      // Rincian per kalimat: postcard-ar/docs/info_icpms.md
+      ringkas:
+        "ICP-MS (Spektrometri Massa Plasma Gandeng Induktif) adalah alat untuk mengukur unsur kimia, termasuk logam, dalam kadar yang sangat kecil. Sampel diubah jadi ion oleh plasma yang sangat panas, lalu ion-ionnya disaring berdasarkan massa dan dihitung.",
+      fungsi:
+        "Mengukur banyak unsur sekaligus dalam satu kali analisis, misalnya arsen, kadmium, merkuri, dan timbal pada pangan. Pemakaian sehari-hari di BBPOM di Mataram: [CEK AHLI].",
+
+      model: {
+        src: `${MODEL}/mdl_003_icpms.glb?v=${ASET_VERSI}`,
+        // Lebar postcard = 1 unit. Model asli kira-kira 1,4 m lebar x 1,1 m tinggi (unit utama + autosampler).
+        // Skala 0,74 = kira-kira selebar postcard. Pengguna juga bisa cubit 2 jari untuk zoom.
+        scale: 0.74,
+        position: "0 -0.4 0.1",
+        rotation: "0 0 0",
+        // Klip animasi dari Blender (mdl_003_icpms.py). Diputar otomatis saat postcard terdeteksi.
+        animasi: { klip: "ICPMS_Animasi", autoplay: true, kecepatan: 1 },
+      },
+
+      info: [
+        {
+          judul: "Cara kerja singkat",
+          isi: "Bayangkan sampel disemprot jadi kabut, lalu dilewatkan ke \"api\" gas argon yang suhunya bisa sampai 10.000 Kelvin. Senyawa terurai jadi atom, atom berubah jadi ion, lalu tiap ion disaring menurut massanya dan dihitung satu per satu.",
+        },
+        {
+          judul: "Persiapan sampel",
+          isi: "Sampel padat seperti makanan harus dilarutkan dulu. Pada metode FDA untuk pangan, sampel dipanaskan bersama asam nitrat di wadah tertutup dengan microwave sampai jadi larutan. Metode yang dipakai di BBPOM di Mataram: [CEK AHLI].",
+        },
+        {
+          judul: "Kenapa penting untuk pangan?",
+          isi: "Peraturan BPOM No. 9 Tahun 2022 membatasi cemaran arsen, timbal, kadmium, merkuri, dan timah dalam pangan olahan. Kadarnya bisa sangat kecil, jadi dibutuhkan alat yang peka. ICP-MS adalah salah satunya.",
+        },
+      ],
+
+      // `part` = nama/awalan objek di model Blender (anak langsung "ICPMS"). Saat langkah dipilih, bagian itu disorot.
+      diagram: {
+        judul: "Alur proses di dalam ICP-MS",
+        langkah: [
+          { id: "sampel", label: "Autosampler", part: "AS_Autosampler", tahap: "Persiapan",
+            isi: "Lengan otomatis mencelupkan jarum ke tabung berisi sampel yang sudah jadi larutan, satu per satu sesuai antrean." },
+          { id: "pompa", label: "Pompa peristaltik", part: "SI_PeriPump_Rotor", tahap: "Sampel masuk",
+            isi: "Rol berputar menekan selang sehingga larutan sampel terdorong ke nebulizer." },
+          { id: "nebulizer", label: "Nebulizer", part: "SI_Nebulizer", tahap: "Sampel masuk",
+            isi: "Aliran gas memecah cairan jadi kabut halus (aerosol)." },
+          { id: "kabut", label: "Spray chamber", part: "SI_SprayChamber", tahap: "Sampel masuk",
+            isi: "Tetesan besar disaring dan dibuang karena sulit diurai plasma. Biasanya hanya sekitar 1–2% sampel yang lanjut ke plasma." },
+          { id: "plasma", label: "Torch & plasma", part: "ICP_Torch", tahap: "Ionisasi",
+            isi: "Gas argon dipanaskan oleh kumparan listrik sampai jadi plasma bersuhu hingga 10.000 Kelvin. Senyawa terurai jadi atom, lalu atomnya jadi ion bermuatan." },
+          { id: "cone", label: "Cone", part: "MS_Cones", tahap: "Masuk ke MS",
+            isi: "Dua kerucut logam berlubang sangat kecil melewatkan ion dari plasma ke ruang hampa udara." },
+          { id: "lensa", label: "Lensa ion", part: "MS_IonLens", tahap: "MS",
+            isi: "Lensa bertegangan listrik mengarahkan ion ke jalurnya, sementara cahaya dari plasma ditahan supaya tidak mengganggu detektor. [CEK AHLI: arah belokan ion di model 3D]" },
+          { id: "sel", label: "Sel tumbukan", part: "MS_CollisionCell", tahap: "MS",
+            isi: "Ion menabrak gas helium. Ion gabungan yang mengganggu kehilangan lebih banyak energi, sehingga bisa ditahan dan hasil lebih akurat." },
+          { id: "analisator", label: "Quadrupole", part: "MS_Quadrupole", tahap: "MS",
+            isi: "Empat batang bertegangan listrik menyaring ion menurut massa per muatan (m/z). Tiap saat hanya satu massa yang lolos, lalu bergantian ke unsur berikutnya." },
+          { id: "detektor", label: "Detektor", part: "MS_Detector", tahap: "MS",
+            isi: "Ion yang lolos mengenai pengganda elektron (electron multiplier) dan diubah jadi sinyal listrik yang bisa dihitung." },
+          { id: "data", label: "Hasil", part: "DATA_Spectrum", tahap: "Data",
+            isi: "Jumlah ion tiap unsur dibandingkan dengan larutan standar yang kadarnya sudah diketahui, sehingga kadar unsur di sampel bisa dihitung." },
+        ],
+      },
+
+      // Bagian yang bisa DIKETUK di model 3D (mode fokus). Dicek dari atas, yang pertama cocok dipakai.
+      modul: [
+        { part: "AS_Autosampler", nama: "Autosampler (robot sampel)", langkah: "sampel",
+          isi: "Lengan dengan jarum, rak tabung sampel, dan wadah bilas. Setelah mengambil sampel, jarum dibilas dulu supaya sampel berikutnya tidak tercemar. [CEK AHLI]" },
+        { part: "SI_PeriPump", nama: "Pompa peristaltik", langkah: "pompa",
+          isi: "Pompa dengan rol berputar yang menekan selang lentur, sehingga larutan sampel mengalir ke nebulizer." },
+        { part: "SI_Nebulizer", nama: "Nebulizer (pembuat kabut)", langkah: "nebulizer",
+          isi: "Mengubah larutan sampel jadi kabut halus. Jenis yang paling umum memakai aliran gas (nebulizer pneumatik)." },
+        { part: "SI_SprayChamber", nama: "Spray chamber (penyaring kabut)", langkah: "kabut",
+          isi: "Hanya kabut paling halus yang boleh lewat. Tetesan lebih besar dari sekitar 10 mikrometer sulit diurai plasma, jadi dialirkan ke botol buangan." },
+        { part: "ICP_Torch", nama: "Torch & plasma", langkah: "plasma",
+          isi: "Tiga tabung kuarsa bersusun yang dialiri gas argon, dengan kumparan tembaga di ujungnya. Di sinilah plasma menyala dan unsur berubah jadi ion." },
+        { part: "ICP_Unit", nama: "Unit utama ICP-MS",
+          isi: "Badan alat yang melindungi ruang plasma dan spektrometer massa di dalamnya. Pintunya terbuka di animasi supaya isi alat kelihatan. [CEK AHLI: susunan bagian dalam disederhanakan]" },
+        { part: "MS_Cones", nama: "Sampler cone & skimmer cone", langkah: "cone",
+          isi: "Sepasang kerucut nikel atau platina yang memisahkan plasma dari ruang hampa udara. Lubangnya hanya sekitar 1 mm dan 0,45 mm." },
+        { part: "MS_IonLens", nama: "Lensa ion", langkah: "lensa",
+          isi: "Sekumpulan lensa elektrostatis di belakang cone. Tugasnya mengarahkan ion dan menahan cahaya plasma supaya tidak sampai ke detektor." },
+        { part: "MS_CollisionCell", nama: "Sel tumbukan", langkah: "sel",
+          isi: "Ruang kecil berisi gas helium untuk mengurangi gangguan dari ion gabungan yang massanya mirip dengan unsur yang dicari." },
+        { part: "MS_Quadrupole", nama: "Quadrupole (penyaring massa)", langkah: "analisator",
+          isi: "Empat batang sejajar dengan tegangan listrik yang diatur-atur. Hanya ion dengan m/z tertentu yang bisa lolos sampai ujung." },
+        { part: "MS_Detector", nama: "Detektor ion", langkah: "detektor",
+          isi: "Pengganda elektron yang mengubah ion yang datang menjadi sinyal listrik. Makin banyak ion, makin tinggi kadar unsurnya." },
+        { part: "MS_Vacuum", nama: "Ruang vakum & pompa turbo",
+          isi: "Pompa turbo menjaga ruang spektrometer massa hampa udara, supaya ion bisa bergerak tanpa menabrak molekul udara." },
+        { part: "DATA_Spectrum", nama: "Grafik hasil", langkah: "data",
+          isi: "Contoh hasil untuk arsen (As), kadmium (Cd), merkuri (Hg), dan timbal (Pb). Tinggi batang hanya ilustrasi, bukan data asli." },
       ],
 
       fitur: { bongkar: false },

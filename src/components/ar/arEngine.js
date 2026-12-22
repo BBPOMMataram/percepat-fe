@@ -251,7 +251,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     // "parts" = anak langsung yang bernama (dipakai untuk efek bongkar)
     const parts = [];
     root.traverse((o) => {
-      if (o !== root && o.name && /^(GC|MS|AS|GAS|PC)_/i.test(o.name) && !/^(GC|MS|AS|GAS|PC)_/i.test(o.parent.name || "")) {
+      if (o !== root && o.name && /^(GC|MS|AS|GAS|PC|SI|ICP)_/i.test(o.name) && !/^(GC|MS|AS|GAS|PC|SI|ICP)_/i.test(o.parent.name || "")) {
         parts.push({ obj: o, asal: o.position.clone() });
       }
     });
@@ -277,8 +277,8 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   /* 4b. Analisis model: kotak tiap modul + jalur alur proses            */
   /* ------------------------------------------------------------------ */
   // Objek aliran/partikel animasi: tidak dihitung sebagai modul & tidak bisa diketuk
-  const BUKAN_MODUL = /^(LC_(Flow|Tube)|GAS_Flow|GC_Band|MS_Ion(_|$))/i;
-  const AWALAN_MODUL = /^(LC|GC|MS|AS|GAS|DATA)_/;
+  const BUKAN_MODUL = /^(LC_(Flow|Tube)|GAS_Flow|GC_Band|MS_Ion(_|$)|AS_Flow|SI_Mist)/i;
+  const AWALAN_MODUL = /^(LC|GC|MS|AS|GAS|DATA|SI|ICP)_/;
   const _m4 = new THREE.Matrix4();
   const _b3 = new THREE.Box3();
 
@@ -301,7 +301,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   };
 
   function siapkanModul(md, m) {
-    // Wadah = objek induk yang anak-anaknya adalah modul (UHPLC: "LC_UHPLC", GC-MS: "GCMS")
+    // Wadah = objek induk yang anak-anaknya adalah modul (UHPLC: "LC_UHPLC", GC-MS: "GCMS", ICP-MS: "ICPMS")
     let wadah = null;
     md.root.traverse((o) => { if (!wadah && o.children.filter((c) => AWALAN_MODUL.test(c.name)).length > 2) wadah = o; });
     md.wadah = wadah || md.root;
@@ -447,7 +447,8 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
       if (mat.emissive) mat.emissive.copy(glow ? new THREE.Color("#ff7a1a") : x.emissive);
       if (mat.emissive) mat.emissiveIntensity = glow ? 0.55 : x.emissiveIntensity;
       mat.transparent = awalan && !kena ? true : x.transparent;
-      mat.opacity = awalan && !kena ? redup : x.opacity;
+      // Bagian yang aslinya bening (kaca, tabung vakum) jangan sampai jadi lebih pekat dan menutupi isinya
+      mat.opacity = awalan && !kena ? Math.min(redup, x.opacity) : x.opacity;
       mat.depthWrite = !(awalan && !kena);
       mat.needsUpdate = true;
     });
@@ -601,6 +602,19 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     const fig = $("#dt-gambar");
     fig.hidden = !m.gambar;
     if (m.gambar) { fig.querySelector("img").src = m.gambar; fig.querySelector("img").alt = "Diagram alur " + m.nama; }
+    // Sumber gambar (opsional, dari config `sumberGambar`)
+    let cap = fig.querySelector("figcaption");
+    if (!cap) { cap = document.createElement("figcaption"); fig.appendChild(cap); }
+    cap.textContent = "";
+    cap.hidden = !m.sumberGambar;
+    if (m.sumberGambar) {
+      const tautan = (label, url) => {
+        const a = document.createElement("a");
+        a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = label;
+        return a;
+      };
+      cap.append(m.sumberGambar.teks + ". ", tautan("Lihat sumber", m.sumberGambar.url), " · ", tautan("Lisensi", m.sumberGambar.lisensi));
+    }
     $("#dt-nama").textContent = m.nama;
     $("#dt-panjang").textContent = m.namaPanjang || "";
     teks($("#dt-lokasi"), m.lokasi || "Penempatan Lab");
