@@ -8,6 +8,7 @@ import {
     ChevronLeft,
     ChevronRight,
     Clock,
+    FileDown,
     Image as ImageIcon,
     MessageSquareText,
     Search,
@@ -15,6 +16,8 @@ import {
     Wrench,
     X,
 } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import api from "@/utils/axios";
 import { showAlert } from "@/features/alertSlice";
 
@@ -118,6 +121,7 @@ export default function AdminErrorReportsSuper() {
     const [previewGallery, setPreviewGallery] = useState<{ urls: string[]; index: number } | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<ErrorReportItem | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [isExportingPdf, setIsExportingPdf] = useState(false);
 
     const fetchReports = useCallback(async () => {
         setLoading(true);
@@ -257,16 +261,191 @@ export default function AdminErrorReportsSuper() {
         }
     };
 
+    const handleExportPdf = () => {
+        if (isExportingPdf) return;
+        if (filteredReports.length === 0) {
+            dispatch(
+                showAlert({
+                    type: "error",
+                    message: "Tidak Ada Data",
+                    description: "Tidak ada laporan eror yang dapat diekspor ke PDF.",
+                })
+            );
+            return;
+        }
+
+        setIsExportingPdf(true);
+        try {
+            const doc = new jsPDF({
+                orientation: "landscape",
+                unit: "mm",
+                format: "a4",
+            });
+
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const nowLabel = new Date().toLocaleString("id-ID", {
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+
+            // Header judul
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(13);
+            doc.setTextColor(15, 23, 42);
+            doc.text("LAPORAN KENDALA / EROR APLIKASI", 14, 15);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.setTextColor(71, 85, 105);
+            doc.text("Balai Besar POM di Mataram — Portal SI MANDALIKA", 14, 20.5);
+            doc.text(`Dicetak: ${nowLabel}`, pageWidth - 14, 15, { align: "right" });
+
+            // Ringkasan filter & jumlah
+            const moduleLabel =
+                filterModule === "all" ? "Semua Aplikasi / Modul" : filterModule;
+            const statusLabel =
+                filterStatus === "all"
+                    ? "Semua Status"
+                    : STATUS_META[filterStatus]?.label || filterStatus;
+            const filterText = [
+                `Aplikasi / Modul: ${moduleLabel}`,
+                `Status: ${statusLabel}`,
+                ...(searchQuery.trim() ? [`Pencarian: "${searchQuery.trim()}"`] : []),
+            ].join("  |  ");
+
+            const countOpen = filteredReports.filter((r) => r.status === "open").length;
+            const countInProgress = filteredReports.filter((r) => r.status === "in_progress").length;
+            const countResolved = filteredReports.filter((r) => r.status === "resolved").length;
+
+            doc.setFontSize(8.5);
+            doc.setTextColor(51, 65, 85);
+            doc.text(filterText, 14, 26.5);
+            doc.text(
+                `Total: ${filteredReports.length} laporan   •   Menunggu: ${countOpen}   •   Diproses: ${countInProgress}   •   Selesai: ${countResolved}`,
+                14,
+                31.5
+            );
+
+            const body = filteredReports.map((item, idx) => {
+                const reporterName = item.user?.call_name || item.user?.name || "-";
+                const reporterEmail = item.user?.email ? `\n${item.user.email}` : "";
+                const stLabel = STATUS_META[item.status]?.label || item.status;
+                return [
+                    String(idx + 1),
+                    item.module_name || "-",
+                    `${reporterName}${reporterEmail}`,
+                    item.description || "-",
+                    item.admin_note?.trim() || "-",
+                    stLabel,
+                    formatDateTime(item.created_at),
+                ];
+            });
+
+            autoTable(doc, {
+                startY: 35,
+                head: [[
+                    "No",
+                    "Aplikasi / Modul",
+                    "Pelapor",
+                    "Uraian Kendala",
+                    "Respon Super Admin",
+                    "Status",
+                    "Tanggal",
+                ]],
+                body,
+                styles: {
+                    font: "helvetica",
+                    fontSize: 8,
+                    cellPadding: 2.4,
+                    textColor: [30, 41, 59],
+                    overflow: "linebreak",
+                    valign: "top",
+                },
+                headStyles: {
+                    fillColor: [0, 91, 170],
+                    textColor: [255, 255, 255],
+                    fontStyle: "bold",
+                    fontSize: 8,
+                },
+                alternateRowStyles: {
+                    fillColor: [248, 250, 252],
+                },
+                columnStyles: {
+                    0: { cellWidth: 10, halign: "center" },
+                    1: { cellWidth: 32, fontStyle: "bold" },
+                    2: { cellWidth: 42 },
+                    3: { cellWidth: 76 },
+                    4: { cellWidth: 54 },
+                    5: { cellWidth: 23, fontStyle: "bold", halign: "center" },
+                    6: { cellWidth: 32 },
+                },
+                didParseCell: (hookData) => {
+                    if (hookData.section === "body" && hookData.column.index === 5) {
+                        const raw = String(hookData.cell.raw || "");
+                        if (raw === "Selesai") {
+                            hookData.cell.styles.textColor = [4, 120, 87];
+                        } else if (raw === "Diproses") {
+                            hookData.cell.styles.textColor = [0, 91, 170];
+                        } else {
+                            hookData.cell.styles.textColor = [180, 83, 9];
+                        }
+                    }
+                },
+                didDrawPage: (data) => {
+                    const pageCount = doc.getNumberOfPages();
+                    const pageHeight = doc.internal.pageSize.getHeight();
+                    doc.setFontSize(7.5);
+                    doc.setTextColor(148, 163, 184);
+                    doc.text(
+                        `Halaman ${data.pageNumber} dari ${pageCount}`,
+                        pageWidth - 14,
+                        pageHeight - 8,
+                        { align: "right" }
+                    );
+                    doc.text("SI MANDALIKA — BBPOM di Mataram", 14, pageHeight - 8);
+                },
+            });
+
+            const fileDate = new Date().toISOString().slice(0, 10);
+            doc.save(`laporan-eror-simandalika-${fileDate}.pdf`);
+        } catch (err) {
+            console.error("Gagal export PDF laporan eror:", err);
+            dispatch(
+                showAlert({
+                    type: "error",
+                    message: "Gagal Ekspor PDF",
+                    description: "Terjadi kendala saat membuat file PDF laporan eror.",
+                })
+            );
+        } finally {
+            setIsExportingPdf(false);
+        }
+    };
+
     return (
         <div className="space-y-5">
             {/* Header Bar (selaras dengan Admin Panel Super Admin) */}
-            <div className="bg-white rounded-2xl shadow px-6 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white rounded-2xl shadow px-6 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-base sm:text-xl font-semibold text-gray-800 uppercase">
                     Manajemen Laporan Eror Aplikasi
                 </h2>
-                <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">
-                    Admin Panel Super Admin
-                </span>
+                <div className="flex items-center gap-3">
+                    <span className="hidden sm:inline-block text-xs font-medium text-gray-400 uppercase tracking-wider">
+                        Admin Panel Super Admin
+                    </span>
+                    <button
+                        type="button"
+                        onClick={handleExportPdf}
+                        disabled={isExportingPdf || loading || filteredReports.length === 0}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <FileDown className="h-3.5 w-3.5" />
+                        {isExportingPdf ? "Mengekspor..." : "Export PDF"}
+                    </button>
+                </div>
             </div>
 
             {/* Ringkasan Status (klik untuk filter cepat) */}
