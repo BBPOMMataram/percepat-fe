@@ -12,7 +12,12 @@
  *   -> scanning -> targetFound: nama alat + model 3D beranimasi + Alur proses / Putar
  *      + "Lihat Penjelasan Lengkap" (halaman Detail)
  *   -> targetLost: panduan scan muncul lagi
+ *
+ * Tombol back / swipe HP mundur satu lapis (lihat bagian 12):
+ *   panel atau Detail -> scan -> Petunjuk -> onboarding -> baru keluar dari /ar
  */
+import { skalaLayar } from "./arLayar";
+
 // Scene A-Frame dibuat di sini (bukan oleh React) supaya baru dibuat setelah A-Frame & MindAR siap.
 const SCENE_HTML = `
   <a-scene
@@ -478,46 +483,64 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   }
   const siap = init();
 
+  // MindAR baru bisa dimatikan setelah kameranya benar-benar menyala. Kalau pengguna menekan back
+  // sebelum itu, matikan begitu siap; kalau tidak, kamera tetap hidup di belakang layar Petunjuk.
+  let kameraMenyala = Promise.resolve();
+  let kameraMati = Promise.resolve();
+  function matikanKamera() {
+    kameraMati = kameraMenyala.then(() => {
+      if (mati) return;
+      try { scene.systems["mindar-image-system"].stop(); } catch (e) { /* abaikan */ }
+    });
+  }
+  scene.addEventListener("arReady", () => state.started && onReady());
+  scene.addEventListener("arError", () => state.started && tampilError("VIDEO_FAIL"));
+
   $("#btn-mulai").addEventListener("click", mulai);
   $("#btn-coba-lagi").addEventListener("click", () => location.reload());
   $("#btn-kembali-scan").addEventListener("click", berhenti);
 
   async function mulai() {
-    const btn = $("#btn-mulai");
-    btn.disabled = true;
-    btn.textContent = "Membuka kamera…";
     if (state.started) return; // sudah jalan
+    aturTombolMulai(true);
     // Minta izin kamera di sini (langsung dari ketukan pengguna) supaya
     // kita bisa tahu jenis error-nya (ditolak / tidak ada kamera / dipakai app lain).
     try {
       const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
       st.getTracks().forEach((t) => t.stop());
     } catch (e) {
+      if (mati || $("#petunjuk").hidden) return aturTombolMulai(false);
       return tampilError(e && e.name);
     }
     await siap;
+    await kameraMati;
     if (mati) return; // halaman sudah ditinggalkan
+    if ($("#petunjuk").hidden) return aturTombolMulai(false); // pengguna keburu menekan back
     tampil(null);
     $("#topbar").hidden = false;
     $("#scan-guide").hidden = false;
     $("#chip-nama").textContent = "Cari postcard…";
-    scene.addEventListener("arReady", onReady, { once: true });
-    scene.addEventListener("arError", () => tampilError("VIDEO_FAIL"), { once: true });
+    kameraMenyala = new Promise((r) => ["arReady", "arError"].forEach((e) => scene.addEventListener(e, r, { once: true })));
     scene.systems["mindar-image-system"].start();
     state.started = true;
-    btn.disabled = false;
-    btn.textContent = "Mulai";
+    aturTombolMulai(false);
+  }
+
+  function aturTombolMulai(sibuk) {
+    $("#btn-mulai").disabled = sibuk;
+    $("#btn-mulai").textContent = sibuk ? "Membuka kamera…" : "Mulai";
   }
 
   // Tombol kembali di layar scan: matikan kamera, balik ke Petunjuk
   function berhenti() {
-    try { scene.systems["mindar-image-system"].stop(); } catch (e) { /* abaikan */ }
+    matikanKamera();
     state.started = false;
     state.aktif = null;
     clearTimeout(state.tipsTimer);
     stopPlay(); tutupFokus(true); sorot(null); tampilAlur(false);
     state.kunci = false; aturTombolKunci();
-    Object.values(state.ikut).forEach((k) => { k.sudahAda = false; k.el.object3D.visible = false; });
+    // Target MindAR juga ditandai "tidak terlihat". Kalau tidak, postcard tidak terdeteksi lagi saat Mulai ditekan ulang.
+    Object.values(state.ikut).forEach((k) => { k.sudahAda = false; k.el.object3D.visible = false; k.target.object3D.visible = false; });
     ["#topbar", "#scan-guide", "#actions", "#sheet-diagram", "#sheet-modul", "#detail", "#scan-tips"].forEach((s) => ($(s).hidden = true));
     tampil("#petunjuk");
   }
@@ -777,14 +800,14 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   }, sig);
   window.addEventListener("pointerup", (e) => {
     // Ketukan singkat (bukan geser) -> cek bagian alat yang diketuk
-    if (tekan && !pinch && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 12 && performance.now() - tekan.t < 500) {
+    if (tekan && !pinch && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 12 * skalaLayar() && performance.now() - tekan.t < 500) {
       ketuk(e.clientX, e.clientY);
     }
     tekan = null;
   }, sig);
   window.addEventListener("pointermove", (e) => {
     if (drag === null || pinch) return;
-    putarSemua((e.clientX - drag) * 0.01);
+    putarSemua((e.clientX - drag) * 0.01 / skalaLayar());
     drag = e.clientX;
   }, sig);
   window.addEventListener("pointerup", () => (drag = null), sig);
@@ -1016,6 +1039,73 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     if (f.keluar && t === 0) { resetModul(mod); state.fokus = null; sorot(null); }
   }
 
+  /* ------------------------------------------------------------------ */
+  /* 12. Tombol back / swipe HP = mundur satu lapis                      */
+  /* ------------------------------------------------------------------ */
+  // Tiap lapis yang terbuka punya satu entri di riwayat browser. URL-nya tetap /ar, jadi Next.js
+  // tidak memuat ulang halaman dan kamera tidak mati saat panel / Detail ditutup.
+  //   0 onboarding, 1 Petunjuk, 2 scan (atau layar error), 3 panel / Detail
+  const LAPIS = "insidelabLapis";
+  let lapisRiwayat = 0;   // lapis menurut riwayat browser
+  let menunggu = 0;       // timer: history.go() dari kode ini belum selesai
+
+  function lapisTampilan() {
+    if (!$("#onboard").hidden) return 0;
+    if (!$("#petunjuk").hidden) return 1;
+    if (!$("#error").hidden) return 2;
+    return ["#detail", "#sheet-diagram", "#sheet-modul"].some((s) => !$(s).hidden) ? 3 : 2;
+  }
+
+  // Samakan riwayat dengan tampilan: lapis dibuka -> tambah entri, ditutup lewat tombol -> mundurkan
+  function samakanRiwayat() {
+    if (mati || menunggu) return;
+    const tujuan = lapisTampilan();
+    while (lapisRiwayat < tujuan) {
+      lapisRiwayat++;
+      history.pushState({ ...history.state, [LAPIS]: lapisRiwayat }, "");
+    }
+    if (lapisRiwayat > tujuan) {
+      menunggu = nanti(selesaiMundur, 1000); // cadangan kalau popstate tidak datang
+      history.go(tujuan - lapisRiwayat);
+    }
+  }
+  function selesaiMundur() {
+    clearTimeout(menunggu); timers.delete(menunggu);
+    menunggu = 0;
+    lapisRiwayat = (history.state && history.state[LAPIS]) || 0;
+    samakanRiwayat();
+  }
+
+  // Tutup lapis-lapis teratas sampai tersisa lapis `tujuan`
+  function mundurKe(tujuan) {
+    if (tujuan < 3 && lapisTampilan() === 3) {
+      $("#detail").hidden = true;
+      bukaSheet(null);
+      tutupFokus();
+    }
+    if (tujuan < 2 && lapisTampilan() === 2) {
+      if (state.started) berhenti(); else tampil("#petunjuk");
+      aturTombolMulai(false);
+    }
+    if (tujuan < 1) tampil("#onboard");
+  }
+
+  const halaman = location.pathname;
+  window.addEventListener("popstate", () => {
+    if (location.pathname !== halaman) return; // keluar dari /ar, diurus Next.js
+    if (!menunggu) mundurKe((history.state && history.state[LAPIS]) || 0);
+    selesaiMundur(); // tombol "maju" browser tidak membuka lapis lagi: riwayat dikembalikan
+  }, sig);
+
+  // Cukup pantau atribut `hidden`, jadi semua cara membuka/menutup layar ikut tercatat
+  const pantau = new MutationObserver(samakanRiwayat);
+  ["#onboard", "#petunjuk", "#error", "#detail", "#sheet-diagram", "#sheet-modul"].forEach((s) =>
+    pantau.observe($(s), { attributes: true, attributeFilter: ["hidden"] })
+  );
+  // Halaman dimuat ulang saat berada di lapis dalam: tampilan mulai dari awal, riwayat ikut dimundurkan
+  lapisRiwayat = (history.state && history.state[LAPIS]) || 0;
+  samakanRiwayat();
+
   // Untuk uji di laptop (konsol browser): window.__ar.onFound(window.__ar.CFG.markers[0])
   window.__ar = { CFG, state, onFound, onLost, pilihLangkah, sorot, ketuk, bukaFokus, tutupFokus, bukaSheet };
 
@@ -1023,6 +1113,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   return function hentikan() {
     mati = true;
     ac.abort();
+    pantau.disconnect();
     cancelAnimationFrame(rafId);
     timers.forEach((id) => clearTimeout(id));
     clearInterval(state.playTimer);
@@ -1033,6 +1124,11 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
       // kalau kamera belum pernah dinyalakan. Kamera sudah dimatikan di atas, jadi cukup no-op.
       sys.pause = () => {};
       sys.stop = () => {};
+      // Kamera yang masih dalam proses menyala: matikan juga begitu didapat
+      const matikanTrek = () => sys.video && sys.video.srcObject && sys.video.srcObject.getTracks().forEach((t) => t.stop());
+      matikanTrek();
+      sys._startAR = matikanTrek;
+      if (sys.controller) sys.controller.processVideo = () => {};
     }
     host.innerHTML = "";
     blobUrls.forEach((u) => URL.revokeObjectURL(u));

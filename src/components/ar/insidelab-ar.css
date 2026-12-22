@@ -14,10 +14,17 @@
   --muted: #7a8f9a;
   --yellow: #ffd66b;
   --orange: #ff8a1f;
+  /* 1 "piksel desain": layar HP 390px di Figma = 1px. Ikut membesar di layar lebih besar, tapi dibatasi
+   * (1x - 1.2x) supaya teks tidak pernah lebih kecil dari desain dan tidak raksasa di tablet/laptop.
+   * --ar-skala diisi arLayar.ts: 1 = normal, ~2.4 = HP dalam mode "Situs desktop". */
+  --s: var(--ar-skala, 1);
+  --u: clamp(calc(1px * var(--s)), min(calc(100vw / 390), calc(100vh / 720)), calc(1.2px * var(--s)));
+  --lebar: calc(480 * var(--u)); /* lebar maksimal tampilan (seperti HP), kamera tetap layar penuh */
   --font: var(--font-ubuntu, "Ubuntu"), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 .insidelab-ar { font-family: var(--font); color: var(--ink); -webkit-tap-highlight-color: transparent; }
 .insidelab-ar, .insidelab-ar * { box-sizing: border-box; }
+html.insidelab-ar-aktif { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
   margin: 0; height: 100%; overflow: hidden;
   background: #000;
@@ -30,7 +37,7 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 .insidelab-ar .screen {
   position: fixed; inset: 0; z-index: 30;
   display: flex; align-items: center; justify-content: center;
-  padding: max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom));
+  padding: max(calc(16 * var(--u)), env(safe-area-inset-top)) calc(20 * var(--u)) max(calc(16 * var(--u)), env(safe-area-inset-bottom));
 }
 .insidelab-ar .screen.light { background: var(--bg); }
 .insidelab-ar .screen.dark { background: var(--dark); overflow: hidden; }
@@ -38,8 +45,8 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 
 /* ---------- tombol ---------- */
 .insidelab-ar .ar-btn {
-  border: 0; border-radius: 14px; font-size: 18px; font-weight: 500;
-  padding: 14px 20px; transition: transform .1s, opacity .2s;
+  border: 0; border-radius: calc(14 * var(--u)); font-size: calc(18 * var(--u)); font-weight: 500;
+  padding: calc(14 * var(--u)) calc(20 * var(--u)); transition: transform .1s, opacity .2s;
 }
 .insidelab-ar .ar-btn:active { transform: scale(.97); }
 .insidelab-ar .ar-btn:disabled { opacity: .6; }
@@ -47,72 +54,72 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 .insidelab-ar .ar-btn.ar-outline { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
 .insidelab-ar .ar-btn.pill { border-radius: 999px; }
 .insidelab-ar .ar-btn.soft { background: var(--soft); color: var(--blue); }
-.insidelab-ar .ar-btn.small { font-size: 15px; padding: 10px 16px; border-radius: 12px; }
+.insidelab-ar .ar-btn.small { font-size: calc(16 * var(--u)); padding: calc(10 * var(--u)) calc(16 * var(--u)); border-radius: calc(12 * var(--u)); }
 .insidelab-ar .ar-btn.wide { width: 100%; position: relative; }
-.insidelab-ar .ar-btn .chev { position: absolute; right: 26px; color: #9fb4c8; letter-spacing: -3px; }
+.insidelab-ar .ar-btn .chev { position: absolute; right: calc(26 * var(--u)); color: #9fb4c8; letter-spacing: -3px; }
 .insidelab-ar .btn-round {
-  width: 52px; height: 52px; border-radius: 50%; border: 0;
+  width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: 50%; border: 0;
   display: grid; place-items: center; flex: none;
 }
 .insidelab-ar .btn-round.ar-glass { background: rgba(255,255,255,.35); color: #fff; border: 1px solid rgba(255,255,255,.6); backdrop-filter: blur(6px); }
-.insidelab-ar .btn-round.soft { width: 64px; height: 64px; border-radius: 22px; background: var(--bg); color: var(--ink); border: 2px solid #dfe8f2; }
+.insidelab-ar .btn-round.soft { width: calc(64 * var(--u)); height: calc(64 * var(--u)); border-radius: calc(22 * var(--u)); background: var(--bg); color: var(--ink); border: 2px solid #dfe8f2; }
 
 /* ---------- 1. onboarding ---------- */
 .insidelab-ar .ob-wrap {
-  width: 100%; max-width: 440px; height: 100%;
+  width: 100%; max-width: calc(440 * var(--u)); height: 100%;
   display: flex; flex-direction: column; align-items: center;
 }
 .insidelab-ar .ob-logo {
-  width: 104px; height: 104px; border-radius: 50%; background: #fff;
+  width: calc(104 * var(--u)); height: calc(104 * var(--u)); border-radius: 50%; background: #fff;
   box-shadow: 0 0 0 1px #d9e2ea; margin-top: 4vh; object-fit: contain;
 }
 .insidelab-ar .brand { margin: 3vh 0 0; text-align: center; line-height: 1; }
 .insidelab-ar .brand span {
-  display: block; font-size: clamp(52px, 17vw, 76px); font-weight: 700; letter-spacing: -1px;
+  display: block; font-size: clamp(calc(52 * var(--u)), 17vw, calc(76 * var(--u))); font-weight: 700; letter-spacing: -1px;
   background: linear-gradient(180deg, #1f3f78 15%, #2a7a34 70%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.insidelab-ar .brand small { display: block; font-size: clamp(20px, 6vw, 28px); font-weight: 500; color: var(--green); margin-top: 4px; }
+.insidelab-ar .brand small { display: block; font-size: clamp(calc(20 * var(--u)), 6vw, calc(28 * var(--u))); font-weight: 500; color: var(--green); margin-top: calc(4 * var(--u)); }
 .insidelab-ar .ob-stage { position: relative; flex: 1; width: 100%; min-height: 0; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6%; }
 .insidelab-ar .ob-maskot { position: relative; z-index: 2; max-height: 92%; max-width: 62%; object-fit: contain; margin-bottom: 9%; }
 .insidelab-ar .ob-platform {
   position: absolute; left: 4%; right: 4%; bottom: 4%; height: 20%; border-radius: 50%;
   background: #c9dcef; box-shadow: 0 18px 22px -8px rgba(80, 90, 100, .35);
 }
-.insidelab-ar .preload { width: 80%; text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
-.insidelab-ar .preload .bar { height: 5px; border-radius: 3px; background: #d6e3f0; overflow: hidden; margin-bottom: 6px; }
+.insidelab-ar .preload { width: 80%; text-align: center; font-size: calc(14 * var(--u)); color: var(--muted); margin-bottom: calc(10 * var(--u)); }
+.insidelab-ar .preload .bar { height: calc(5 * var(--u)); border-radius: calc(3 * var(--u)); background: #d6e3f0; overflow: hidden; margin-bottom: calc(6 * var(--u)); }
 .insidelab-ar .preload .bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s; }
-.insidelab-ar #btn-berikutnya { width: 88%; font-size: 20px; padding: 18px; margin-bottom: 3vh; }
+.insidelab-ar #btn-berikutnya { width: 88%; font-size: calc(20 * var(--u)); padding: calc(18 * var(--u)); margin-bottom: 3vh; }
 
 /* ---------- 2. petunjuk & error ---------- */
 .insidelab-ar .orn { position: absolute; left: 0; width: 100%; pointer-events: none; }
 .insidelab-ar .orn.atas { top: 0; }
 .insidelab-ar .orn.bawah { bottom: 0; }
 .insidelab-ar .ar-card {
-  position: relative; z-index: 2; width: 100%; max-width: 420px;
-  background: var(--card); border-radius: 36px; padding: 40px 30px 30px;
+  position: relative; z-index: 2; width: 100%; max-width: calc(420 * var(--u));
+  background: var(--card); border-radius: calc(36 * var(--u)); padding: calc(40 * var(--u)) calc(30 * var(--u)) calc(30 * var(--u));
   text-align: center;
 }
 .insidelab-ar .grad {
-  margin: 0 0 22px; font-size: clamp(34px, 10vw, 46px); line-height: 1.08; font-weight: 700;
+  margin: 0 0 calc(22 * var(--u)); font-size: clamp(calc(34 * var(--u)), 10vw, calc(46 * var(--u))); line-height: 1.08; font-weight: 700;
   background: linear-gradient(100deg, #1f3f78 30%, #2a7a34 75%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.insidelab-ar .ar-steps { text-align: left; margin: 0 auto 26px; padding-left: 26px; max-width: 290px; font-size: 19px; line-height: 1.4; font-weight: 500; color: #2f4e3a; }
-.insidelab-ar .ar-steps li { margin-bottom: 4px; }
-.insidelab-ar .card-actions { display: flex; flex-direction: column; gap: 12px; align-items: center; margin-top: 18vh; }
+.insidelab-ar .ar-steps { text-align: left; margin: 0 auto calc(26 * var(--u)); padding-left: calc(26 * var(--u)); max-width: calc(290 * var(--u)); font-size: calc(19 * var(--u)); line-height: 1.4; font-weight: 500; color: #2f4e3a; }
+.insidelab-ar .ar-steps li { margin-bottom: calc(4 * var(--u)); }
+.insidelab-ar .card-actions { display: flex; flex-direction: column; gap: calc(12 * var(--u)); align-items: center; margin-top: 18vh; }
 .insidelab-ar .card-actions .ar-btn { width: 78%; }
-.insidelab-ar .warn { background: #fff3e2; color: #8a4b00; border-radius: 12px; padding: 10px 12px; font-size: 14px; text-align: left; }
-.insidelab-ar .tiny { font-size: 12px; color: var(--muted); margin: 16px 0 0; }
-.insidelab-ar #error .card-actions { margin-top: 24px; }
+.insidelab-ar .warn { background: #fff3e2; color: #8a4b00; border-radius: calc(12 * var(--u)); padding: calc(10 * var(--u)) calc(12 * var(--u)); font-size: calc(15 * var(--u)); text-align: left; }
+.insidelab-ar .tiny { font-size: calc(13 * var(--u)); color: var(--muted); margin: calc(16 * var(--u)) 0 0; }
+.insidelab-ar #error .card-actions { margin-top: calc(24 * var(--u)); }
 /* Petunjuk Penggunaan — desain Figma 21 Des 2026: kartu lebih ramping, 4 langkah rata kanan-kiri */
-.insidelab-ar #petunjuk .ar-card { width: 81%; max-width: 380px; padding: 40px 22px 32px; border-radius: 30px; }
-.insidelab-ar #petunjuk .grad { font-size: clamp(32px, 9.4vw, 42px); margin-bottom: 26px; }
-.insidelab-ar #petunjuk .ar-steps { max-width: 255px; padding-left: 24px; font-size: 17px; line-height: 1.3; font-weight: 500; text-align: justify; color: #2f4e3a; }
-.insidelab-ar #petunjuk .ar-steps li { margin-bottom: 0; padding-left: 2px; }
-.insidelab-ar #petunjuk .card-actions { margin-top: 5vh; gap: 10px; }
+.insidelab-ar #petunjuk .ar-card { width: 81%; max-width: calc(380 * var(--u)); padding: calc(40 * var(--u)) calc(22 * var(--u)) calc(32 * var(--u)); border-radius: calc(30 * var(--u)); }
+.insidelab-ar #petunjuk .grad { font-size: clamp(calc(32 * var(--u)), 9.4vw, calc(42 * var(--u))); margin-bottom: calc(26 * var(--u)); }
+.insidelab-ar #petunjuk .ar-steps { max-width: calc(255 * var(--u)); padding-left: calc(24 * var(--u)); font-size: calc(17 * var(--u)); line-height: 1.3; font-weight: 500; text-align: justify; color: #2f4e3a; }
+.insidelab-ar #petunjuk .ar-steps li { margin-bottom: 0; padding-left: calc(2 * var(--u)); }
+.insidelab-ar #petunjuk .card-actions { margin-top: 5vh; gap: calc(10 * var(--u)); }
 .insidelab-ar #petunjuk .ar-steps b { font-weight: 700; }
-.insidelab-ar #petunjuk .card-actions .ar-btn { width: 72%; min-height: 48px; }
+.insidelab-ar #petunjuk .card-actions .ar-btn { width: 72%; min-height: calc(48 * var(--u)); }
 .insidelab-ar #error-isi { color: #2f4e3a; }
 
 /* ---------- 3. scan AR ---------- */
@@ -120,103 +127,103 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 .insidelab-ar #ar a-scene { position: absolute; inset: 0; }
 .insidelab-ar .topbar {
   position: fixed; z-index: 10; left: 0; right: 0; top: 0;
-  display: flex; align-items: center; gap: 12px;
-  padding: max(14px, env(safe-area-inset-top)) 16px 0;
+  display: flex; align-items: center; gap: calc(12 * var(--u));
+  padding: max(calc(14 * var(--u)), env(safe-area-inset-top)) calc(16 * var(--u)) 0;
 }
 .insidelab-ar .name-chip {
-  flex: 1; display: flex; align-items: center; gap: 14px; min-width: 0;
-  background: #e4eef8; border: 4px solid #a8d1e6; border-radius: 999px; padding: 6px 18px 6px 6px;
+  flex: 1; display: flex; align-items: center; gap: calc(14 * var(--u)); min-width: 0;
+  background: #e4eef8; border: calc(4 * var(--u)) solid #a8d1e6; border-radius: 999px; padding: calc(6 * var(--u)) calc(18 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u));
 }
-.insidelab-ar .name-chip .ikon { width: 64px; height: 44px; border-radius: 999px; background: #c8ec7c; display: grid; place-items: center; flex: none; }
-.insidelab-ar .name-chip strong { font-size: 22px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.insidelab-ar .name-chip .ikon { width: calc(64 * var(--u)); height: calc(44 * var(--u)); border-radius: 999px; background: #c8ec7c; display: grid; place-items: center; flex: none; }
+.insidelab-ar .name-chip strong { font-size: calc(22 * var(--u)); font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .insidelab-ar .scan-guide { position: fixed; z-index: 5; inset: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.insidelab-ar .frame { position: relative; width: 82vw; max-width: 420px; aspect-ratio: 3 / 2; }
-.insidelab-ar .frame span { position: absolute; width: 30%; height: 30%; border: 3px solid #fff; border-radius: 0; }
-.insidelab-ar .frame span:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
-.insidelab-ar .frame span:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
-.insidelab-ar .frame span:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
-.insidelab-ar .frame span:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
-.insidelab-ar .scanline { position: absolute; left: 6%; right: 6%; height: 2px; background: linear-gradient(90deg, transparent, #a8d1e6, transparent); animation: scan 2.4s ease-in-out infinite; }
+.insidelab-ar .frame { position: relative; width: 82vw; max-width: calc(420 * var(--u)); aspect-ratio: 3 / 2; }
+.insidelab-ar .frame span { position: absolute; width: 30%; height: 30%; border: calc(3 * var(--u)) solid #fff; border-radius: 0; }
+.insidelab-ar .frame span:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: calc(14 * var(--u)); }
+.insidelab-ar .frame span:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: calc(14 * var(--u)); }
+.insidelab-ar .frame span:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: calc(14 * var(--u)); }
+.insidelab-ar .frame span:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: calc(14 * var(--u)); }
+.insidelab-ar .scanline { position: absolute; left: 6%; right: 6%; height: calc(2 * var(--u)); background: linear-gradient(90deg, transparent, #a8d1e6, transparent); animation: scan 2.4s ease-in-out infinite; }
 @keyframes scan { 0%,100% { top: 8%; } 50% { top: 92%; } }
-.insidelab-ar .scan-txt, .insidelab-ar .scan-tips { margin: 18px 24px 0; background: rgba(231,240,248,.9); color: var(--ink); border-radius: 999px; padding: 8px 16px; font-size: 15px; text-align: center; }
-.insidelab-ar .scan-tips { border-radius: 14px; font-size: 13px; }
+.insidelab-ar .scan-txt, .insidelab-ar .scan-tips { margin: calc(18 * var(--u)) calc(24 * var(--u)) 0; background: rgba(231,240,248,.9); color: var(--ink); border-radius: 999px; padding: calc(8 * var(--u)) calc(16 * var(--u)); font-size: calc(16 * var(--u)); text-align: center; }
+.insidelab-ar .scan-tips { border-radius: calc(14 * var(--u)); font-size: calc(14 * var(--u)); }
 
 .insidelab-ar .actions {
   position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-  padding: 0 16px max(22px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u));
+  padding: 0 calc(16 * var(--u)) max(calc(22 * var(--u)), env(safe-area-inset-bottom));
 }
-.insidelab-ar .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.insidelab-ar .chips { display: flex; gap: calc(8 * var(--u)); flex-wrap: wrap; justify-content: center; }
 .insidelab-ar .chip {
   border: 2px solid #a8d1e6; background: rgba(228,238,248,.92); color: var(--ink);
-  border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 500;
+  border-radius: 999px; padding: calc(8 * var(--u)) calc(14 * var(--u)); font-size: calc(15 * var(--u)); font-weight: 500;
 }
 .insidelab-ar .chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 .insidelab-ar .chip[data-act="anim"][aria-pressed="true"] { background: rgba(228,238,248,.92); color: var(--ink); border-color: #a8d1e6; }
 .insidelab-ar .link-pill {
   border: 0; background: #e8f0fa; color: #3a73c9; text-decoration: underline; text-underline-offset: 3px;
-  border-radius: 999px; padding: 14px 30px; font-size: 18px; font-weight: 500;
+  border-radius: 999px; padding: calc(14 * var(--u)) calc(30 * var(--u)); font-size: calc(18 * var(--u)); font-weight: 500;
   box-shadow: 0 4px 14px rgba(0,0,0,.12);
 }
 .insidelab-ar .ar-toast {
-  position: fixed; z-index: 20; left: 50%; top: 96px; transform: translateX(-50%);
-  background: rgba(31,74,87,.92); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 14px; white-space: nowrap;
+  position: fixed; z-index: 20; left: 50%; top: calc(96 * var(--u)); transform: translateX(-50%);
+  background: rgba(31,74,87,.92); color: #fff; padding: calc(8 * var(--u)) calc(16 * var(--u)); border-radius: 999px; font-size: calc(15 * var(--u)); white-space: nowrap;
 }
 
 /* panel alur proses */
 .insidelab-ar .sheet {
   position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; max-height: 58vh;
-  background: var(--bg); border-radius: 28px 28px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25);
+  background: var(--bg); border-radius: calc(28 * var(--u)) calc(28 * var(--u)) 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25);
   display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom);
 }
-.insidelab-ar .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 6px; }
-.insidelab-ar .sheet-head h3 { margin: 0; font-size: 19px; color: var(--ink); }
-.insidelab-ar .x { border: 0; background: #dfe8f2; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; color: var(--ink); }
-.insidelab-ar .sheet-body { overflow-y: auto; padding: 4px 20px 16px; }
-.insidelab-ar .flow { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.insidelab-ar .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: calc(16 * var(--u)) calc(20 * var(--u)) calc(6 * var(--u)); }
+.insidelab-ar .sheet-head h3 { margin: 0; font-size: calc(19 * var(--u)); color: var(--ink); }
+.insidelab-ar .x { border: 0; background: #dfe8f2; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; font-size: calc(22 * var(--u)); color: var(--ink); }
+.insidelab-ar .sheet-body { overflow-y: auto; padding: calc(4 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u)); }
+.insidelab-ar .flow { list-style: none; margin: 0; padding: 0; display: flex; gap: calc(8 * var(--u)); overflow-x: auto; padding-bottom: calc(6 * var(--u)); }
 .insidelab-ar .flow button {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 104px;
-  border: 2px solid #dfe8f2; background: #fff; border-radius: 16px; padding: 8px 10px; text-align: left; color: var(--ink);
+  display: flex; flex-direction: column; align-items: flex-start; gap: calc(2 * var(--u)); min-width: calc(104 * var(--u));
+  border: 2px solid #dfe8f2; background: #fff; border-radius: calc(16 * var(--u)); padding: calc(8 * var(--u)) calc(10 * var(--u)); text-align: left; color: var(--ink);
 }
 .insidelab-ar .flow button.on { border-color: var(--blue); background: #e3edfd; }
-.insidelab-ar .flow .no { font-size: 12px; font-weight: 700; color: var(--blue); }
-.insidelab-ar .flow .lbl { font-size: 14px; font-weight: 500; }
-.insidelab-ar .flow .tahap { font-size: 11px; color: var(--muted); }
-.insidelab-ar .diag-detail { margin: 10px 0 12px; font-size: 15px; line-height: 1.45; color: #2f4e3a; min-height: 3em; }
-.insidelab-ar .row { display: flex; gap: 10px; justify-content: center; }
+.insidelab-ar .flow .no { font-size: calc(13 * var(--u)); font-weight: 700; color: var(--blue); }
+.insidelab-ar .flow .lbl { font-size: calc(15 * var(--u)); font-weight: 500; }
+.insidelab-ar .flow .tahap { font-size: calc(13 * var(--u)); color: var(--muted); }
+.insidelab-ar .diag-detail { margin: calc(10 * var(--u)) 0 calc(12 * var(--u)); font-size: calc(16 * var(--u)); line-height: 1.45; color: #2f4e3a; min-height: 3em; }
+.insidelab-ar .row { display: flex; gap: calc(10 * var(--u)); justify-content: center; }
 .insidelab-ar .sheet-modul { max-height: 40vh; }
 .insidelab-ar #sheet-diagram { max-height: 46vh; }
-.insidelab-ar .mod-langkah { margin: 4px 0 0; display: inline-block; background: #ffe9d4; color: #b4540a; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; }
+.insidelab-ar .mod-langkah { margin: calc(4 * var(--u)) 0 0; display: inline-block; background: #ffe9d4; color: #b4540a; border-radius: 999px; padding: calc(4 * var(--u)) calc(12 * var(--u)); font-size: calc(14 * var(--u)); font-weight: 700; }
 
 /* ---------- 4. detail ---------- */
 .insidelab-ar #detail { z-index: 25; }
-.insidelab-ar .dt-wrap { max-width: 480px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 22px max(26px, env(safe-area-inset-bottom)); }
-.insidelab-ar .dt-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: 72px; }
+.insidelab-ar .dt-wrap { max-width: calc(480 * var(--u)); margin: 0 auto; padding: max(calc(18 * var(--u)), env(safe-area-inset-top)) calc(22 * var(--u)) max(calc(26 * var(--u)), env(safe-area-inset-bottom)); }
+.insidelab-ar .dt-head { position: relative; display: flex; align-items: center; justify-content: center; min-height: calc(72 * var(--u)); }
 .insidelab-ar .dt-head .btn-round { position: absolute; left: 0; }
-.insidelab-ar .dt-head h2 { margin: 0; font-size: 40px; font-weight: 700; color: var(--ink); }
-.insidelab-ar .dt-gambar { margin: 22px 0 0; background: #fff; border: 12px solid var(--blue); border-radius: 30px; padding: 8px; overflow: hidden; }
-.insidelab-ar .dt-gambar img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; border-radius: 16px; }
-.insidelab-ar .dt-gambar figcaption { padding: 8px 6px 2px; font-size: 11px; line-height: 1.4; text-align: center; color: var(--muted); }
+.insidelab-ar .dt-head h2 { margin: 0; font-size: calc(40 * var(--u)); font-weight: 700; color: var(--ink); }
+.insidelab-ar .dt-gambar { margin: calc(22 * var(--u)) 0 0; background: #fff; border: calc(12 * var(--u)) solid var(--blue); border-radius: calc(30 * var(--u)); padding: calc(8 * var(--u)); overflow: hidden; }
+.insidelab-ar .dt-gambar img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: contain; border-radius: calc(16 * var(--u)); }
+.insidelab-ar .dt-gambar figcaption { padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u)); font-size: calc(13 * var(--u)); line-height: 1.4; text-align: center; color: var(--muted); }
 .insidelab-ar .dt-gambar figcaption a { color: inherit; text-decoration: underline; }
-.insidelab-ar .dt-nama { margin: 18px 0 0; text-align: center; font-size: 44px; font-weight: 700; color: var(--ink); }
-.insidelab-ar .dt-panjang { margin: 2px 0 0; text-align: center; color: var(--muted); font-size: 15px; }
-.insidelab-ar .dt-lokasi { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px 0 0; font-size: 22px; color: #7f97a5; }
-.insidelab-ar .dt-wrap hr { border: 0; border-top: 1.5px solid #dbe5ef; margin: 22px 0 20px; }
-.insidelab-ar .ar-timeline { list-style: none; margin: 0 0 28px; padding: 0; position: relative; }
-.insidelab-ar .ar-timeline::before { content: ""; position: absolute; left: 22px; top: 20px; bottom: 10px; width: 2px; background: #fff; }
-.insidelab-ar .ar-timeline > li { position: relative; padding: 0 0 28px 72px; }
+.insidelab-ar .dt-nama { margin: calc(18 * var(--u)) 0 0; text-align: center; font-size: calc(44 * var(--u)); font-weight: 700; color: var(--ink); }
+.insidelab-ar .dt-panjang { margin: calc(2 * var(--u)) 0 0; text-align: center; color: var(--muted); font-size: calc(16 * var(--u)); }
+.insidelab-ar .dt-lokasi { display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--u)); margin: calc(14 * var(--u)) 0 0; font-size: calc(22 * var(--u)); color: #7f97a5; }
+.insidelab-ar .dt-wrap hr { border: 0; border-top: 1.5px solid #dbe5ef; margin: calc(22 * var(--u)) 0 calc(20 * var(--u)); }
+.insidelab-ar .ar-timeline { list-style: none; margin: 0 0 calc(28 * var(--u)); padding: 0; position: relative; }
+.insidelab-ar .ar-timeline::before { content: ""; position: absolute; left: calc(22 * var(--u)); top: calc(20 * var(--u)); bottom: calc(10 * var(--u)); width: calc(2 * var(--u)); background: #fff; }
+.insidelab-ar .ar-timeline > li { position: relative; padding: 0 0 calc(28 * var(--u)) calc(72 * var(--u)); }
 .insidelab-ar .ar-timeline .dot {
-  position: absolute; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%;
+  position: absolute; left: 0; top: 0; width: calc(46 * var(--u)); height: calc(46 * var(--u)); border-radius: 50%;
   background: #f5f9fd; box-shadow: 0 3px 10px rgba(30, 80, 140, .12); display: grid; place-items: center;
 }
-.insidelab-ar .ar-timeline .dot::after { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--c, var(--blue)); }
-.insidelab-ar .ar-timeline h3 { margin: 6px 0 6px; font-size: 24px; font-weight: 500; color: var(--ink); }
-.insidelab-ar .ar-timeline p { margin: 0 0 8px; font-size: 16px; line-height: 1.5; color: #6b8290; }
-.insidelab-ar .ar-timeline ol { margin: 6px 0 0; padding-left: 20px; color: #6b8290; font-size: 15px; line-height: 1.5; }
-.insidelab-ar .ar-timeline ol li { margin-bottom: 8px; }
+.insidelab-ar .ar-timeline .dot::after { content: ""; width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: 50%; background: var(--c, var(--blue)); }
+.insidelab-ar .ar-timeline h3 { margin: calc(6 * var(--u)) 0 calc(6 * var(--u)); font-size: calc(24 * var(--u)); font-weight: 500; color: var(--ink); }
+.insidelab-ar .ar-timeline p { margin: 0 0 calc(8 * var(--u)); font-size: calc(16 * var(--u)); line-height: 1.5; color: #6b8290; }
+.insidelab-ar .ar-timeline ol { margin: calc(6 * var(--u)) 0 0; padding-left: calc(20 * var(--u)); color: #6b8290; font-size: calc(16 * var(--u)); line-height: 1.5; }
+.insidelab-ar .ar-timeline ol li { margin-bottom: calc(8 * var(--u)); }
 .insidelab-ar .ar-timeline ol b { color: var(--ink); font-weight: 500; }
-.insidelab-ar .cek { color: var(--orange); font-size: 12px; font-weight: 700; }
+.insidelab-ar .cek { color: var(--orange); font-size: calc(13 * var(--u)); font-weight: 700; }
 
 /* sembunyikan tombol VR/AR bawaan A-Frame (cadangan selain vr-mode-ui="enabled: false") */
 .insidelab-ar .a-enter-vr, .insidelab-ar .a-enter-ar, .insidelab-ar .a-enter-vr-button, .insidelab-ar .a-enter-ar-button, .insidelab-ar .a-orientation-modal { display: none !important; }
@@ -227,3 +234,34 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 .insidelab-ar ul.ar-steps { list-style: disc; }
 .insidelab-ar .sheet-head h3 { font-weight: 700; }
 .insidelab-ar #ar-scene-host { position: absolute; inset: 0; }
+
+/* ---------- lebar tampilan & layar pendek/lebar ---------- */
+/* Panel, bar atas, dan tombol aksi dibatasi selebar HP lalu ditaruh di tengah (tablet, laptop, HP mendatar) */
+.insidelab-ar .topbar, .insidelab-ar .actions, .insidelab-ar .sheet { max-width: var(--lebar); margin-left: auto; margin-right: auto; }
+/* Pesan panjang turun baris, tidak lewat tepi layar */
+.insidelab-ar .ar-toast { width: max-content; max-width: calc(100vw - 32 * var(--u)); white-space: normal; text-align: center; border-radius: calc(20 * var(--u)); }
+/* Layar pendek: isi bisa digulir, tombol tidak terpotong */
+.insidelab-ar #onboard, .insidelab-ar #petunjuk, .insidelab-ar #error { overflow: hidden auto; }
+.insidelab-ar .ob-wrap { margin: auto; min-height: calc(560 * var(--u)); }
+.insidelab-ar .screen .ar-card { margin: auto; }
+.insidelab-ar .orn { position: fixed; }
+/* Ikon ikut ukuran layar (atribut width/height di TSX = ukuran normal) */
+.insidelab-ar .btn-round.ar-glass svg { width: calc(22 * var(--u)); height: auto; }
+.insidelab-ar .btn-round.soft svg { width: calc(26 * var(--u)); height: auto; }
+.insidelab-ar .name-chip .ikon svg, .insidelab-ar .dt-lokasi svg { width: calc(30 * var(--u)); height: auto; flex: none; }
+/* Tombol di panel selalu kelihatan walau penjelasannya panjang dan perlu digulir */
+.insidelab-ar .sheet-body { padding-bottom: 0; }
+.insidelab-ar .sheet-body .row { position: sticky; bottom: 0; background: var(--bg); padding: calc(8 * var(--u)) 0 calc(16 * var(--u)); }
+/* Layar pendek (mis. HP 360x640, laptop, HP mendatar): jarak dirapatkan, ukuran teks tetap */
+@media (min-aspect-ratio: 1/2) {
+  .insidelab-ar .ob-maskot { max-height: 82%; }
+  .insidelab-ar .ob-logo { width: calc(84 * var(--u)); height: calc(84 * var(--u)); margin-top: 1vh; }
+  .insidelab-ar #petunjuk .ar-card { padding: calc(24 * var(--u)) calc(22 * var(--u)) calc(20 * var(--u)); }
+  .insidelab-ar #petunjuk .grad { margin-bottom: calc(14 * var(--u)); }
+  .insidelab-ar #petunjuk .ar-steps { margin-bottom: 0; }
+  .insidelab-ar #petunjuk .card-actions { margin-top: calc(18 * var(--u)); }
+  .insidelab-ar #sheet-diagram { max-height: 54vh; }
+}
+@media (max-height: 500px) {
+  .insidelab-ar #sheet-diagram, .insidelab-ar .sheet-modul { max-height: 72vh; }
+}
