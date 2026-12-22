@@ -256,13 +256,9 @@ const arConfig = {
       namaPanjang: "Inductively Coupled Plasma – Mass Spectrometry",
       kategori: "Instrumen analisis kimia",
       lokasi: "Laboratorium [CEK AHLI: nama ruang]",
-      gambar: `${GAMBAR}/img_026_icpms-diagram.webp`,
-      // Diagram berlisensi CC BY 4.0: `sumberGambar` WAJIB tetap tampil di bawah gambar (syarat lisensi).
-      sumberGambar: {
-        teks: "Sumber: Clases & Gonzalez de Vega (2022), Anal Bioanal Chem, Gambar 1 (CC BY 4.0), diberi tepi putih dan diubah ke WebP",
-        url: "https://doi.org/10.1007/s00216-022-04259-1",
-        lisensi: "https://creativecommons.org/licenses/by/4.0/",
-      },
+      // Ilustrasi buatan sendiri (postcard-ar/design/source/icpms_alur_gen.py), jadi tidak perlu `sumberGambar`.
+      // Nomor 1-11 di gambar = urutan `diagram.langkah` di bawah. Kalau langkah berubah, gambarnya ikut diubah.
+      gambar: `${GAMBAR}/img_028_icpms-alur.webp`,
       // Sumber isi (yang tidak bertanda [CEK AHLI] sudah dicocokkan ke sumber ini):
       // - Wilschefski & Baxter 2019, Clin Biochem Rev (PMC6719745): bagian alat & cara kerja
       // - Clases & Gonzalez de Vega 2022, doi 10.1007/s00216-022-04259-1: plasma, sel tumbukan, quadrupole
@@ -344,7 +340,7 @@ const arConfig = {
         { part: "ICP_Unit", nama: "Unit utama ICP-MS",
           isi: "Badan alat yang melindungi ruang plasma dan spektrometer massa di dalamnya. Pintunya terbuka di animasi supaya isi alat kelihatan. [CEK AHLI: susunan bagian dalam disederhanakan]" },
         { part: "MS_Cones", nama: "Sampler cone & skimmer cone", langkah: "cone",
-          isi: "Sepasang kerucut nikel atau platina yang memisahkan plasma dari ruang hampa udara. Lubangnya hanya sekitar 1 mm dan 0,45 mm." },
+          isi: "Sepasang kerucut nikel atau platina yang memisahkan plasma dari ruang hampa udara. Lubangnya hanya sekitar 1 mm dan 0,5 mm." },
         { part: "MS_IonLens", nama: "Lensa ion", langkah: "lensa",
           isi: "Sekumpulan lensa elektrostatis di belakang cone. Tugasnya mengarahkan ion dan menahan cahaya plasma supaya tidak sampai ke detektor." },
         { part: "MS_CollisionCell", nama: "Sel tumbukan", langkah: "sel",
