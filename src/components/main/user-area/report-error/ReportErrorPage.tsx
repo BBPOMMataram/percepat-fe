@@ -665,7 +665,8 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                         item.status !== "open" ||
                                         Boolean(item.admin_note && item.admin_note.trim() !== "") ||
                                         hasFollowUp;
-                                    const canModify = isOwner && !isResponded;
+                                    const canEdit = isOwner && item.status !== "resolved";
+                                    const canDelete = isOwner && !isResponded;
                                     const canFollowUp = isOwner && item.status === "resolved";
 
                                     return (
@@ -744,26 +745,28 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                                 {formatDateTime(item.created_at)}
                                             </td>
                                             <td className="px-4 py-3.5 text-center">
-                                                {canModify ? (
+                                                {canEdit ? (
                                                     <div className="inline-flex items-center gap-1.5">
                                                         <button
                                                             type="button"
                                                             onClick={() => openEditModal(item)}
                                                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-[#005baa]/40 hover:bg-blue-50/60 hover:text-[#005baa] transition cursor-pointer"
-                                                            title="Edit laporan"
+                                                            title="Edit laporan / tambah keluhan atau foto"
                                                         >
                                                             <Pencil className="h-3.5 w-3.5" />
                                                             <span>Edit</span>
                                                         </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setDeleteTarget(item)}
-                                                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                                                            title="Hapus laporan"
-                                                        >
-                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                            <span>Hapus</span>
-                                                        </button>
+                                                        {canDelete && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setDeleteTarget(item)}
+                                                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                                                                title="Hapus laporan"
+                                                            >
+                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                                <span>Hapus</span>
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 ) : canFollowUp ? (
                                                     <button
