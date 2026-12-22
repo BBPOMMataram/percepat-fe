@@ -69,7 +69,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     anim: true,         // animasi glTF diputar?
     tipsTimer: null,
     started: false,
-    ikut: {},           // id -> { el, target, sudahAda, hilangSejak }  (model yang mengikuti postcard dengan halus)
+    ikut: {},           // id -> { el, target, sudahAda, hilangSejak, ... }  (model yang mengikuti postcard dengan halus)
     kunci: false,       // kunci posisi model di layar
     fokus: null,        // { md, mod, cfg } modul yang sedang difokuskan
     fokusT: 0,          // 0 = normal, 1 = fokus penuh (dianimasikan)
@@ -220,10 +220,10 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     ikut.appendChild(pose);
     scene.appendChild(target);
     scene.appendChild(ikut);
-    state.ikut[m.id] = { el: ikut, target, pose, model, skala: s, sudahAda: false, hilangSejak: 0 };
+    state.ikut[m.id] = { el: ikut, target, pose, spin, model, skala: s, sudahAda: false, hilangSejak: 0, bacaanBaru: false };
+    target.addEventListener("targetUpdate", () => (state.ikut[m.id].bacaanBaru = true));
 
     target.addEventListener("targetFound", () => onFound(m));
-    target.addEventListener("targetLost", () => onLost(m));
 
     preload.selesai++;
     updatePreload();
@@ -249,6 +249,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
         emissiveIntensity: o.material.emissiveIntensity,
         opacity: o.material.opacity,
         transparent: o.material.transparent,
+        depthWrite: o.material.depthWrite,
       });
     });
     // "parts" = anak langsung yang bernama (dipakai untuk efek bongkar)
@@ -452,7 +453,8 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
       mat.transparent = awalan && !kena ? true : x.transparent;
       // Bagian yang aslinya bening (kaca, tabung vakum) jangan sampai jadi lebih pekat dan menutupi isinya
       mat.opacity = awalan && !kena ? Math.min(redup, x.opacity) : x.opacity;
-      mat.depthWrite = !(awalan && !kena);
+      // Bagian padat yang diredupkan tetap menutupi bagian di belakangnya, supaya badan alat tidak terlihat tembus dan berantakan
+      mat.depthWrite = x.depthWrite && !(awalan && !kena && (x.transparent || redup < 0.5));
       mat.needsUpdate = true;
     });
     if (awalan && !ketemu) toast("Bagian ini belum ditandai di model 3D");
@@ -519,6 +521,8 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     $("#scan-guide").hidden = false;
     $("#chip-nama").textContent = "Cari postcard…";
     kameraMenyala = new Promise((r) => ["arReady", "arError"].forEach((e) => scene.addEventListener(e, r, { once: true })));
+    // Bacaan yang telat dari sesi sebelumnya dihapus, supaya postcard terdeteksi dari awal lagi
+    Object.values(state.ikut).forEach((k) => { k.sudahAda = false; k.target.object3D.visible = false; });
     scene.systems["mindar-image-system"].start();
     state.started = true;
     aturTombolMulai(false);
@@ -539,6 +543,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     state.kunci = false; aturTombolKunci();
     // Target MindAR juga ditandai "tidak terlihat". Kalau tidak, postcard tidak terdeteksi lagi saat Mulai ditekan ulang.
     Object.values(state.ikut).forEach((k) => { k.sudahAda = false; k.el.object3D.visible = false; k.target.object3D.visible = false; });
+    aturUlang(true);
     ["#topbar", "#scan-guide", "#actions", "#sheet-diagram", "#sheet-modul", "#detail", "#scan-tips"].forEach((s) => ($(s).hidden = true));
     tampil("#petunjuk");
   }
@@ -580,12 +585,14 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   /* 7. Target ditemukan / hilang                                        */
   /* ------------------------------------------------------------------ */
   function onFound(m) {
+    if (!state.started) return; // bacaan terakhir yang telat datang setelah kamera dimatikan
     // Posisi dikunci & postcard lain ikut tertangkap kamera (mis. orang lain sedang scan): abaikan
-    if (state.kunci && state.aktif && state.aktif.id !== m.id) return;
+    // Begitu juga saat panel terbuka: yang sedang dibaca jangan tiba-tiba berganti alat
+    if ((state.kunci || panelTerbuka()) && state.aktif && state.aktif.id !== m.id) return;
     clearTimeout(state.tipsTimer);
     $("#scan-guide").hidden = true;
     $("#scan-tips").hidden = true;
-    if (!state.aktif || state.aktif.id !== m.id) isiKonten(m);
+    if (!state.aktif || state.aktif.id !== m.id) { isiKonten(m); aturUlang(true); }
     state.aktif = m;
     $("#chip-nama").textContent = m.nama;
     $("#actions").hidden = false;
@@ -598,10 +605,19 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     }
   }
 
+  // Dipanggil saat model benar-benar disembunyikan (bacaPostcard), bukan tiap kali deteksi terputus sekejap
   function onLost() {
-    if (state.kunci) return; // posisi dikunci: model tetap tampil
     $("#scan-guide").hidden = false;
     toast("Postcard tidak terlihat, arahkan kamera lagi");
+  }
+
+  // Setelah kunci dilepas / panel ditutup: cocokkan lagi dengan postcard yang benar-benar terlihat kamera
+  function cekPostcard() {
+    if (!state.started || !state.aktif || state.kunci) return;
+    const terlihat = (id) => state.ikut[id] && state.ikut[id].target.object3D.visible;
+    if (terlihat(state.aktif.id)) return;
+    const lain = CFG.markers.find((m) => terlihat(m.id));
+    if (lain) onFound(lain);
   }
 
   // Teks dengan penanda [CEK AHLI] diberi warna oranye supaya mudah dicek
@@ -719,9 +735,9 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
       state.kunci = !state.kunci;
       aturTombolKunci();
       toast(state.kunci ? "Posisi dikunci. HP boleh digeser, model tetap diam" : "Kunci dilepas, model ikut postcard lagi");
-      const k = state.aktif && state.ikut[state.aktif.id];
-      if (!state.kunci && k && !k.target.object3D.visible) onLost();
+      cekPostcard();
     }
+    if (act === "reset") aturUlang();
     if (act === "bongkar") {
       state.bongkar = !state.bongkar;
       b.setAttribute("aria-pressed", state.bongkar);
@@ -789,42 +805,75 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   /* ------------------------------------------------------------------ */
   /* 9. Putar (otomatis & geser jari) + Bongkar (fase lanjut, eksperimen) */
   /* ------------------------------------------------------------------ */
-  let drag = null, tekan = null;
+  // `mau` = nilai yang diminta jari, `kini` = yang tampil (mengejar `mau` dengan halus).
+  //   ry/rx = putar kiri-kanan / atas-bawah (radian), z = zoom, u/v = geser (satuan layar, lihat bagian 10)
+  const NORMAL = { ry: 0, rx: 0, z: 1, u: 0, v: 0 };
+  const mau = { ...NORMAL }, kini = { ...NORMAL };
+  const G = Object.assign({ putarPerPx: 0.007, miringMaks: 35, zoomMin: 0.5, zoomMaks: 3 }, CFG.app.gerak);
+
+  // Kembalikan putaran / zoom / geseran jari ke awal. langsung = tanpa animasi
+  function aturUlang(langsung) {
+    const putaran = Math.PI * 2;
+    kini.ry -= Math.round(kini.ry / putaran) * putaran; // pulang lewat arah terdekat
+    Object.assign(mau, NORMAL);
+    if (langsung) Object.assign(kini, NORMAL);
+  }
+
   const canvasEl = () => scene.canvas;
+  const jari = new Map(); // pointerId -> { x, y }
+  let tekan = null;       // { x, y, t, geser } ketukan / geseran satu jari
+  let cubit = null;       // { d, x, y } jarak & titik tengah dua jari
+  const duaJari = () => {
+    const [a, b] = [...jari.values()];
+    return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
   window.addEventListener("pointerdown", (e) => {
     if (e.target !== canvasEl()) return;
-    drag = e.clientX;
-    tekan = { x: e.clientX, y: e.clientY, t: performance.now() };
-  }, sig);
-  window.addEventListener("pointerup", (e) => {
-    // Ketukan singkat (bukan geser) -> cek bagian alat yang diketuk
-    if (tekan && !pinch && Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 12 && performance.now() - tekan.t < 500) {
-      ketuk(e.clientX, e.clientY);
-    }
-    tekan = null;
+    jari.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    tekan = jari.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), geser: false } : null;
+    cubit = jari.size === 2 ? duaJari() : null;
   }, sig);
   window.addEventListener("pointermove", (e) => {
-    if (drag === null || pinch) return;
-    putarSemua((e.clientX - drag) * 0.01);
-    drag = e.clientX;
+    const j = jari.get(e.pointerId);
+    if (!j) return;
+    const dx = e.clientX - j.x, dy = e.clientY - j.y;
+    if (jari.size === 1 && tekan && !tekan.geser) {
+      // Jari yang sedikit bergerak saat mengetuk belum dihitung sebagai geseran
+      if (Math.hypot(e.clientX - tekan.x, e.clientY - tekan.y) < 10) return;
+      tekan.geser = true;
+      j.x = e.clientX; j.y = e.clientY;
+      return;
+    }
+    j.x = e.clientX; j.y = e.clientY;
+    if (jari.size === 1 && tekan) {
+      const batas = THREE.MathUtils.degToRad(G.miringMaks);
+      mau.ry += dx * G.putarPerPx;
+      mau.rx = THREE.MathUtils.clamp(mau.rx + dy * G.putarPerPx, -batas, batas);
+    } else if (jari.size === 2 && cubit) {
+      const c = duaJari(), L = lensa();
+      mau.z = THREE.MathUtils.clamp(mau.z * c.d / cubit.d, G.zoomMin, G.zoomMaks);
+      mau.u = THREE.MathUtils.clamp(mau.u + (c.x - cubit.x) * L.perPx, -L.tx, L.tx);
+      mau.v = THREE.MathUtils.clamp(mau.v - (c.y - cubit.y) * L.perPx, -L.ty, L.ty);
+      cubit = c;
+    }
   }, sig);
-  window.addEventListener("pointerup", () => (drag = null), sig);
+  function jariLepas(e) {
+    if (!jari.delete(e.pointerId)) return;
+    // Ketukan singkat (bukan geser) -> cek bagian alat yang diketuk
+    if (e.type === "pointerup" && tekan && !tekan.geser && performance.now() - tekan.t < 500) ketuk(e.clientX, e.clientY);
+    tekan = null; // sisa satu jari setelah cubit tidak ikut memutar model
+    cubit = jari.size === 2 ? duaJari() : null;
+  }
+  window.addEventListener("pointerup", jariLepas, sig);
+  window.addEventListener("pointercancel", jariLepas, sig);
 
-  // Cubit 2 jari (pinch) untuk perbesar / perkecil model (0,5x sampai 3x)
-  let pinch = null, zoom = 1;
-  const jarak = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  window.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 2) { pinch = { d: jarak(e.touches), z: zoom }; drag = null; }
-  }, { passive: true, ...sig });
-  window.addEventListener("touchmove", (e) => {
-    if (!pinch || e.touches.length !== 2) return;
-    zoom = Math.max(0.5, Math.min(3, pinch.z * jarak(e.touches) / pinch.d));
-    root.querySelectorAll(".spin").forEach((s) => s.object3D.scale.setScalar(zoom));
-  }, { passive: true, ...sig });
-  window.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; }, sig);
-
-  function putarSemua(rad) {
-    root.querySelectorAll(".spin").forEach((s) => (s.object3D.rotation.y += rad));
+  function gerakJari(dt) {
+    if (state.putar && !panelTerbuka() && !jari.size) mau.ry += dt * 0.6;
+    const f = 1 - Math.exp(-dt * 16);
+    Object.keys(kini).forEach((n) => (kini[n] += (mau[n] - kini[n]) * f));
+    const diubah = !state.putar && Object.keys(NORMAL).some((n) => Math.abs(mau[n] - NORMAL[n]) > 0.03);
+    const b = root.querySelector('[data-act="reset"]');
+    if (b.hidden === diubah) b.hidden = !diubah;
   }
 
   const tmpBox = new THREE.Box3();
@@ -835,12 +884,12 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
     if (mati) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (state.putar) putarSemua(dt * 0.6);
+    gerakJari(dt);
     if (state.anim) Object.values(state.models).forEach((md) => md.mixer && md.mixer.update(dt));
-    ikutiPostcard(dt, now);
-    angkatModel(dt);
+    bacaPostcard(dt, now);
     animasiFokus(dt);
     zoomAlur(dt);
+    tempatkanModel(dt);
     Object.values(state.models).forEach((md) => {
       const a = md.alur;
       if (!a || !a.grup.visible) return;
@@ -870,63 +919,208 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
   rafId = requestAnimationFrame(loop);
 
   /* ------------------------------------------------------------------ */
-  /* 10. Anti tremor: model mengejar pose postcard dengan halus          */
+  /* 10. Letak model: stabil, dan selalu di area layar yang terlihat      */
+  /*                                                                      */
+  /*  a. bacaPostcard   : hasil MindAR -> bacaan ngawur dibuang, getaran   */
+  /*                      kecil diredam                                   */
+  /*  b. tempatkanModel : tanpa panel = ikut postcard, tapi tidak boleh    */
+  /*                      keluar layar. Panel terbuka = diam di tengah     */
+  /*                      area yang tidak tertutup panel                  */
+  /*                                                                      */
+  /*  Letak di layar memakai u = x / jarak dan v = y / jarak dari kamera  */
+  /*  (tengah layar = 0), jadi tidak terpengaruh jauh-dekatnya postcard.   */
   /* ------------------------------------------------------------------ */
+  const S = Object.assign({
+    responsif: 7, responsifSudut: 3, zonaDiam: 0.012, zonaDiamSudut: 2,
+    lompatPosisi: 0.2, lompatSudut: 15, lompatFrame: 3, ikutMiring: 0.5, tahanHilangMs: 1500,
+  }, CFG.app.stabil);
+  const SUMBU_Z = new THREE.Vector3(0, 0, 1);
+  const Q_NOL = new THREE.Quaternion();
   const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
-  function ikutiPostcard(dt, now) {
-    const S = CFG.app.stabil || {};
-    const zona = S.zonaDiam ?? 0.006, zonaSdt = S.zonaDiamSudut ?? 0.6;
+  const _n = new THREE.Vector3(), _e = new THREE.Euler();
+
+  const panelTerbuka = () => ["#sheet-diagram", "#sheet-modul", "#detail"].some((x) => !$(x).hidden);
+
+  function lensa() {
+    const cam = scene.camera, r = canvasEl().getBoundingClientRect();
+    const ty = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    return { r, ty, tx: ty * cam.aspect, perPx: (2 * ty) / (r.height || 1) };
+  }
+
+  const sudut = (a, b) => THREE.MathUtils.radToDeg(a.angleTo(b));
+  const beda = (a, b) => Math.max(Math.hypot(a.u - b.u, a.v - b.v) / b.lebar, Math.abs(Math.log(a.lebar / b.lebar)));
+
+  // Saring bacaan yang tiba-tiba melompat (blur, pantulan, sudut sulit). Baru dipercaya kalau
+  // beberapa bacaan berturut-turut sepakat. Posisi dan kemiringan disaring terpisah,
+  // karena posisi biasanya tetap benar walau kemiringannya salah baca.
+  function saring(k, nama, baru, melompat) {
+    const c = k.calon[nama];
+    if (!melompat(baru, k.terima[nama])) { k.terima[nama] = baru; k.calon[nama] = null; return; }
+    const n = c && !melompat(baru, c.nilai) ? c.n + 1 : 1;
+    k.calon[nama] = { nilai: baru, n };
+    if (n >= S.lompatFrame) { k.terima[nama] = baru; k.calon[nama] = null; }
+  }
+
+  function bacaPostcard(dt, now) {
     Object.entries(state.ikut).forEach(([id, k]) => {
       const o = k.el.object3D, t = k.target.object3D;
-      if (!o || !t) return;
-      if (state.kunci && o.visible) return; // dikunci: diam di tempat walau postcard sudah tidak terlihat
-      if (state.kunci && state.aktif && state.aktif.id !== id) return; // postcard lain tidak dimunculkan saat dikunci
-      if (t.visible) {
-        t.matrix.decompose(_p, _q, _s);
-        k.hilangSejak = 0;
-        if (!k.sudahAda) {
-          o.position.copy(_p); o.quaternion.copy(_q); o.scale.copy(_s);
-          k.sudahAda = true;
-        } else {
-          const lebar = _s.x || 1;
-          const dPos = o.position.distanceTo(_p) / lebar;          // dalam satuan lebar postcard
-          const dSdt = THREE.MathUtils.radToDeg(o.quaternion.angleTo(_q));
-          // Gerakan besar dikejar lebih cepat, getaran kecil diredam kuat (zona diam lunak)
-          const cepat = dPos > 0.08 || dSdt > 8 ? 2.5 : 1;
-          const a = 1 - Math.exp(-dt * (S.responsif || 10) * cepat);
-          const fPos = dPos < zona ? (dPos / zona) ** 2 : 1;
-          const fSdt = dSdt < zonaSdt ? (dSdt / zonaSdt) ** 2 : 1;
-          o.position.lerp(_p, a * fPos);
-          o.quaternion.slerp(_q, a * fSdt);
-          o.scale.lerp(_s, a);
-        }
-        o.visible = true;
-      } else if (k.sudahAda) {
-        if (!k.hilangSejak) k.hilangSejak = now;
-        if (now - k.hilangSejak > (S.tahanHilangMs ?? 600)) { o.visible = false; k.sudahAda = false; }
+      if (!state.aktif || state.aktif.id !== id) { o.visible = false; k.sudahAda = false; return; }
+      if (state.kunci && k.sudahAda) return; // dikunci: diam di tempat walau postcard sudah tidak terlihat
+      if (!t.visible) {
+        if (!k.sudahAda) return;
+        if (!k.hilangSejak || panelTerbuka()) k.hilangSejak = now;
+        if (now - k.hilangSejak > S.tahanHilangMs) { o.visible = false; k.sudahAda = false; onLost(); }
+        return;
       }
+      k.hilangSejak = 0;
+      if (k.bacaanBaru) {
+        k.bacaanBaru = false;
+        t.matrix.decompose(_p, _q, _s);
+        const jarakKamera = -_p.z;
+        _n.copy(SUMBU_Z).applyQuaternion(_q);
+        if (jarakKamera > 0 && _n.z > 0.2) { // postcard di belakang kamera / nyaris dari samping: pasti salah baca
+          const letak = { u: _p.x / jarakKamera, v: _p.y / jarakKamera, lebar: _s.x / jarakKamera };
+          const arah = _q.clone();
+          if (!k.sudahAda) {
+            k.unit = _s.x;
+            k.terima = { letak, arah };
+            k.calon = {};
+            k.halus = { ...letak, q: arah.clone() };
+            k.sudahAda = true;
+          } else {
+            saring(k, "letak", letak, (a, b) => beda(a, b) > S.lompatPosisi);
+            saring(k, "arah", arah, (a, b) => sudut(a, b) > S.lompatSudut);
+          }
+        }
+      }
+      if (!k.sudahAda) return;
+      // Zona diam: selama selisihnya di bawah batas, model benar-benar diam. Lewat batas, yang dikejar
+      // hanya kelebihannya, jadi tidak ada sentakan saat mulai / berhenti bergerak.
+      const h = k.halus, { letak, arah } = k.terima;
+      const lebih = (d, zona) => (d > zona ? (d - zona) / d : 0);
+      const du = letak.u - h.u, dv = letak.v - h.v, jauh = Math.hypot(du, dv) / h.lebar;
+      const fp = lebih(jauh, S.zonaDiam) * (1 - Math.exp(-dt * S.responsif * (1 + Math.min(3, jauh * 12))));
+      h.u += du * fp; h.v += dv * fp;
+      const dl = Math.log(letak.lebar / h.lebar);
+      h.lebar *= Math.exp(dl * lebih(Math.abs(dl), S.zonaDiam * 2) * (1 - Math.exp(-dt * S.responsif)));
+      const ds = sudut(h.q, arah);
+      h.q.slerp(arah, lebih(ds, S.zonaDiamSudut) * (1 - Math.exp(-dt * S.responsifSudut)));
     });
   }
 
-  // Saat panel bawah terbuka, model digeser naik sedikit supaya tidak tertutup panel
-  let angkat = 0;
-  function angkatModel(dt) {
-    const panel = !$("#sheet-diagram").hidden || !$("#sheet-modul").hidden;
-    const tujuan = panel ? CFG.app.angkatSaatPanel ?? 0.3 : 0;
-    if (Math.abs(angkat - tujuan) < 1e-4) return;
-    angkat += (tujuan - angkat) * (1 - Math.exp(-dt * 8));
-    Object.values(state.ikut).forEach((k) => {
-      const o = k.pose.object3D;
-      if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
-      o.position.y = o.userData.y0 + angkat;
-    });
+  // Area layar yang tidak tertutup bar atas, tombol, atau panel (satuan u/v), berubah dengan halus
+  const area = { kiri: 0, kanan: 0, bawah: 0, atas: 0, siap: false };
+  function ukurArea(dt, L) {
+    const tepi = 10 * L.perPx, H = L.r.height;
+    const kotak = (x) => $(x).getBoundingClientRect();
+    const atasPx = $("#topbar").hidden ? 0 : kotak("#topbar").bottom - L.r.top;
+    const penutup = ["#sheet-diagram", "#sheet-modul", "#actions"].find((x) => !$(x).hidden);
+    const bawahPx = penutup ? kotak(penutup).top - L.r.top : H;
+    const baru = {
+      kiri: -L.tx + tepi, kanan: L.tx - tepi,
+      atas: L.ty - atasPx * L.perPx - tepi,
+      bawah: L.ty - Math.max(bawahPx, atasPx + 80) * L.perPx + tepi,
+    };
+    const f = area.siap ? 1 - Math.exp(-dt * 8) : 1;
+    Object.keys(baru).forEach((n) => (area[n] += (baru[n] - area[n]) * f));
+    area.siap = true;
+  }
+
+  let tPanel = 0;         // 0 = ikut postcard, 1 = diam di tengah area kosong
+  let panelTadi = false;
+  function tempatkanModel(dt) {
+    const buka = panelTerbuka();
+    if (buka !== panelTadi) { panelTadi = buka; aturUlang(); if (!buka) cekPostcard(); }
+    const id = state.aktif && state.aktif.id;
+    const k = id && state.ikut[id], md = id && state.models[id];
+    if (!k || !md || !k.sudahAda || !scene.camera) return;
+    const L = lensa();
+    ukurArea(dt, L);
+    tPanel = THREE.MathUtils.clamp(tPanel + (buka ? dt : -dt) * 2.2, 0, 1);
+    const w = tPanel * tPanel * (3 - 2 * tPanel);
+
+    // Kotak alat dalam satuan lebar postcard
+    const rel = letakWadah(k, md);
+    const ukuran = md.kotakSemua.getSize(new THREE.Vector3()).multiplyScalar(rel.getMaxScaleOnAxis() * k.skala);
+    const pusat = md.kotakSemua.getCenter(new THREE.Vector3()).applyMatrix4(rel).multiplyScalar(k.skala);
+    const pose = k.pose.object3D;
+    const poros = pusat.clone().applyQuaternion(pose.quaternion).add(pose.position);
+    // Skala terbesar supaya alat (termasuk sisi depannya yang lebih dekat kamera) muat di area
+    const lebarArea = area.kanan - area.kiri, tinggiArea = area.atas - area.bawah;
+    const muat = (isi) => Math.min(
+      (isi * lebarArea) / (ukuran.x + isi * lebarArea * ukuran.z / 2),
+      (isi * tinggiArea) / (ukuran.y + isi * tinggiArea * ukuran.z / 2)
+    );
+
+    // Bagian alat yang muat di area saat panel terbuka (satuan wadah), dipakai auto zoom alur proses
+    const muatPanel = muat(0.92), perSatuan = muatPanel * rel.getMaxScaleOnAxis() * k.skala;
+    const dekat = 1 - (muatPanel * ukuran.z * (md.zoom ? md.zoom.z : 1)) / 2;
+    k.terlihat = { x: (lebarArea * dekat) / perSatuan, y: (tinggiArea * dekat) / perSatuan };
+
+    // (1) Ikut postcard. Kalau dikunci, hasil terakhir dipakai terus.
+    if (!state.kunci || !k.letak) {
+      const h = k.halus;
+      // Kemiringan postcard hanya diikuti sebagian, supaya alat tetap tegak dan tidak terlempar ke samping
+      _n.copy(SUMBU_Z).applyQuaternion(h.q);
+      const miring = new THREE.Quaternion().setFromUnitVectors(SUMBU_Z, _n);
+      const guling = miring.clone().invert().multiply(h.q);
+      const q = Q_NOL.clone().slerp(miring, S.ikutMiring).multiply(guling);
+      _p.copy(poros).applyQuaternion(q).multiplyScalar(h.lebar); // geseran pusat alat dari pusat postcard
+      const z = Math.max(0.2, 1 - _p.z);
+      let u = (h.u + _p.x) / z, v = (h.v + _p.y) / z;
+      const skala = Math.min(h.lebar / z, muat(1));
+      const depan = 1 - (skala * ukuran.z) / 2;
+      const jaga = (x, a, b, setengah) => (b - a <= 2 * setengah ? (a + b) / 2 : THREE.MathUtils.clamp(x, a + setengah, b - setengah));
+      u = jaga(u, area.kiri, area.kanan, (skala * ukuran.x) / 2 / depan);
+      v = jaga(v, area.bawah, area.atas, (skala * ukuran.y) / 2 / depan);
+      k.letak = { u, v, skala, q };
+    }
+    // (2) Panel terbuka: tegak dan diam di tengah area kosong
+    const A = k.letak;
+    const u = THREE.MathUtils.lerp(A.u, (area.kiri + area.kanan) / 2, w) + kini.u;
+    const v = THREE.MathUtils.lerp(A.v, (area.atas + area.bawah) / 2, w) + kini.v;
+    const skala = Math.exp(THREE.MathUtils.lerp(Math.log(A.skala), Math.log(muatPanel), w));
+    _q.copy(A.q).slerp(Q_NOL, w);
+
+    // Kamera ada di titik 0 menghadap -Z. Jaraknya bebas, asal ukurannya ikut sebanding.
+    const D = k.unit * 3, o = k.el.object3D;
+    o.quaternion.copy(_q);
+    o.scale.setScalar(skala * D);
+    o.position.set(u * D, v * D, -D).sub(_p.copy(poros).multiplyScalar(skala * D).applyQuaternion(_q));
+    o.visible = true;
+
+    // Putar & zoom jari berporos di tengah alat, bukan di kakinya
+    const sp = k.spin.object3D;
+    sp.rotation.copy(_e.set(kini.rx, kini.ry, 0, "XYZ"));
+    sp.scale.setScalar(kini.z);
+    sp.position.copy(pusat).sub(_p.copy(pusat).multiplyScalar(kini.z).applyEuler(sp.rotation));
+  }
+
+  // Letak `wadah` di dalam entitas model (tetap, jadi cukup dihitung sekali)
+  function letakWadah(k, md) {
+    if (!md.rel) {
+      md.wadah.updateWorldMatrix(true, false);
+      md.rel = k.model.object3D.matrixWorld.clone().invert().multiply(md.wadah.matrixWorld);
+    }
+    return md.rel;
   }
 
   /* ------------------------------------------------------------------ */
   /* 10b. Auto zoom: saat Alur proses terbuka, model di-zoom ke modul     */
   /*      langkah yang sedang aktif (seperti kamera mendekat)              */
   /* ------------------------------------------------------------------ */
-  const _rel = new THREE.Matrix4();
+  // Titik yang ditaruh di tengah area. Digeser ke arah modul aktif secukupnya saja, seperti menggeser peta:
+  // tepi alat tidak ditarik melewati tepi area, jadi badan alat tetap terlihat sebanyak mungkin.
+  function fokusAlur(k, md, modul, z) {
+    const B = md.kotakSemua, c = B.getCenter(new THREE.Vector3());
+    if (!k.terlihat) return c;
+    ["x", "y"].forEach((s) => {
+      const sela = 0.1; // ruang untuk nomor & label di tepi alat
+      const longgar = (B.max[s] - B.min[s]) / 2 + sela - k.terlihat[s] / z / 2;
+      if (longgar > 0) c[s] += THREE.MathUtils.clamp(modul[s] - c[s], -longgar, longgar);
+    });
+    return c;
+  }
   function zoomAlur(dt) {
     Object.entries(state.models).forEach(([id, md]) => {
       const k = state.ikut[id];
@@ -938,7 +1132,7 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
         a.grup.visible && state.langkah >= 0 && !state.fokus;
       if (aktif) {
         const t = a.titik.find((x) => x.i === state.langkah);
-        if (t) { tc = t.pusat; tz = t.zoom; }
+        if (t) { tz = t.zoom; tc = fokusAlur(k, md, t.pusat, tz); }
       }
       if (!md.zoom) md.zoom = { c: cA.clone(), z: 1 };
       const zm = md.zoom;
@@ -949,10 +1143,9 @@ export function startInsideLabAR(root, CFG, opsi = {}) {
       a.skalaZoom = zm.z;
       // Titik di koordinat wadah -> koordinat lokal entitas model
       const o = k.model.object3D;
-      md.wadah.updateWorldMatrix(true, false);
-      _rel.copy(o.matrixWorld).invert().multiply(md.wadah.matrixWorld);
-      const cm = zm.c.clone().applyMatrix4(_rel), am = cA.clone().applyMatrix4(_rel);
-      // Pusat modul aktif ditaruh di tempat pusat alat semula, lalu diperbesar
+      const rel = letakWadah(k, md);
+      const cm = zm.c.clone().applyMatrix4(rel), am = cA.clone().applyMatrix4(rel);
+      // Titik fokus ditaruh di tempat pusat alat semula, lalu diperbesar
       o.scale.setScalar(k.skala * zm.z);
       o.position.copy(am.multiplyScalar(k.skala)).sub(cm.multiplyScalar(k.skala * zm.z));
     });

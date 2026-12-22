@@ -31,36 +31,45 @@ const arConfig = {
     // Detik tanpa deteksi sebelum tips scan muncul
     tipsSetelahDetik: 8,
 
-    // ---- Stabilitas tampilan (anti tremor) ----
-    // Lapis 1: filter bawaan MindAR (One Euro Filter).
-    //   filterMinCF kecil = lebih halus, filterBeta kecil = lebih halus tapi lebih telat.
-    //   Bawaan MindAR: filterMinCF 0.001, filterBeta 1000.
-    // Lapis 2: penghalus di arEngine.js (lerp + zona diam), angka di bawah.
-    // Kalau model terasa "telat ikut", naikkan `responsif` atau filterBeta.
-    // Kalau masih goyang, turunkan `responsif` atau naikkan `zonaDiam`.
-    // Saat panel Alur proses / info bagian terbuka, model digeser naik (satuan lebar postcard)
-    angkatSaatPanel: 0.35,
     // Saat Alur proses diputar / langkah dipilih: model otomatis zoom ke modul yang sedang aktif
     zoomAlur: true,
     // Bagian lain yang TIDAK disorot: 1 = tetap utuh berwarna, 0 = hilang. Nilai tinggi = warna tetap kelihatan.
     redupAlur: 0.8,        // saat Alur proses
     redupFokus: 0.65,      // saat bagian alat diketuk (fokus)
-    zoomAlurMaks: 2.5,     // zoom maksimal (modul kecil seperti kuadrupol)
+    zoomAlurMaks: 1.6,     // zoom maksimal. Lebih besar = modul lebih jelas, tapi badan alat makin banyak terpotong
     zoomKecepatan: 2.5,    // makin besar makin cepat pindah fokus
     // Saat bagian alat diketuk: bagian itu diperbesar maksimal sekian kali (bagian kecil seperti kuadrupol jadi jelas)
     fokusMaks: 3,
     // Lama tiap langkah saat "Putar alur" (detik)
     detikPerLangkah: 3.5,
 
+    // ---- Stabilitas & letak model (dipakai arEngine.js bagian 10) ----
+    // Tanpa panel, model ikut postcard tapi dijaga tetap di dalam layar. Saat panel terbuka,
+    // model diam di tengah area yang tidak tertutup panel dan tidak terpengaruh goyangan HP.
     stabil: {
-      filterMinCF: 0.0001,
-      filterBeta: 10,
+      // Filter bawaan MindAR sengaja dilewati (nilai besar = tanpa filter). Filter itu menghaluskan posisi dan
+      // kemiringan dengan kecepatan berbeda, akibatnya model terlempar ke samping. Penghalusnya angka di bawah.
+      filterMinCF: 1000000,
+      filterBeta: 0,
       warmupTolerance: 5,   // frame berturut-turut sebelum dianggap "ketemu"
       missTolerance: 10,    // frame berturut-turut sebelum dianggap "hilang" (biar tidak kedip)
-      responsif: 10,        // kecepatan model mengejar posisi postcard (makin besar makin cepat)
-      zonaDiam: 0.006,      // geseran < 0,6% lebar postcard diabaikan (meredam getaran kecil)
-      zonaDiamSudut: 0.6,   // putaran < 0,6 derajat diabaikan
-      tahanHilangMs: 600,   // model tetap tampil sebentar saat postcard sekilas hilang
+      responsif: 7,         // kecepatan mengejar posisi postcard. Terasa telat = naikkan
+      responsifSudut: 3,    // kecepatan mengejar kemiringan postcard
+      zonaDiam: 0.012,      // geseran < 1,2% lebar postcard diabaikan. Masih tremor = naikkan
+      zonaDiamSudut: 2,     // putaran < 2 derajat diabaikan
+      ikutMiring: 0.5,      // 0 = selalu tegak menghadap kamera, 1 = miring penuh mengikuti postcard
+      lompatPosisi: 0.2,    // bacaan yang melompat > 20% lebar postcard dicurigai salah baca
+      lompatSudut: 15,      // begitu juga kemiringan yang melompat > 15 derajat
+      lompatFrame: 3,       // baru dipercaya setelah sekian bacaan berturut-turut sepakat
+      tahanHilangMs: 1500,  // model tetap tampil sebentar saat postcard sekilas hilang
+    },
+
+    // ---- Gerakan jari ----
+    gerak: {
+      putarPerPx: 0.007,    // kecepatan putar saat digeser 1 jari (radian per piksel)
+      miringMaks: 35,       // batas putar ke atas / bawah (derajat)
+      zoomMin: 0.5,
+      zoomMaks: 3,
     },
   },
 

@@ -207,6 +207,7 @@ export default function InsideLabAR() {
                         <button className="chip" data-act="anim" aria-pressed="true" hidden>Jeda animasi</button>
                         <button className="chip" data-act="putar" aria-pressed="false">Putar model</button>
                         <button className="chip" data-act="kunci" aria-pressed="false">Kunci posisi</button>
+                        <button className="chip" data-act="reset" hidden>Atur ulang</button>
                         <button className="chip" data-act="bongkar" aria-pressed="false" hidden>Bongkar</button>
                     </div>
                     <button className="link-pill" data-act="detail">Lihat Penjelasan Lengkap</button>

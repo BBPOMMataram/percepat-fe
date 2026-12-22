@@ -118,6 +118,8 @@ html.insidelab-ar-aktif, html.insidelab-ar-aktif body {
 /* ---------- 3. scan AR ---------- */
 .insidelab-ar #ar { position: fixed; inset: 0; }
 .insidelab-ar #ar a-scene { position: absolute; inset: 0; }
+/* Geseran & cubitan jari di kamera dipakai untuk model, bukan untuk menggulir / memperbesar halaman */
+.insidelab-ar #ar canvas { touch-action: none; }
 .insidelab-ar .topbar {
   position: fixed; z-index: 10; left: 0; right: 0; top: 0;
   display: flex; align-items: center; gap: 12px;
