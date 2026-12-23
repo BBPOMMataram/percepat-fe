@@ -211,8 +211,13 @@ export default function LoginForm() {
                         </button>
                     </div>
 
-                    <div className="w-fit underline mt-10">
-                        <Link href="/register">Register Instead</Link>
+                    <div className="flex items-center justify-between text-sm mt-6">
+                        <Link href="/register" className="underline hover:text-emerald-700 transition">
+                            Register Instead
+                        </Link>
+                        <Link href="/forgot-password" className="underline text-emerald-700 hover:text-emerald-900 font-medium transition">
+                            Lupa Password?
+                        </Link>
                     </div>
                 </form>
             </div>
