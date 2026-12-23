@@ -4,7 +4,21 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { trackSiteVisitByPath } from "@/utils/siteClicks";
 
-const IGNORED_SEGMENTS = new Set(["login", "register", "forgot-password", "unauthorized", "api"]);
+// Hanya catat modul aplikasi saja (abaikan Beranda, User Area, Admin Super, dan Auth)
+const IGNORED_SEGMENTS = new Set([
+    "login",
+    "register",
+    "forgot-password",
+    "unauthorized",
+    "api",
+    "dashboard",
+    "our-apps",
+    "forum",
+    "report-error",
+    "notification",
+    "profile",
+    "settings",
+]);
 
 function getAuthUrl(): string {
     return (process.env.NEXT_PUBLIC_BACKEND_URL_AUTH || "http://localhost:8000").replace(/\/+$/, "");
@@ -12,12 +26,16 @@ function getAuthUrl(): string {
 
 function resolveModuleKey(pathname: string): string | null {
     const clean = pathname.replace(/^\/+/, "");
-    if (!clean) return "beranda";
+    // Abaikan Beranda ("/")
+    if (!clean) return null;
     const parts = clean.split("/").filter(Boolean);
     const first = (parts[0] || "").toLowerCase();
     if (!first || IGNORED_SEGMENTS.has(first)) return null;
-    if (first === "admin" && parts[1]) {
-        return `admin-${parts[1].toLowerCase()}`;
+    if (first === "admin") {
+        const second = (parts[1] || "").toLowerCase();
+        // Abaikan Admin Super (/admin atau /admin/super/*), tetap catat admin modul aplikasi lain
+        if (!second || second === "super") return null;
+        return `admin-${second}`;
     }
     return first;
 }
@@ -56,24 +74,23 @@ export default function ModuleVisitTracker() {
             trackSiteVisitByPath(pathname);
         }
 
-        // 2. Pelacakan sesi aktivitas modul (masuk, perpindahan sub-halaman, keluar, durasi)
+        // 2. Pelacakan sesi aktivitas khusus modul aplikasi (masuk, sub-halaman, keluar, durasi)
         const nextModule = resolveModuleKey(pathname);
         const prevModule = activeModuleRef.current;
         const prevVisitId = activeVisitIdRef.current;
+        const prevPath = lastPathRef.current;
 
         if (!nextModule) {
             if (prevVisitId) {
-                sendLeaveBeacon(prevVisitId, lastPathRef.current);
+                sendLeaveBeacon(prevVisitId, prevPath);
                 activeVisitIdRef.current = null;
                 activeModuleRef.current = null;
             }
             return;
         }
 
-        lastPathRef.current = pathname;
-
         if (nextModule === prevModule && prevVisitId) {
-            // Masih di modul yang sama -> perbarui halaman terakhir (last_path)
+            lastPathRef.current = pathname;
             fetch(`${getAuthUrl()}/api/activity/heartbeat`, {
                 method: "POST",
                 credentials: "include",
@@ -83,13 +100,14 @@ export default function ModuleVisitTracker() {
             return;
         }
 
-        // Pindah ke modul baru -> tutup sesi modul sebelumnya
+        // Pindah ke modul baru -> tutup sesi modul sebelumnya menggunakan path terakhir modul sebelumnya
         if (prevVisitId) {
-            sendLeaveBeacon(prevVisitId, lastPathRef.current);
+            sendLeaveBeacon(prevVisitId, prevPath);
             activeVisitIdRef.current = null;
         }
 
         activeModuleRef.current = nextModule;
+        lastPathRef.current = pathname;
         let cancelled = false;
 
         fetch(`${getAuthUrl()}/api/activity/enter`, {
