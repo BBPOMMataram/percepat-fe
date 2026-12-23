@@ -33,6 +33,7 @@ interface ModuleVisitItem {
     entry_path: string;
     last_path: string | null;
     access_type: "internal" | "external" | string;
+    visit_count?: number;
     entered_at: string;
     left_at: string | null;
     duration_seconds: number | null;
@@ -305,9 +306,6 @@ export default function AdminActivitySuper() {
                 String(idx + 1),
                 `${item.user_name || "Guest"}${item.fungsi_name ? `\n${item.fungsi_name}` : ""}`,
                 `${item.module_name}\n(${item.access_type === "external" ? "Eksternal" : "Internal"})`,
-                item.last_path && item.last_path !== item.entry_path
-                    ? `${item.entry_path}\n→ ${item.last_path}`
-                    : item.entry_path,
                 formatDateTime(item.entered_at),
                 item.left_at ? formatDateTime(item.left_at) : "-",
                 formatDuration(item.duration_seconds),
@@ -320,7 +318,6 @@ export default function AdminActivitySuper() {
                     "No",
                     "Pengguna",
                     "Aplikasi / Modul",
-                    "Halaman",
                     "Waktu Masuk",
                     "Waktu Keluar",
                     "Durasi",
@@ -329,8 +326,8 @@ export default function AdminActivitySuper() {
                 body,
                 styles: {
                     font: "helvetica",
-                    fontSize: 7.8,
-                    cellPadding: 2.1,
+                    fontSize: 8,
+                    cellPadding: 2.2,
                     textColor: [30, 41, 59],
                     overflow: "linebreak",
                 },
@@ -343,13 +340,12 @@ export default function AdminActivitySuper() {
                 alternateRowStyles: { fillColor: [248, 250, 252] },
                 columnStyles: {
                     0: { cellWidth: 10, halign: "center" },
-                    1: { cellWidth: 44 },
-                    2: { cellWidth: 34, fontStyle: "bold" },
-                    3: { cellWidth: 50 },
-                    4: { cellWidth: 32 },
-                    5: { cellWidth: 32 },
-                    6: { cellWidth: 20, halign: "center" },
-                    7: { cellWidth: 47 },
+                    1: { cellWidth: 58 },
+                    2: { cellWidth: 46, fontStyle: "bold" },
+                    3: { cellWidth: 38 },
+                    4: { cellWidth: 38 },
+                    5: { cellWidth: 24, halign: "center" },
+                    6: { cellWidth: 55 },
                 },
                 didDrawPage: (data) => {
                     const pageCount = doc.getNumberOfPages();
@@ -567,7 +563,7 @@ export default function AdminActivitySuper() {
                             type="text"
                             value={searchInput}
                             onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder="Cari nama user, email, fungsi, modul, path, atau IP..."
+                            placeholder="Cari nama user, email, fungsi, modul, atau IP..."
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-[#005baa] focus:outline-none transition"
                         />
                     </div>
@@ -646,12 +642,11 @@ export default function AdminActivitySuper() {
                 )}
 
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-xs min-w-[960px]">
+                    <table className="w-full text-left border-collapse text-xs min-w-[780px]">
                         <thead>
                             <tr className="bg-slate-50/90 text-slate-500 text-[11px] uppercase tracking-wider font-bold border-b border-slate-200/80">
                                 <th className="px-4 py-3.5">Pengguna</th>
                                 <th className="px-4 py-3.5">Aplikasi / Modul</th>
-                                <th className="px-4 py-3.5">Halaman Diakses</th>
                                 <th className="px-4 py-3.5 whitespace-nowrap">Waktu Masuk</th>
                                 <th className="px-4 py-3.5 whitespace-nowrap">Waktu Keluar</th>
                                 <th className="px-4 py-3.5 text-center whitespace-nowrap">Durasi</th>
@@ -661,13 +656,13 @@ export default function AdminActivitySuper() {
                         <tbody className="divide-y divide-slate-100 text-slate-700">
                             {isLoading ? (
                                 <tr>
-                                    <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                                    <td colSpan={6} className="px-5 py-12 text-center text-slate-400">
                                         Memuat data aktivitas kunjungan...
                                     </td>
                                 </tr>
                             ) : logs.length === 0 ? (
                                 <tr>
-                                    <td colSpan={7} className="px-5 py-12 text-center text-slate-400 italic">
+                                    <td colSpan={6} className="px-5 py-12 text-center text-slate-400 italic">
                                         {hasActiveFilter
                                             ? "Tidak ada aktivitas kunjungan yang sesuai filter."
                                             : "Belum ada data aktivitas kunjungan tercatat."}
@@ -713,16 +708,6 @@ export default function AdminActivitySuper() {
                                                 )}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3 max-w-xs">
-                                            <div className="font-mono text-[11px] text-slate-700 break-all">
-                                                {item.entry_path}
-                                            </div>
-                                            {item.last_path && item.last_path !== item.entry_path && (
-                                                <div className="mt-0.5 font-mono text-[10px] text-slate-400 break-all">
-                                                    → {item.last_path}
-                                                </div>
-                                            )}
-                                        </td>
                                         <td className="px-4 py-3 whitespace-nowrap text-slate-600">
                                             {formatDateTime(item.entered_at)}
                                         </td>
@@ -733,7 +718,7 @@ export default function AdminActivitySuper() {
                                                 <span className="text-slate-400">-</span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                                    Aktif / Belum Keluar
+                                                    Aktif
                                                 </span>
                                             )}
                                         </td>

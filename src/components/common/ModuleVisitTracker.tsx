@@ -40,10 +40,10 @@ function resolveModuleKey(pathname: string): string | null {
     return first;
 }
 
-function sendLeaveBeacon(visitId: number, lastPath: string) {
+function sendLeaveBeacon(visitId: number) {
     if (!visitId) return;
     const url = `${getAuthUrl()}/api/activity/leave`;
-    const body = JSON.stringify({ visit_id: visitId, path: lastPath });
+    const body = JSON.stringify({ visit_id: visitId });
     try {
         fetch(url, {
             method: "POST",
@@ -62,7 +62,6 @@ export default function ModuleVisitTracker() {
     const lastSegRef = useRef<string>("");
     const activeModuleRef = useRef<string | null>(null);
     const activeVisitIdRef = useRef<number | null>(null);
-    const lastPathRef = useRef<string>("/");
 
     useEffect(() => {
         if (!pathname) return;
@@ -74,15 +73,17 @@ export default function ModuleVisitTracker() {
             trackSiteVisitByPath(pathname);
         }
 
-        // 2. Pelacakan sesi aktivitas khusus modul aplikasi (masuk, sub-halaman, keluar, durasi)
+        // 2. Pelacakan sesi per modul:
+        //    - Selama masih di dalam modul yang sama (walau ganti sub-path), JANGAN catat keluar / buat baris baru.
+        //    - Saat keluar dari modul (pindah modul lain / ke Beranda / tutup tab), baru catat keluar.
+        //    - Jika nanti masuk lagi setelah keluar, baru tercatat sebagai 1 baris sesi baru.
         const nextModule = resolveModuleKey(pathname);
         const prevModule = activeModuleRef.current;
         const prevVisitId = activeVisitIdRef.current;
-        const prevPath = lastPathRef.current;
 
         if (!nextModule) {
             if (prevVisitId) {
-                sendLeaveBeacon(prevVisitId, prevPath);
+                sendLeaveBeacon(prevVisitId);
                 activeVisitIdRef.current = null;
                 activeModuleRef.current = null;
             }
@@ -90,24 +91,17 @@ export default function ModuleVisitTracker() {
         }
 
         if (nextModule === prevModule && prevVisitId) {
-            lastPathRef.current = pathname;
-            fetch(`${getAuthUrl()}/api/activity/heartbeat`, {
-                method: "POST",
-                credentials: "include",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ visit_id: prevVisitId, path: pathname }),
-            }).catch(() => {});
+            // Masih di modul yang sama -> tetap lanjutkan sesi aktif tanpa keluar
             return;
         }
 
-        // Pindah ke modul baru -> tutup sesi modul sebelumnya menggunakan path terakhir modul sebelumnya
+        // Pindah ke modul berbeda -> tutup sesi modul sebelumnya
         if (prevVisitId) {
-            sendLeaveBeacon(prevVisitId, prevPath);
+            sendLeaveBeacon(prevVisitId);
             activeVisitIdRef.current = null;
         }
 
         activeModuleRef.current = nextModule;
-        lastPathRef.current = pathname;
         let cancelled = false;
 
         fetch(`${getAuthUrl()}/api/activity/enter`, {
@@ -129,27 +123,20 @@ export default function ModuleVisitTracker() {
         };
     }, [pathname]);
 
-    // Tutup sesi aktif saat user menutup tab / berpindah tab / meninggalkan halaman
+    // Tutup sesi aktif hanya saat user benar-benar menutup / meninggalkan tab (pagehide),
+    // bukan saat berpindah tab sebentar (visibilitychange) agar sesi di modul tidak terpotong.
     useEffect(() => {
-        const handleLeave = () => {
+        const handlePageHide = () => {
             const visitId = activeVisitIdRef.current;
             if (!visitId) return;
-            sendLeaveBeacon(visitId, lastPathRef.current);
+            sendLeaveBeacon(visitId);
             activeVisitIdRef.current = null;
             activeModuleRef.current = null;
         };
 
-        const handleVisibilityChange = () => {
-            if (document.visibilityState === "hidden") {
-                handleLeave();
-            }
-        };
-
-        window.addEventListener("pagehide", handleLeave);
-        document.addEventListener("visibilitychange", handleVisibilityChange);
+        window.addEventListener("pagehide", handlePageHide);
         return () => {
-            window.removeEventListener("pagehide", handleLeave);
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
+            window.removeEventListener("pagehide", handlePageHide);
         };
     }, []);
 
