@@ -139,7 +139,7 @@ export default function Dashboard({ user }: { user: User | null }) {
                 </div>
             </div>
 
-            {/* Ringkasan kinerja SIPROVAL (hanya akun dengan peran SIPROVAL) */}
+            {/* Ringkasan kinerja SIPROVAL (kartu: semua akun; tabel rincian: peran SIPROVAL) */}
             <SiprovalSummary user={user} />
 
             {/* Kegiatan Aula & Status Mobil Dinas (PAULA Live) */}

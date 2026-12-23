@@ -15,7 +15,7 @@ type SummarySource = {
     arahanHref?: string;
 };
 
-/** Peran "default" (akun tanpa peran SIPROVAL) sengaja tidak ada: ringkasan tidak ditampilkan. */
+/** Peran "default" (akun tanpa peran SIPROVAL) sengaja tidak ada: hanya melihat kartu, tanpa tabel rincian. */
 const SOURCE_BY_ROLE: Partial<Record<SiprovalRoleId, SummarySource>> = {
     pic: {
         apiPath: "/api/tu/form-catatan",
@@ -40,7 +40,8 @@ const SOURCE_BY_ROLE: Partial<Record<SiprovalRoleId, SummarySource>> = {
 /**
  * Ringkasan kinerja SIPROVAL (capaian IKSK, arahan, NKO, anggaran) di dashboard portal.
  * Memakai komponen & endpoint yang sama dengan dashboard SIPROVAL agar angkanya selalu sama.
- * Hanya tampil untuk akun yang punya peran SIPROVAL; hak akses data tetap ditegakkan backend.
+ * Semua akun melihat kartu rangkuman bulan berjalan; tabel Kerangka Kerja Logis hanya untuk akun dengan
+ * peran SIPROVAL. Hak akses data tetap ditegakkan backend.
  */
 export default function SiprovalSummary({ user }: { user: User | null }) {
     const { loading } = useSiprovalAccess(user?.id);
@@ -48,9 +49,24 @@ export default function SiprovalSummary({ user }: { user: User | null }) {
     const [selectedMonth, setSelectedMonth] = useState<string>(IKSK_MONTHS[new Date().getMonth()]);
 
     // Tunggu peran dari server supaya endpoint yang dipanggil tidak berganti di tengah jalan
-    const role = loading ? undefined : roles.find((r) => SOURCE_BY_ROLE[r.id]);
+    if (!user || loading) return null;
+
+    const role = roles.find((r) => SOURCE_BY_ROLE[r.id]);
     const source = role && SOURCE_BY_ROLE[role.id];
-    if (!user || !source) return null;
+
+    if (!source) {
+        return (
+            <section aria-label="Ringkasan kinerja SIPROVAL" className="space-y-4">
+                <IkskMonitoringSection
+                    apiPath="/api/siproval/ringkasan/iksk"
+                    selectedMonth={selectedMonth}
+                    hideMonthBar
+                    summaryOnly
+                    middle={<SimetrisNkoDashboard selectedMonth={selectedMonth} hideTopBar cardsOnly />}
+                />
+            </section>
+        );
+    }
 
     return (
         <section aria-label="Ringkasan kinerja SIPROVAL" className="space-y-4">

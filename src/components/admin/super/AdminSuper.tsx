@@ -6,6 +6,7 @@ import {
     Tooltip, PieChart, Pie, Cell, Legend,
 } from "recharts"
 import api from "@/utils/api"
+import SiprovalCardsSuper from "./SiprovalCardsSuper"
 
 const AUTH_URL = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH
 
@@ -66,6 +67,9 @@ export default function AdminSuper() {
                     </div>
                 )}
             </div>
+
+            {/* Ringkasan kinerja & anggaran dari SIPROVAL */}
+            <SiprovalCardsSuper />
 
             {/* ===== GRAFIK ===== */}
             {!loading && stats && (

@@ -59,6 +59,9 @@ interface IkskStats {
   total_catatan?: number;
   perlu_evaluasi?: number;
   tercapai?: number;
+  /** Hanya dari endpoint ringkasan portal (tanpa daftar indikator) */
+  total_indikator?: number;
+  arahan_bulan?: number;
   data_source?: string;
 }
 
@@ -73,8 +76,10 @@ export interface IkskMonitoringSectionProps {
   onMonthChange?: (month: string) => void;
   /** Sembunyikan bar "Periode Evaluasi Capaian" bila pilihan bulan ada di tempat lain (dashboard portal) */
   hideMonthBar?: boolean;
+  /** Endpoint hanya mengirim angka rangkuman: jumlah kartu diambil dari stats, bukan daftar indikator */
+  summaryOnly?: boolean;
   /** Tautan lembar RHPK per IKSK (Katim: formulir isian, TU: lihat-saja) */
-  rhpkHref: (ikskId: number) => string;
+  rhpkHref?: (ikskId: number) => string;
   rhpkActionLabel?: string;
   /** Tautan halaman Arahan Pimpinan (kosong = tidak ditampilkan) */
   arahanHref?: string;
@@ -91,7 +96,8 @@ export default function IkskMonitoringSection({
   selectedMonth,
   onMonthChange,
   hideMonthBar = false,
-  rhpkHref,
+  summaryOnly = false,
+  rhpkHref = () => "/siproval",
   rhpkActionLabel = "Buka IKSK",
   arahanHref,
   middle,
@@ -157,16 +163,18 @@ export default function IkskMonitoringSection({
     () => indicators.filter((i) => i.status === "belum"),
     [indicators]
   );
-  const currentTercapai = achievedIndicators.length;
-  const currentPerluEvaluasi = unachievedIndicators.length;
+  const totalIndikator = summaryOnly ? (stats?.total_indikator ?? 0) : indicators.length;
+  const currentTercapai = summaryOnly ? (stats?.tercapai ?? 0) : achievedIndicators.length;
+  const currentPerluEvaluasi = summaryOnly ? (stats?.perlu_evaluasi ?? 0) : unachievedIndicators.length;
+  const arahanBulan = summaryOnly ? (stats?.arahan_bulan ?? 0) : indicators.filter((i) => i.arahan).length;
 
   useEffect(() => {
     onCountsChange?.({
-      total: indicators.length,
+      total: totalIndikator,
       tercapai: currentTercapai,
       belum: currentPerluEvaluasi,
     });
-  }, [indicators.length, currentTercapai, currentPerluEvaluasi, onCountsChange]);
+  }, [totalIndikator, currentTercapai, currentPerluEvaluasi, onCountsChange]);
 
   const scrollToTable = (filter?: IkskFilter) => {
     if (!IKSK_RINCIAN_TABLE_VISIBLE) return;
@@ -254,7 +262,7 @@ export default function IkskMonitoringSection({
                 {loading ? "..." : (stats?.total_iksk ?? "-")}
               </p>
               <span className="mt-1 inline-block text-[10px] sm:text-[11px] text-slate-500 truncate">
-                {indicators.length} indikator &bull; {stats?.total_iksk_connected ?? "-"} punya RHPK
+                {totalIndikator} indikator &bull; {stats?.total_iksk_connected ?? "-"} punya RHPK
               </span>
             </div>
           </div>
@@ -287,7 +295,7 @@ export default function IkskMonitoringSection({
                 {loading ? "..." : currentTercapai}
               </p>
               <span className="mt-1 inline-block text-[10px] sm:text-[11px] text-slate-500 truncate">
-                dari {indicators.length} indikator rekap
+                dari {totalIndikator} indikator rekap
               </span>
             </div>
           </div>
@@ -366,7 +374,7 @@ export default function IkskMonitoringSection({
                 Lihat Semua <Icon icon="solar:arrow-right-linear" width={11} />
               </Link>
             ) : (
-              <span className="text-slate-500">Bulan {selectedMonth}: {indicators.filter((i) => i.arahan).length}</span>
+              <span className="text-slate-500">Bulan {selectedMonth}: {arahanBulan}</span>
             )}
           </div>
         </div>

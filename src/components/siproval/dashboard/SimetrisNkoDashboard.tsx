@@ -83,6 +83,8 @@ interface SimetrisNkoDashboardProps {
   hideTopBar?: boolean;
   /** Tabel Kerangka Kerja Logis bisa dibuka/tutup dan awalnya tertutup (dashboard portal). */
   collapsibleTable?: boolean;
+  /** Hanya 4 kartu dari endpoint ringkasan portal, tanpa Kerangka Kerja Logis (akun tanpa peran SIPROVAL). */
+  cardsOnly?: boolean;
   /**
    * Kolom aksi tambahan di akhir tabel Kerangka Kerja Logis (mis. tombol buka IKSK di Dashboard PIC).
    * Tidak diisi = kolom tidak ditampilkan.
@@ -101,6 +103,7 @@ export default function SimetrisNkoDashboard({
   showFullTableLink = true,
   hideTopBar = false,
   collapsibleTable = false,
+  cardsOnly = false,
   renderRowAction,
   rowActionLabel = "AKSI",
 }: SimetrisNkoDashboardProps) {
@@ -129,13 +132,19 @@ export default function SimetrisNkoDashboard({
       setLoading(true);
       setError(null);
       const res = await api.get(
-        `${baseUrl}/api/tu/nko/dashboard?year=${year}&month=${encodeURIComponent(month)}`,
+        cardsOnly
+          ? `${baseUrl}/api/siproval/ringkasan/nko`
+          : `${baseUrl}/api/tu/nko/dashboard?year=${year}&month=${encodeURIComponent(month)}`,
       );
       if (res.data?.data) {
         setData(res.data.data);
       }
     } catch (err: any) {
       console.error("Gagal mengambil data dashboard NKO:", err);
+      if (cardsOnly) {
+        setError("Gagal memuat ringkasan NKO & anggaran.");
+        return;
+      }
       // Fallback coba endpoint alias jika /tu/nko/dashboard dicegat permission
       try {
         const altRes = await api.get(
@@ -157,7 +166,8 @@ export default function SimetrisNkoDashboard({
 
   useEffect(() => {
     fetchData(selectedYear, activeMonth);
-  }, [selectedYear, activeMonth]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedYear, activeMonth, cardsOnly]);
 
   // Predikat & warna card NKO dihitung dari skor (tabel Predikat NKO, Pedoman SAKIP BPOM)
   const nkoPredikat = useMemo(() => {
@@ -360,6 +370,7 @@ export default function SimetrisNkoDashboard({
       </div>
 
       {/* Kerangka Kerja Logis Section */}
+      {!cardsOnly && (
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm border border-slate-100">
         <div className="border-b border-slate-100 p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -599,6 +610,7 @@ export default function SimetrisNkoDashboard({
         </>
         )}
       </div>
+      )}
     </div>
   );
 }
