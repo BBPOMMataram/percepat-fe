@@ -1,5 +1,5 @@
-import AdminAreaBestEmployee from "@/components/admin/admin-area/AdminAreaBestEmployee";
+import AdminAreaAdminSuper from "@/components/admin/admin-area/AdminAreaAdminSuper";
 
-export default function ProfilePage() {
-    return <AdminAreaBestEmployee />
+export default function AdminSuperSettingsPage() {
+    return <AdminAreaAdminSuper />;
 }
