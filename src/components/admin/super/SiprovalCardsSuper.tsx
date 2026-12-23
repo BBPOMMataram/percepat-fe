@@ -33,13 +33,14 @@ type SummaryCard = {
     /** number = dianimasikan seperti kartu user; string = sudah diformat server */
     value: number | string | null | undefined
     note: string
-    bg: string
+    /** Kosong = kartu putih */
+    bg?: string
     href: string
 }
 
 /**
  * Kartu ringkasan SIPROVAL bulan berjalan di dashboard superadmin.
- * Angka dari endpoint ringkasan yang sama dengan dashboard portal; warna mengikuti kartu superadmin,
+ * Angka dari endpoint ringkasan yang sama dengan dashboard portal; kartu berwarna putih,
  * kecuali NKO yang memakai warna predikat resmi (Pedoman SAKIP BPOM).
  */
 export default function SiprovalCardsSuper() {
@@ -71,14 +72,14 @@ export default function SiprovalCardsSuper() {
     const period = nko?.selected_month ? `${nko.selected_month} ${nko.year}` : "Bulan berjalan"
 
     const cards: SummaryCard[] = [
-        { label: "Total IKSK", value: iksk?.total_iksk, note: `${iksk?.total_iksk_connected ?? "-"} punya RHPK`, bg: "bg-primary text-primary-content", href: "/siproval/admin" },
-        { label: "IKSK Terpenuhi", value: iksk?.tercapai, note: `dari ${iksk?.total_indikator ?? "-"} indikator · ${period}`, bg: "bg-success text-success-content", href: "/siproval/admin" },
-        { label: "IKSK Perlu Evaluasi", value: iksk?.perlu_evaluasi, note: `Belum mencapai target · ${period}`, bg: "bg-warning text-warning-content", href: "/siproval/admin" },
-        { label: "Arahan Pimpinan", value: iksk?.total_arahan, note: "Total tahun berjalan", bg: "bg-info text-info-content", href: "/siproval/admin" },
-        { label: "NKO", value: money?.nko.score_formatted, note: predikat ? `${predikat.label} · ${period}` : period, bg: predikat?.className ?? "bg-neutral text-neutral-content", href: "/siproval/tu/konversi-nko" },
-        { label: "Pagu", value: money?.pagu.value_formatted, note: money?.pagu.sub ?? "-", bg: "bg-secondary text-secondary-content", href: "/siproval/budget-mapping" },
-        { label: "Realisasi Anggaran", value: money?.realisasi_anggaran.value_formatted, note: money?.realisasi_anggaran.sub ?? "-", bg: "bg-accent text-accent-content", href: "/siproval/budget-mapping" },
-        { label: "Capaian Realisasi", value: money?.capaian_anggaran.value_formatted, note: "Realisasi terhadap pagu", bg: "bg-primary text-primary-content", href: "/siproval/budget-mapping" },
+        { label: "Total IKSK", value: iksk?.total_iksk, note: `${iksk?.total_iksk_connected ?? "-"} punya RHPK`, href: "/siproval/admin" },
+        { label: "IKSK Terpenuhi", value: iksk?.tercapai, note: `dari ${iksk?.total_indikator ?? "-"} indikator · ${period}`, href: "/siproval/admin" },
+        { label: "IKSK Perlu Evaluasi", value: iksk?.perlu_evaluasi, note: `Belum mencapai target · ${period}`, href: "/siproval/admin" },
+        { label: "Arahan Pimpinan", value: iksk?.total_arahan, note: "Total tahun berjalan", href: "/siproval/admin" },
+        { label: "NKO", value: money?.nko.score_formatted, note: predikat ? `${predikat.label} · ${period}` : period, bg: predikat?.className, href: "/siproval/tu/konversi-nko" },
+        { label: "Pagu", value: money?.pagu.value_formatted, note: money?.pagu.sub ?? "-", href: "/siproval/budget-mapping" },
+        { label: "Realisasi Anggaran", value: money?.realisasi_anggaran.value_formatted, note: money?.realisasi_anggaran.sub ?? "-", href: "/siproval/budget-mapping" },
+        { label: "Capaian Realisasi", value: money?.capaian_anggaran.value_formatted, note: "Realisasi terhadap pagu", href: "/siproval/budget-mapping" },
     ]
 
     return (
@@ -98,7 +99,7 @@ export default function SiprovalCardsSuper() {
                         const isMoney = typeof c.value === "string" && c.value.startsWith("Rp")
                         return (
                             <Link key={c.label} href={c.href}
-                                className={`${c.bg} flex flex-col rounded-2xl p-3 sm:p-5 shadow-sm hover:shadow-lg transition-shadow`}>
+                                className={`${c.bg ?? "border border-gray-200 bg-white text-gray-800"} flex flex-col rounded-2xl p-3 sm:p-5 shadow-sm hover:shadow-lg transition-shadow`}>
                                 <p className="text-sm font-medium opacity-90">{c.label}</p>
                                 <p className={`font-bold mt-2 mb-2 ${isMoney ? "text-sm sm:text-lg 2xl:text-2xl" : "text-2xl sm:text-3xl lg:text-4xl"}`}>
                                     {typeof c.value === "number"
