@@ -1,0 +1,74 @@
+"use client";
+
+import { useState } from "react";
+import { User } from "@/types/auth";
+import SimetrisNkoDashboard from "@/components/siproval/dashboard/SimetrisNkoDashboard";
+import IkskMonitoringSection, { IKSK_MONTHS } from "@/components/siproval/dashboard/IkskMonitoringSection";
+import { useSiprovalAccess } from "@/components/siproval/layout/useSiprovalAccess";
+import { useSiprovalActor } from "@/components/siproval/layout/useSiprovalActor";
+import type { SiprovalRoleId } from "@/components/siproval/layout/siprovalRoles";
+
+type SummarySource = {
+    /** Endpoint rekap capaian yang diizinkan backend untuk peran ini */
+    apiPath: string;
+    rhpkPath: string;
+    arahanHref?: string;
+};
+
+/** Peran "default" (akun tanpa peran SIPROVAL) sengaja tidak ada: ringkasan tidak ditampilkan. */
+const SOURCE_BY_ROLE: Partial<Record<SiprovalRoleId, SummarySource>> = {
+    pic: {
+        apiPath: "/api/tu/form-catatan",
+        rhpkPath: "/siproval/admin/entry-data-rhpk",
+    },
+    tu: {
+        apiPath: "/api/tu/form-catatan",
+        rhpkPath: "/siproval/tu/rhpk",
+    },
+    katim: {
+        apiPath: "/api/katim/form-catatan",
+        rhpkPath: "/siproval/katim/entry-data-rhpk",
+        arahanHref: "/siproval/katim/arahan-pimpinan",
+    },
+    kabalai: {
+        apiPath: "/api/kabalai/form-catatan",
+        rhpkPath: "/siproval/rhpk/entry-data",
+        arahanHref: "/siproval/monev",
+    },
+};
+
+/**
+ * Ringkasan kinerja SIPROVAL (capaian IKSK, arahan, NKO, anggaran) di dashboard portal.
+ * Memakai komponen & endpoint yang sama dengan dashboard SIPROVAL agar angkanya selalu sama.
+ * Hanya tampil untuk akun yang punya peran SIPROVAL; hak akses data tetap ditegakkan backend.
+ */
+export default function SiprovalSummary({ user }: { user: User | null }) {
+    const { loading } = useSiprovalAccess(user?.id);
+    const { roles } = useSiprovalActor();
+    const [selectedMonth, setSelectedMonth] = useState<string>(IKSK_MONTHS[new Date().getMonth()]);
+
+    // Tunggu peran dari server supaya endpoint yang dipanggil tidak berganti di tengah jalan
+    const role = loading ? undefined : roles.find((r) => SOURCE_BY_ROLE[r.id]);
+    const source = role && SOURCE_BY_ROLE[role.id];
+    if (!user || !source) return null;
+
+    return (
+        <section aria-label="Ringkasan kinerja SIPROVAL" className="space-y-4">
+            <IkskMonitoringSection
+                apiPath={source.apiPath}
+                selectedMonth={selectedMonth}
+                hideMonthBar
+                rhpkHref={(id) => `${source.rhpkPath}?iksk_id=${id}`}
+                arahanHref={source.arahanHref}
+                middle={
+                    <SimetrisNkoDashboard
+                        selectedMonth={selectedMonth}
+                        onMonthChange={(month) => setSelectedMonth(month.toUpperCase())}
+                        hideTopBar
+                        collapsibleTable
+                    />
+                }
+            />
+        </section>
+    );
+}

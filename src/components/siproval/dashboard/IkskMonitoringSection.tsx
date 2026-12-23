@@ -70,7 +70,9 @@ export interface IkskMonitoringSectionProps {
   /** Endpoint cadangan bila endpoint utama ditolak (mis. Kabalai) */
   fallbackApiPath?: string;
   selectedMonth: string;
-  onMonthChange: (month: string) => void;
+  onMonthChange?: (month: string) => void;
+  /** Sembunyikan bar "Periode Evaluasi Capaian" bila pilihan bulan ada di tempat lain (dashboard portal) */
+  hideMonthBar?: boolean;
   /** Tautan lembar RHPK per IKSK (Katim: formulir isian, TU: lihat-saja) */
   rhpkHref: (ikskId: number) => string;
   rhpkActionLabel?: string;
@@ -88,6 +90,7 @@ export default function IkskMonitoringSection({
   fallbackApiPath,
   selectedMonth,
   onMonthChange,
+  hideMonthBar = false,
   rhpkHref,
   rhpkActionLabel = "Buka IKSK",
   arahanHref,
@@ -200,6 +203,7 @@ export default function IkskMonitoringSection({
       )}
 
             {/* Month Filter Selector */}
+      {!hideMonthBar && (
       <div className="flex flex-col gap-2.5 rounded-xl border border-slate-200/80 bg-white py-2.5 px-4 sm:px-5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2.5 text-xs text-slate-700">
           <div>
@@ -215,7 +219,7 @@ export default function IkskMonitoringSection({
         <div className="flex items-center gap-2">
           <select
             value={selectedMonth}
-            onChange={(e) => onMonthChange(e.target.value)}
+            onChange={(e) => onMonthChange?.(e.target.value)}
             className="rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-1.5 text-xs font-bold text-[#005baa] transition focus:border-[#005baa] focus:bg-white focus:outline-none cursor-pointer"
           >
             {MONTHS.map((m) => (
@@ -226,6 +230,7 @@ export default function IkskMonitoringSection({
           </select>
         </div>
       </div>
+      )}
 
       {/* 4 Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

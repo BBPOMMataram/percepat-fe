@@ -7,6 +7,7 @@ import api from "@/utils/axios";
 import { AlertTriangle, LayoutGrid, UserCog, Users } from "lucide-react";
 import OurApps, { ModuleStats } from "../our-apps/OurApps";
 import PaulaLiveWidget from "./PaulaLiveWidget";
+import SiprovalSummary from "./SiprovalSummary";
 
 export default function Dashboard({ user }: { user: User | null }) {
     const authUrl = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH || "http://localhost:8000";
@@ -137,6 +138,9 @@ export default function Dashboard({ user }: { user: User | null }) {
                     </div>
                 </div>
             </div>
+
+            {/* Ringkasan kinerja SIPROVAL (hanya akun dengan peran SIPROVAL) */}
+            <SiprovalSummary user={user} />
 
             {/* Kegiatan Aula & Status Mobil Dinas (PAULA Live) */}
             <PaulaLiveWidget />

@@ -81,6 +81,8 @@ interface SimetrisNkoDashboardProps {
    * sehingga tidak memakan satu baris sendiri.
    */
   hideTopBar?: boolean;
+  /** Tabel Kerangka Kerja Logis bisa dibuka/tutup dan awalnya tertutup (dashboard portal). */
+  collapsibleTable?: boolean;
   /**
    * Kolom aksi tambahan di akhir tabel Kerangka Kerja Logis (mis. tombol buka IKSK di Dashboard PIC).
    * Tidak diisi = kolom tidak ditampilkan.
@@ -98,6 +100,7 @@ export default function SimetrisNkoDashboard({
   compact = false,
   showFullTableLink = true,
   hideTopBar = false,
+  collapsibleTable = false,
   renderRowAction,
   rowActionLabel = "AKSI",
 }: SimetrisNkoDashboardProps) {
@@ -119,6 +122,7 @@ export default function SimetrisNkoDashboard({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [searchFilter, setSearchFilter] = useState<string>("");
+  const [tableOpen, setTableOpen] = useState<boolean>(!collapsibleTable);
 
   const fetchData = async (year: number, month: string) => {
     try {
@@ -370,8 +374,8 @@ export default function SimetrisNkoDashboard({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Filter Bulan: hanya tampil jika TIDAK dikendalikan dari filter utama dashboard di atas */}
-              {!hideMonthSelector && !propSelectedMonth ? (
+              {/* Filter Bulan: hanya tampil jika bulan tidak dikunci oleh filter lain di luar komponen ini */}
+              {!hideMonthSelector && (!propSelectedMonth || onMonthChange) ? (
                 <div className="flex items-center gap-2">
                   <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">
                     Pilih Bulan:
@@ -387,7 +391,7 @@ export default function SimetrisNkoDashboard({
                     >
                       {MONTH_OPTIONS.map((m) => (
                         <option key={m} value={m}>
-                          {m}
+                          {m} {selectedYear}
                         </option>
                       ))}
                     </select>
@@ -406,6 +410,7 @@ export default function SimetrisNkoDashboard({
               )}
 
               {/* Search bar */}
+              {tableOpen && (
               <div className="relative min-w-[200px]">
                 <Icon
                   icon="solar:magnifer-linear"
@@ -419,6 +424,7 @@ export default function SimetrisNkoDashboard({
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 pl-9 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:border-cyan-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                 />
               </div>
+              )}
 
               {/* Tombol Perbarui dipindah ke sini saat bar judul disembunyikan (hemat tempat) */}
               {hideTopBar && (
@@ -436,10 +442,27 @@ export default function SimetrisNkoDashboard({
                   Perbarui
                 </button>
               )}
+
+              {collapsibleTable && (
+                <button
+                  type="button"
+                  onClick={() => setTableOpen((open) => !open)}
+                  aria-expanded={tableOpen}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#005baa] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#004b8d] cursor-pointer"
+                >
+                  {tableOpen ? "Tutup tabel" : "Lihat tabel"}
+                  <Icon
+                    icon="solar:alt-arrow-down-bold"
+                    className={`text-xs transition-transform ${tableOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+              )}
             </div>
           </div>
         </div>
 
+        {tableOpen && (
+        <>
         {/* Tabel Kerangka Kerja Logis ala SIMETRIS */}
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
@@ -573,6 +596,8 @@ export default function SimetrisNkoDashboard({
             ))}
           </div>
         </div>
+        </>
+        )}
       </div>
     </div>
   );
