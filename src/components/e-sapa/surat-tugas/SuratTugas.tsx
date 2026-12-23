@@ -299,6 +299,9 @@ export default function MasterSuratTugas() {
             "tanggal-dari": formData.tanggal_dari,
             "tanggal-sampai": formData.tanggal_sampai,
             "user_id": user?.id,
+            "user_name": user?.name,
+            "user_email": user?.email,
+            "user_fungsi": user?.employee?.fungsi?.name || (user as any)?.fungsi || "",
             "list-petugas": JSON.stringify(formData.list_petugas.map(p => ({ id: p.id })))
         };
 

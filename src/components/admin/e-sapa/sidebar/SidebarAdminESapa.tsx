@@ -22,7 +22,7 @@ export default function SidebarAdminESapa() {
         <aside className="w-16 lg:w-60 bg-white flex flex-col py-4 px-2 shadow-md shrink-0 h-full border-r border-slate-100 overflow-hidden select-none">
             {/* LOGO */}
             <div className="flex flex-col items-center pb-3 border-b border-slate-100 shrink-0">
-                <Link href="/admin/e-sapa" className="flex items-center gap-2">
+                <Link href="/" title="Kembali ke Halaman Utama SI MANDALIKA" className="flex items-center gap-2 hover:opacity-90 transition-opacity">
                     <Image 
                         src="/assets/images/bpom.webp" 
                         alt="Logo BPOM" 
