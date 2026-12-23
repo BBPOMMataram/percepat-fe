@@ -60,7 +60,7 @@ export default function AdminAreaAdminSuper() {
                     {/* ADMIN DASHBOARD PANEL */}
                     {
                         pathname === '/admin/super' && user &&
-                        <AdminSuper />
+                        <AdminSuper user={user} />
                     }
                     {/* OTHERS */}
                     {

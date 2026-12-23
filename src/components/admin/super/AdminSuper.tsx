@@ -6,14 +6,15 @@ import {
     Tooltip, PieChart, Pie, Cell, Legend,
 } from "recharts"
 import api from "@/utils/api"
-import SiprovalCardsSuper from "./SiprovalCardsSuper"
+import { User } from "@/types/auth"
+import DashboardSuper from "./dashboard/DashboardSuper"
 
 const AUTH_URL = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH
 
 const PIE_COLORS = ["#3b82f6", "#f59e0b"]
 const BAR_COLORS = ["#2563eb", "#7c3aed", "#0d9488", "#db2777", "#ea580c", "#65a30d", "#0891b2", "#9333ea"]
 
-export default function AdminSuper() {
+export default function AdminSuper({ user }: { user: User }) {
     const [dataDashboard, setDataDashboard] = useState<any>(null)
     const [stats, setStats] = useState<any>(null)
     const [loading, setLoading] = useState(true)
@@ -68,9 +69,6 @@ export default function AdminSuper() {
                 )}
             </div>
 
-            {/* Ringkasan kinerja & anggaran dari SIPROVAL */}
-            <SiprovalCardsSuper />
-
             {/* ===== GRAFIK ===== */}
             {!loading && stats && (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
@@ -123,6 +121,11 @@ export default function AdminSuper() {
                     </div>
                 </div>
             )}
+
+            {/* Isi dashboard user, dengan komponen terpisah khusus superadmin */}
+            <div className="mt-6">
+                <DashboardSuper user={user} />
+            </div>
 
             {/* Dashboard lama (Siap Melayani) — disembunyikan sementara
             <div className="bg-white rounded-2xl shadow px-8 py-4 mt-2"> ... </div> */}
