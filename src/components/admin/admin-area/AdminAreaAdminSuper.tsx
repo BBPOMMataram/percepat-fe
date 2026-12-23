@@ -13,6 +13,7 @@ import AdminUserAdminSuper from "../super/users/AdminUserAdminSuper";
 import AdminSitesSuper from "../super/sites/AdminSitesSuper";
 import AdminErrorReportsSuper from "../super/error-reports/AdminErrorReportsSuper";
 import AdminAuthLogsSuper from "../super/auth-logs/AdminAuthLogsSuper";
+import AdminActivitySuper from "../super/activity/AdminActivitySuper";
 import SidebarAdminSuper from "./sidebar/SidebarAdminSuper";
 
 export default function AdminAreaAdminSuper() {
@@ -39,11 +40,12 @@ export default function AdminAreaAdminSuper() {
                 router.replace('/unauthorized');
                 return;
             }
-            // CRUD Data Aplikasi (sites), Laporan Eror, & Log Auth khusus superadmin
+            // CRUD Data Aplikasi (sites), Laporan Eror, Log Auth, & Aktivitas khusus superadmin
             if (
                 (pathname === '/admin/super/sites' ||
                     pathname === '/admin/super/error-reports' ||
-                    pathname === '/admin/super/auth-logs') &&
+                    pathname === '/admin/super/auth-logs' ||
+                    pathname === '/admin/super/activity') &&
                 !isSuperadmin
             ) {
                 router.replace('/unauthorized');
@@ -78,6 +80,10 @@ export default function AdminAreaAdminSuper() {
                     {
                         pathname === '/admin/super/auth-logs' && user?.role?.level === 'superadmin' &&
                         <AdminAuthLogsSuper />
+                    }
+                    {
+                        pathname === '/admin/super/activity' && user?.role?.level === 'superadmin' &&
+                        <AdminActivitySuper />
                     }
                     {
                         pathname === '/admin/super/notifikasi' && user &&

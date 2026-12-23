@@ -52,6 +52,12 @@ export default function SidebarAdminSuper() {
                         </span>
                         <span className="hidden lg:block whitespace-nowrap">Log Auth</span>
                     </Link>
+                    <Link href={'/admin/super/activity'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/activity')}`} data-tip="Aktivitas & Kunjungan">
+                        <span className="material-symbols-outlined">
+                            bar_chart
+                        </span>
+                        <span className="hidden lg:block whitespace-nowrap">Aktivitas</span>
+                    </Link>
                 </>
             )}
             <Link href={'/admin/super/notifikasi'} className={`flex gap-2 lg:w-full tooltip tooltip-right p-2 rounded-lg ${isActive('/admin/super/notifikasi')}`} data-tip="Notifikasi Telegram">

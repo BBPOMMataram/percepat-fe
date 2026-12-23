@@ -282,7 +282,7 @@ export default function ReportErrorPage({ user }: { user: User }) {
                     type: "success",
                     message: "Keluhan Lanjutan Terkirim",
                     description:
-                        "Keluhan tambahan berhasil dikirim dan laporan kembali menunggu respon Super Admin.",
+                        "Keluhan tambahan berhasil dikirim dan laporan kembali menunggu respon Administrator.",
                 })
             );
             revokeUrls(followUpPreviews);
@@ -688,7 +688,7 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                                 </p>
                                                 {item.admin_note && (
                                                     <div className="mt-2 rounded-lg bg-blue-50/60 border border-blue-100 px-2.5 py-1.5 text-[11px] text-slate-700">
-                                                        <strong className="text-[#005baa]">Respon Super Admin:</strong>{" "}
+                                                        <strong className="text-[#005baa]">Respon Administrator:</strong>{" "}
                                                         {item.admin_note}
                                                     </div>
                                                 )}
@@ -1017,7 +1017,7 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                     Tambah Keluhan Lanjutan
                                 </h2>
                                 <p className="text-xs text-slate-500 mt-0.5">
-                                    Modul <strong>{followUpTarget.module_name}</strong> • Status akan kembali ke Menunggu untuk ditindaklanjuti Super Admin.
+                                    Modul <strong>{followUpTarget.module_name}</strong> • Status akan kembali ke Menunggu untuk ditindaklanjuti Administrator.
                                 </p>
                             </div>
                             <button
@@ -1045,7 +1045,7 @@ export default function ReportErrorPage({ user }: { user: User }) {
                                 </p>
                                 {followUpTarget.admin_note && (
                                     <div className="mt-1.5 rounded-lg bg-blue-50/70 border border-blue-100 px-2.5 py-1.5 text-[11px] text-slate-700">
-                                        <strong className="text-[#005baa]">Respon Super Admin:</strong>{" "}
+                                        <strong className="text-[#005baa]">Respon Administrator:</strong>{" "}
                                         {followUpTarget.admin_note}
                                     </div>
                                 )}

@@ -157,7 +157,7 @@ function getAuthorFungsi(author?: ForumAuthor | null): string {
     }
     const jabatan = (author?.employee?.jabatan || "").trim();
     if (jabatan && jabatan !== "-") return jabatan;
-    return author?.role?.level === "superadmin" ? "Super Admin" : "BBPOM Mataram";
+    return author?.role?.level === "superadmin" ? "Administrator" : "BBPOM Mataram";
 }
 
 function formatRelativeTime(iso: string): string {
