@@ -51,6 +51,8 @@ interface ForumCommentItem {
     user_id: string;
     content: string;
     created_at: string;
+    edited_at?: string | null;
+    is_edited?: boolean;
     likes_count?: number;
     liked_by_me?: boolean;
     user?: ForumAuthor | null;
@@ -72,6 +74,8 @@ interface ForumPostItem {
     status: "open" | "closed";
     created_at: string;
     updated_at: string;
+    edited_at?: string | null;
+    is_edited?: boolean;
     comments_count?: number;
     likes_count?: number;
     reposts_count?: number;
@@ -1365,6 +1369,18 @@ export default function ForumFeed({ user }: { user: User }) {
                                                 >
                                                     {formatRelativeTime(post.created_at)}
                                                 </span>
+                                                {(post.is_edited || post.edited_at) && (
+                                                    <span
+                                                        className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-1.5 py-0.2 text-[10px] font-semibold text-slate-500"
+                                                        title={
+                                                            post.edited_at
+                                                                ? `Diedit pada ${new Date(post.edited_at).toLocaleString("id-ID")}`
+                                                                : "Postingan telah diedit"
+                                                        }
+                                                    >
+                                                        Edited
+                                                    </span>
+                                                )}
                                             </div>
 
                                             <div className="flex items-center gap-1.5 shrink-0">
@@ -1665,6 +1681,11 @@ export default function ForumFeed({ user }: { user: User }) {
                                                                     <span className="text-[10px] text-slate-400">
                                                                         · {formatRelativeTime(comment.created_at)}
                                                                     </span>
+                                                                    {(comment.is_edited || comment.edited_at) && (
+                                                                        <span className="rounded-full bg-slate-100 border border-slate-200 px-1.5 py-0.2 text-[9px] font-semibold text-slate-500">
+                                                                            Edited
+                                                                        </span>
+                                                                    )}
                                                                 </div>
                                                                 {canDeleteComment && (
                                                                     <button

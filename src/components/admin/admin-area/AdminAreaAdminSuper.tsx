@@ -8,12 +8,13 @@ import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import AdminSuper from "../super/AdminSuper";
 import AdminNotifikasiSuper from "../super/notifikasi/AdminNotifikasiSuper";
-import AdminSettingsBestEmployee from "../super/settings/AdminSettingsBestEmployee";
+import UserSettings from "@/components/main/user-area/settings/Settings";
 import AdminUserAdminSuper from "../super/users/AdminUserAdminSuper";
 import AdminSitesSuper from "../super/sites/AdminSitesSuper";
 import AdminErrorReportsSuper from "../super/error-reports/AdminErrorReportsSuper";
 import AdminAuthLogsSuper from "../super/auth-logs/AdminAuthLogsSuper";
 import AdminActivitySuper from "../super/activity/AdminActivitySuper";
+import AdminForumSuper from "../super/forum/AdminForumSuper";
 import SidebarAdminSuper from "./sidebar/SidebarAdminSuper";
 
 export default function AdminAreaAdminSuper() {
@@ -40,12 +41,13 @@ export default function AdminAreaAdminSuper() {
                 router.replace('/unauthorized');
                 return;
             }
-            // CRUD Data Aplikasi (sites), Laporan Eror, Log Auth, & Aktivitas khusus superadmin
+            // CRUD Data Aplikasi (sites), Laporan Eror, Log Auth, Kunjungan, & Forum khusus superadmin
             if (
                 (pathname === '/admin/super/sites' ||
                     pathname === '/admin/super/error-reports' ||
                     pathname === '/admin/super/auth-logs' ||
-                    pathname === '/admin/super/activity') &&
+                    pathname === '/admin/super/activity' ||
+                    pathname === '/admin/super/forum') &&
                 !isSuperadmin
             ) {
                 router.replace('/unauthorized');
@@ -86,12 +88,16 @@ export default function AdminAreaAdminSuper() {
                         <AdminActivitySuper />
                     }
                     {
+                        pathname === '/admin/super/forum' && user?.role?.level === 'superadmin' &&
+                        <AdminForumSuper />
+                    }
+                    {
                         pathname === '/admin/super/notifikasi' && user &&
                         <AdminNotifikasiSuper />
                     }
                     {
                         pathname === '/admin/super/settings' && user &&
-                        <AdminSettingsBestEmployee user={user} />
+                        <UserSettings user={user} />
                     }
                     <FooterUserArea />
                 </div>
