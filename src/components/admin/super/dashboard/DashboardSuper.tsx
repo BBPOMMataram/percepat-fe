@@ -1,39 +1,16 @@
 "use client";
 // Salinan khusus dashboard superadmin dari main/user-area/dashboard/Dashboard.tsx: boleh diubah tanpa memengaruhi dashboard user.
 
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { User } from "@/types/auth";
-import api from "@/utils/axios";
-import { AlertTriangle, LayoutGrid, UserCog, Users } from "lucide-react";
+import { AlertTriangle, LayoutGrid, UserCog } from "lucide-react";
 import OurAppsSuper, { ModuleStats } from "./OurAppsSuper";
 import PaulaLiveSuper from "./PaulaLiveSuper";
 import SiprovalSummarySuper from "./SiprovalSummarySuper";
 
-export default function DashboardSuper({ user }: { user: User | null }) {
-    const authUrl = process.env.NEXT_PUBLIC_BACKEND_URL_AUTH || "http://localhost:8000";
-    const [totalPegawai, setTotalPegawai] = useState<number | null>(null);
+export default function DashboardSuper({ user, charts }: { user: User | null; charts?: ReactNode }) {
     const [modulStats, setModulStats] = useState<ModuleStats | null>(null);
-
-    useEffect(() => {
-        if (!user) return;
-        let active = true;
-        api.get(`${authUrl}/api/get-all-users`)
-            .then((res) => {
-                if (!active) return;
-                const raw = res.data?.users ?? res.data?.data ?? res.data;
-                if (Array.isArray(raw)) {
-                    const employees = raw.filter((u: any) => Boolean(u?.employee));
-                    setTotalPegawai(employees.length > 0 ? employees.length : raw.length);
-                }
-            })
-            .catch(() => {
-                if (active) setTotalPegawai(null);
-            });
-        return () => {
-            active = false;
-        };
-    }, [user, authUrl]);
 
     const missingItems: string[] = [];
     const hasSignature = Boolean(user?.signature_path && String(user.signature_path).trim() !== "");
@@ -90,58 +67,42 @@ export default function DashboardSuper({ user }: { user: User | null }) {
                 </div>
             )}
 
-            {/* 2 Card Ringkasan: Jumlah Pegawai & Jumlah Aplikasi/Modul */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {/* 1. Jumlah Pegawai */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500">Jumlah Pegawai</span>
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                            <Users className="h-4 w-4" />
-                        </span>
-                    </div>
-                    <div className="mt-2.5 text-2xl font-extrabold text-slate-900">
-                        {totalPegawai !== null ? `${totalPegawai} Pegawai` : "-"}
-                    </div>
-                    <p className="mt-1.5 truncate text-xs text-slate-500">
-                        Pegawai aktif terdaftar di sistem
-                    </p>
+            {/* Jumlah Aplikasi / Modul. Jumlah pegawai sudah ada di statistik superadmin (AdminSuper) */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+                <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-500">Jumlah Aplikasi / Modul</span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                        <LayoutGrid className="h-4 w-4" />
+                    </span>
                 </div>
-
-                {/* 2. Jumlah Aplikasi / Modul (Internal & Eksternal) */}
-                <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-slate-500">Jumlah Aplikasi / Modul</span>
-                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                            <LayoutGrid className="h-4 w-4" />
+                <div className="mt-2.5 flex items-center gap-6">
+                    <div>
+                        <div className="text-2xl font-extrabold text-slate-900">
+                            {modulStats !== null ? modulStats.internal : "-"}
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            Internal
                         </span>
                     </div>
-                    <div className="mt-2.5 flex items-center gap-6">
-                        <div>
-                            <div className="text-2xl font-extrabold text-slate-900">
-                                {modulStats !== null ? modulStats.internal : "-"}
-                            </div>
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                                Internal
-                            </span>
+                    <div className="h-9 w-px bg-slate-200" />
+                    <div>
+                        <div className="text-2xl font-extrabold text-slate-900">
+                            {modulStats !== null ? modulStats.external : "-"}
                         </div>
-                        <div className="h-9 w-px bg-slate-200" />
-                        <div>
-                            <div className="text-2xl font-extrabold text-slate-900">
-                                {modulStats !== null ? modulStats.external : "-"}
-                            </div>
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
-                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                                Eksternal
-                            </span>
-                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                            Eksternal
+                        </span>
                     </div>
                 </div>
             </div>
 
             {/* Ringkasan kinerja SIPROVAL (kartu: semua akun; tabel rincian: peran SIPROVAL) */}
             <SiprovalSummarySuper user={user} />
+
+            {/* Grafik statistik superadmin, di bawah semua kartu */}
+            {charts}
 
             {/* Kegiatan Aula & Status Mobil Dinas (PAULA Live) */}
             <PaulaLiveSuper />
